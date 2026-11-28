@@ -282,6 +282,15 @@ public struct NetworkLaptopTransport: LaptopTransport {
     /// Keeps `NWConnection` alive in `.waiting` during iOS's first-run Local Network permission alert (TN3179), Wi-Fi
     /// bring-up or Bonjour resolution, while failing at once when the peer actively rejected TCP (`ECONNREFUSED`,
     /// `ECONNRESET`, `ECONNABORTED`).
+    /// connect-ask-bound-m: a connection's wait is iOS's Local Network ask (TN3179: with no local network access a
+    /// connection waits, its path's unsatisfied reason `localNetworkDenied`; DNS-SD reports the same denial as
+    /// `kDNSServiceErr_PolicyDenied`, -65570) when its path says so or its error is that denial.
+    static func isLocalNetworkAsk(_ error: NWError, pathSaysDenied: Bool) -> Bool {
+        if pathSaysDenied { return true }
+        if case .dns(let code) = error { return code == -65570 }
+        return false
+    }
+
     public static func shouldKeepWaiting(_ error: NWError) -> Bool {
         if case .posix(let code) = error,
            code == .ECONNREFUSED || code == .ECONNRESET || code == .ECONNABORTED {
@@ -333,6 +342,13 @@ protocol ConnectionDriver: AnyObject, Sendable {
     func writeChunk(_ chunk: Data, completion: @escaping @Sendable (NWError?) -> Void)
     func readChunk(maxBytes: Int, completion: @escaping @Sendable (Data?, Bool, NWError?) -> Void)
     func cancel()
+    /// connect-ask-bound-m: the connection's path cannot go on for want of local network access (the ask up, or
+    /// answered Don't Allow, which no API tells apart).
+    var waitsOnLocalNetwork: Bool { get }
+}
+
+extension ConnectionDriver {
+    var waitsOnLocalNetwork: Bool { false }
 }
 
 final class NWConnectionDriver: ConnectionDriver {
@@ -341,6 +357,7 @@ final class NWConnectionDriver: ConnectionDriver {
     var remoteEndpoint: NWEndpoint? { connection.currentPath?.remoteEndpoint }
     var usesCellular: Bool { connection.currentPath?.usesInterfaceType(.cellular) ?? false }
     var usesOther: Bool { connection.currentPath?.usesInterfaceType(.other) ?? false }
+    var waitsOnLocalNetwork: Bool { connection.currentPath?.unsatisfiedReason == .localNetworkDenied }
     func setStateHandler(_ handler: (@Sendable (NWConnection.State) -> Void)?) { connection.stateUpdateHandler = handler }
     func start(queue: DispatchQueue) { connection.start(queue: queue) }
     func writeChunk(_ chunk: Data, completion: @escaping @Sendable (NWError?) -> Void) {
@@ -372,10 +389,25 @@ final class Exchange: @unchecked Sendable {
     private var sentAll = false
     private var finalReply: HTTPReply?
     private var started = false
+    /// connect-ask-bound-m: the longest an exchange waits on iOS's Local Network ask before it counts as not reached,
+    /// so a Don't Allow (which looks the same as the ask still up) cannot hold a request forever [proposed].
+    static let localNetworkAskCapSec: Double = 60
+    private let askCapSec: Double
+    private var timeoutSec: Double = 0
+    /// Which deadline is the current one: a deadline that is no longer current ends nothing.
+    private var deadline = 0
+    /// The connection is waiting on the Local Network ask, so the request's own bound waits for its answer.
+    private var waitingOnAsk = false
+    /// When the ask's cap ends: set at the first wait on the ask and never moved, so however the waits and the
+    /// connection's other states come (a preparing between waits when the path changes), no exchange waits on the ask
+    /// longer than the cap from that first wait (AUDIT-C's D8 on the first version).
+    private var askEndsAt: DispatchTime?
 
     init(driver: any ConnectionDriver, request: Data, endpoint: LaptopEndpoint, peerCheck: @escaping @Sendable (NWEndpoint?, LaptopEndpoint) -> Bool,
-         bodyMaxBytes: Int = HTTPReplyLimits.bodyMaxBytes, onSent: @escaping @Sendable (Int64) -> Void) {
+         bodyMaxBytes: Int = HTTPReplyLimits.bodyMaxBytes, askCapSec: Double = Exchange.localNetworkAskCapSec,
+         onSent: @escaping @Sendable (Int64) -> Void) {
         self.driver = driver
+        self.askCapSec = askCapSec
         self.bodyMaxBytes = bodyMaxBytes
         self.peerCheck = peerCheck
         self.request = request
@@ -391,6 +423,7 @@ final class Exchange: @unchecked Sendable {
         lock.withLock {
             self.activeSelf = self
             self.done = done
+            self.timeoutSec = timeoutSec
         }
         if Task.isCancelled {
             finish(.failure(.closed))
@@ -398,7 +431,19 @@ final class Exchange: @unchecked Sendable {
         }
         driver.setStateHandler { [weak self] state in self?.changed(state) }
         driver.start(queue: queue)
-        queue.asyncAfter(deadline: .now() + timeoutSec) { [weak self] in self?.finish(.failure(.timedOut)) }
+        arm(after: timeoutSec)
+    }
+
+    /// A deadline `seconds` from now in place of any before it.
+    private func arm(after seconds: Double) {
+        let current = lock.withLock { () -> Int in
+            deadline += 1
+            return deadline
+        }
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.lock.withLock({ self.deadline == current }) else { return }
+            self.finish(.failure(.timedOut))
+        }
     }
 
     func cancel() {
@@ -406,6 +451,28 @@ final class Exchange: @unchecked Sendable {
     }
 
     private func changed(_ state: NWConnection.State) {
+        // connect-ask-bound-m: while the connection waits on iOS's Local Network ask the request's bound is held and the
+        // ask has a cap of its own, its end set at the first wait and never moved, so each wait arms only what is left of
+        // it; once the connection moves on the ask has been answered, and the whole bound starts then (the lead's ruling
+        // of 27 Nov 18:38; the cap set once for the exchange, the lead's answer of 29 Nov 05:32)
+        if case .waiting(let error) = state,
+           NetworkLaptopTransport.isLocalNetworkAsk(error, pathSaysDenied: driver.waitsOnLocalNetwork) {
+            let left = lock.withLock { () -> Double in
+                waitingOnAsk = true
+                let now = DispatchTime.now()
+                let ends = askEndsAt ?? now + askCapSec
+                askEndsAt = ends
+                // signed: past the cap, a deadline already past, which ends at once
+                return (Double(ends.uptimeNanoseconds) - Double(now.uptimeNanoseconds)) / 1e9
+            }
+            arm(after: left)
+            return
+        }
+        let answered = lock.withLock { () -> Bool in
+            defer { waitingOnAsk = false }
+            return waitingOnAsk
+        }
+        if answered { arm(after: lock.withLock { timeoutSec }) }
         switch state {
         case .ready:
             let first = lock.withLock { () -> Bool in
