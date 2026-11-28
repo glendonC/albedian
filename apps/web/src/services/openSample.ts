@@ -47,7 +47,8 @@ export interface OpenedSample {
 /**
  * The sample night as a session ready to show, with its record, or null when it cannot be opened: the id is not one,
  * the record does not list it, the asset is not this night's photo (`sampleAssetMatches`), or the kept solve does not
- * answer or names another photo (`sourceSha256` and `sourceAssetId`, as PLATFORM's note asks). It never throws.
+ * answer or names another photo (`sourceSha256` and `sourceAssetId`, as PLATFORM's note asks). It never throws. The
+ * kept solve is read with the solution schema here, once, and the session is built from that read.
  */
 export async function openSample(id: string): Promise<OpenedSample | null> {
   if (!SAMPLE_ID_PATTERN.test(id)) return null;
@@ -73,6 +74,22 @@ export async function readySample(): Promise<OpenedSample | null> {
   const record = SampleRecordSchema.safeParse(await readJson('/api/samples'));
   const first = record.success ? record.data.samples[0] : undefined;
   return first ? openSample(first.id) : null;
+}
+
+/**
+ * Runs `callback` in the frame after the next one is painted (a frame's callbacks run before it is painted, so the
+ * second frame's run after the first paint); the function it returns cancels it (sample-fetch-after-paint-one: the
+ * home is drawn before the sample is asked for).
+ */
+export function afterFirstPaint(callback: () => void): () => void {
+  let inner = 0;
+  const outer = window.requestAnimationFrame(() => {
+    inner = window.requestAnimationFrame(() => callback());
+  });
+  return () => {
+    window.cancelAnimationFrame(outer);
+    if (inner) window.cancelAnimationFrame(inner);
+  };
 }
 
 /** Whether the session shows this sample night's photo: a public sample whose bytes the night's record names. */

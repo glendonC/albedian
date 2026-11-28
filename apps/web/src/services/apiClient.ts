@@ -415,10 +415,13 @@ export function buildSessionFromIngestReceipt(
  * Build a contract-validated `ObservationSession` for a sample night (sample-asset-zero; PLATFORM's routes note): its
  * photo as the app reads it (`GET /api/samples/{id}/asset`, a public sample shown from its own route) and the app's own
  * kept solve of it (`GET /api/samples/{id}/solution`), as an upload's is built from its receipt and its solution.
+ * The solution is the one its caller read with the solution schema (`openSample` does) and is not read with it again
+ * here (sample-fetch-after-paint-one: 12.5 MB read twice at every start); the session's own schema still checks it as
+ * part of the session.
  */
-export function buildSessionFromSampleAsset(sampleAsset: SampleAsset, solution: ObservationSolution): ObservationSession {
+export function buildSessionFromSampleAsset(sampleAsset: SampleAsset, readSolution: ObservationSolution): ObservationSession {
   const asset = SampleAssetSchema.parse(sampleAsset);
-  return solvedSession(asset, createSessionForSourceAsset(asset, 'ready'), solution, undefined);
+  return sessionFromReadSolution(asset, createSessionForSourceAsset(asset, 'ready'), readSolution, undefined);
 }
 
 /** A session opened at its solved frame from its asset's base session and its solution. */
@@ -428,7 +431,16 @@ function solvedSession(
   solution: ObservationSolution,
   parsedJob: FollowedJob | undefined
 ): ObservationSession {
-  const parsedSolution = ObservationSolutionSchema.parse(solution);
+  return sessionFromReadSolution(asset, baseSession, ObservationSolutionSchema.parse(solution), parsedJob);
+}
+
+/** `solvedSession` for a solution already read with the solution schema. */
+function sessionFromReadSolution(
+  asset: ObservationSession['sourceAsset'] & object,
+  baseSession: ObservationSession,
+  parsedSolution: ObservationSolution,
+  parsedJob: FollowedJob | undefined
+): ObservationSession {
   const findings = withDerivedCartesianCoords(parsedSolution.findings);
   const shaLabel = `SHA-256 ${asset.sha256.slice(0, 12)}…`;
   // A star search ran for an upload's solution: its solve job runs the detector over the frame and the plate solver

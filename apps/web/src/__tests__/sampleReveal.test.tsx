@@ -6,7 +6,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import postcss from 'postcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SampleRecordSchema, type ObservationSession, type ObservationSolution, type SampleAsset } from '@albedian/contracts';
+import { ObservationSolutionSchema, SampleRecordSchema, type ObservationSession, type ObservationSolution, type SampleAsset } from '@albedian/contracts';
 import { HOME_SCREEN } from '../components/__tests__/homeEntry.js';
 import { isSampleShown, openSample, readySample, sampleAddressed } from '../services/openSample.js';
 import { HomeScreen } from '../components/HomeScreen.js';
@@ -561,5 +561,59 @@ describe('sample-pill-one: Try a sample night on the home', () => {
     await settle();
     expect(q(HOME_SCREEN)).not.toBeNull();
     expect(pill()).toBeUndefined();
+  });
+});
+
+// sample-fetch-after-paint-one (DECIDED-BY-LEAD 27 Nov, from AUDIT-C's O29 on sample-reveal-one: every app start fetched
+// the sample's kept solve, about 12.5 MB, and read it with the solution schema twice): the home asks for the sample only
+// in the frame after its first is painted, and the kept solve is read with the solution schema once; the opened sample
+// is still kept ready, so the pill's press shows the finished reveal at once
+describe('sample-fetch-after-paint-one: the sample asked for after the home is painted, its solve read once', () => {
+  const samples = (calls: string[]) => calls.filter((c) => c.includes('/api/samples'));
+  function holdFrames() {
+    const frames = new Map<number, FrameRequestCallback>();
+    let last = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => (frames.set(++last, cb), last));
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => void frames.delete(id));
+    return () =>
+      act(() => {
+        const due = [...frames.values()];
+        frames.clear();
+        due.forEach((cb) => cb(performance.now()));
+      });
+  }
+
+  it('asks nothing of the sample until the frame after the home\'s first frame is painted', async () => {
+    const nextFrame = holdFrames();
+    const calls = await openAppAt('/');
+    expect(samples(calls)).toEqual([]);
+    nextFrame(); // the frame the home is first painted in
+    await settle();
+    expect(samples(calls)).toEqual([]);
+    nextFrame(); // the one after it
+    await waitUntil(() => expect(button('Try a sample night')).toBeDefined());
+    expect(samples(calls)).toEqual(['GET /api/samples', 'GET /api/samples', `GET /api/samples/${ID}/asset`, `GET /api/samples/${ID}/solution`]);
+  });
+
+  it('asks nothing when the app leaves before that frame', async () => {
+    for (const framesBefore of [0, 1]) {
+      const nextFrame = holdFrames();
+      const calls = await openAppAt('/');
+      for (let i = 0; i < framesBefore; i++) nextFrame();
+      act(() => root.render(createElement('div')));
+      nextFrame();
+      nextFrame();
+      await settle();
+      expect(samples(calls)).toEqual([]);
+    }
+  });
+
+  it('reads the kept solve with the solution schema once, the session built from that one read', async () => {
+    serve();
+    const reads = [vi.spyOn(ObservationSolutionSchema, 'parse'), vi.spyOn(ObservationSolutionSchema, 'safeParse')];
+    const opened = await openSample(ID);
+    expect(reads.reduce((n, spy) => n + spy.mock.calls.length, 0)).toBe(1);
+    expect(opened!.session.observationSolution!.id).toBe(solutionId);
+    expect(opened!.session.observationSolution!.findings.length).toBe(solution.findings.length);
   });
 });

@@ -37,7 +37,7 @@ import {
   type UploadEvent,
 } from './services/apiClient.js';
 import { openAddressedUpload, readStoredReceipt, storedPhotoDecoded, uploadAddressed } from './services/openUpload.js';
-import { isSampleShown, openSample, readySample, sampleAddressed, type OpenedSample } from './services/openSample.js';
+import { afterFirstPaint, isSampleShown, openSample, readySample, sampleAddressed, type OpenedSample } from './services/openSample.js';
 
 /** The sample night the page's address names, when it names no upload: a sample never takes ?upload= (item 4). */
 function addressedSample(): string | null {
@@ -240,15 +240,19 @@ export const App: React.FC = () => {
   const [sampleNight, setSampleNight] = useState<SampleNight | null>(null);
   // sample-pill-one (UIUX-first-use-wow-READY.md item 2, P2; PLATFORM's routes note): the pill shows only once the sample's
   // asset and its kept solve both answer, read once as the app starts; the opened sample is kept so the press shows its
-  // finished reveal at once
+  // finished reveal at once. sample-fetch-after-paint-one (from AUDIT-C's O29): asked for in the frame after the home's
+  // first is painted, so the solve's 12.5 MB and its reading come after the home is drawn
   const [sampleOffered, setSampleOffered] = useState<OpenedSample | null>(null);
   useEffect(() => {
     let left = false;
-    void readySample().then((opened) => {
-      if (!left) setSampleOffered(opened);
+    const cancel = afterFirstPaint(() => {
+      void readySample().then((opened) => {
+        if (!left) setSampleOffered(opened);
+      });
     });
     return () => {
       left = true;
+      cancel();
     };
   }, []);
   const trySample = async (): Promise<void> => {
