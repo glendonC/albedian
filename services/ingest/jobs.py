@@ -1763,8 +1763,11 @@ SOLVE_PRODUCER_FILES = (
 # (matched-residual-one); 36, where the blind search's start finds no pose or one the gate refuses, it is swept over
 # fields of view from 0.40 to 1.47 of its start, and the sweep's best pose, only where it scores at least 1.5 times
 # the best pose more than 5 deg away, is looked at as the start's was, the gate unchanged (blind-sweep-one), which
-# calibrates rp-b-03, rp-b-05, rp-b-15, rp-b-17 and rp-b-20
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 36, SOLVE_PRODUCER_FILES)
+# calibrates rp-b-03, rp-b-05, rp-b-15, rp-b-17 and rp-b-20; 37, where a pose's own looks are all refused and the
+# look it kept trained on at least 16 pairs, that look is made again with the principal point freed (within 3 percent
+# of the long side, from 16 pairs) and taken only when the unchanged gate passes it (principal-point-second-fit-one),
+# which calibrates rp-b-21
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 37, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at

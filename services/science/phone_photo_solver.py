@@ -1579,6 +1579,15 @@ REFINE_FOV_MAX_DEG = 145.0
 DISTORTION_REG_WEIGHTS: tuple[float, float] = (25.0, 60.0)
 FEW_PAIR_DISTORTION_MIN_PAIRS = 5
 FEW_PAIR_DISTORTION_REG_WEIGHTS: tuple[float, float] = (50.0, 120.0)
+# The second fit of a refused pose (principal-point-second-fit-one): the principal point is freed only in a fit that
+# fits distortion from at least 16 pairs (two for each of the eight numbers it then fits), within 3 percent of the
+# frame's long side of where the fit started, held toward that start with 0.02 per pixel. On the sixty public photos
+# rp-b-21's right pose, refused at 3.26 to 4.11 px, passed at 2.24 to 2.63 px; the second fits that named a wrong
+# sky had trained on 10 and 11 pairs, and no refused look on 48 random skies reached 16 [tested,
+# .lead/kiro/reports/SOLVER/fit-fidelity-zero.md]
+PRINCIPAL_POINT_MIN_PAIRS = 16
+PRINCIPAL_POINT_RANGE_FRACTION = 0.03
+PRINCIPAL_POINT_REG_WEIGHT = 0.02
 
 
 def _refine_phone_camera_wcs(
@@ -1587,8 +1596,13 @@ def _refine_phone_camera_wcs(
     *,
     fit_distortion: bool | None = None,
     distortion_regularization: tuple[float, float] | None = None,
+    free_principal_point: bool = False,
 ) -> PhoneCameraWCS:
-    """Refine 3D attitude (3 Rodrigues parameters), focal scale (diagonal FOV), and radial distortion (k1, k2)."""
+    """Refine 3D attitude (3 Rodrigues parameters), focal scale (diagonal FOV), and radial distortion (k1, k2).
+
+    The principal point is the frame's centre, as it always was, unless `free_principal_point`: the fit then keeps
+    the start's principal point, and a fit of distortion from `PRINCIPAL_POINT_MIN_PAIRS` pairs also fits it, within
+    `PRINCIPAL_POINT_RANGE_FRACTION` of the long side of the start's (principal-point-second-fit-one)."""
     if len(train_pairs) < 3:
         return initial_wcs
 
@@ -1613,6 +1627,19 @@ def _refine_phone_camera_wcs(
     allow_dist = (len(train_pairs) >= 9) if fit_distortion is None else fit_distortion
     k1_0, k2_0 = initial_wcs.dist_k1, initial_wcs.dist_k2
     cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+    # The start's principal point, as an offset from the centre, which a fit with it free keeps or fits from
+    dcx_0 = initial_wcs.crpix_x - cx if free_principal_point else 0.0
+    dcy_0 = initial_wcs.crpix_y - cy if free_principal_point else 0.0
+    # Read by the fit of distortion only: a rigid fit keeps the start's point
+    fit_principal_point = free_principal_point and len(train_pairs) >= PRINCIPAL_POINT_MIN_PAIRS
+    if free_principal_point:
+        cx, cy = cx + dcx_0, cy + dcy_0
+    cx_start, cy_start = cx, cy
+
+    def _with_principal_point(wcs: PhoneCameraWCS, dcx: float, dcy: float) -> PhoneCameraWCS:
+        if not free_principal_point or not (dcx or dcy):
+            return wcs
+        return replace(wcs, crpix_x=wcs.crpix_x + float(dcx), crpix_y=wcs.crpix_y + float(dcy))
 
     if not allow_dist:
         x0 = np.array([0.0, 0.0, 0.0, fov0], dtype=np.float64)
@@ -1649,7 +1676,7 @@ def _refine_phone_camera_wcs(
         )
         wx, wy, wz, fov = opt.x
         rot_opt = _rodrigues(np.array([wx, wy, wz], dtype=np.float64)) @ base_rot
-        return PhoneCameraWCS.from_rotation_and_intrinsics(
+        return _with_principal_point(PhoneCameraWCS.from_rotation_and_intrinsics(
             rot_matrix=rot_opt,
             fov_diagonal_deg=float(fov),
             width=w,
@@ -1658,7 +1685,7 @@ def _refine_phone_camera_wcs(
             k1=k1_0,
             k2=k2_0,
             sky_frame=sky_frame,
-        )
+        ), dcx_0, dcy_0)
 
     reg_weights = (
         distortion_regularization
@@ -1675,9 +1702,16 @@ def _refine_phone_camera_wcs(
     k2_bound = 0.025 if lens_model == "kannala-brandt" else 0.045
     lb = np.array([-0.15, -0.15, -0.15, max(25.0, fov0 * 0.88), -k1_bound, -k2_bound], dtype=np.float64)
     ub = np.array([0.15, 0.15, 0.15, min(145.0, fov0 * 1.12), k1_bound, k2_bound], dtype=np.float64)
+    if fit_principal_point:
+        reach = PRINCIPAL_POINT_RANGE_FRACTION * max(w, h)
+        x0 = np.concatenate([x0, np.array([dcx_0, dcy_0], dtype=np.float64)])
+        lb = np.concatenate([lb, np.array([dcx_0 - reach, dcy_0 - reach], dtype=np.float64)])
+        ub = np.concatenate([ub, np.array([dcx_0 + reach, dcy_0 + reach], dtype=np.float64)])
+    centre_x, centre_y = (w - 1) / 2.0, (h - 1) / 2.0
 
     def residuals_fn(params: np.ndarray) -> np.ndarray:
-        wx, wy, wz, fov, k1, k2 = params
+        wx, wy, wz, fov, k1, k2 = params[:6]
+        cx, cy = (centre_x + params[6], centre_y + params[7]) if fit_principal_point else (cx_start, cy_start)
         rot = _rodrigues(np.array([wx, wy, wz], dtype=np.float64)) @ base_rot
         focal = _focal_for_diagonal_fov(w, h, float(fov), lens_model, float(k1), float(k2))
         rays = sky_vecs @ rot.T
@@ -1699,14 +1733,18 @@ def _refine_phone_camera_wcs(
             px = np.where(valid, focal * xn * rad + cx, 1e4)
             py = np.where(valid, focal * yn * rad + cy, 1e4)
         reg = np.array([(fov - fov0) * 0.4, (k1 - k1_0) * reg_k1, (k2 - k2_0) * reg_k2], dtype=np.float64)
+        if fit_principal_point:
+            reg = np.concatenate([reg, np.array([(params[6] - dcx_0) * PRINCIPAL_POINT_REG_WEIGHT,
+                                                 (params[7] - dcy_0) * PRINCIPAL_POINT_REG_WEIGHT], dtype=np.float64)])
         return np.concatenate([px - det_x, py - det_y, reg])
 
     opt = optimize.least_squares(
         residuals_fn, x0, bounds=(lb, ub), loss="soft_l1", f_scale=1.2, max_nfev=160
     )
-    wx, wy, wz, fov, k1, k2 = opt.x
+    wx, wy, wz, fov, k1, k2 = opt.x[:6]
+    dcx, dcy = (opt.x[6], opt.x[7]) if fit_principal_point else (dcx_0, dcy_0)
     rot_opt = _rodrigues(np.array([wx, wy, wz], dtype=np.float64)) @ base_rot
-    return PhoneCameraWCS.from_rotation_and_intrinsics(
+    return _with_principal_point(PhoneCameraWCS.from_rotation_and_intrinsics(
         rot_matrix=rot_opt,
         fov_diagonal_deg=float(fov),
         width=w,
@@ -1715,7 +1753,7 @@ def _refine_phone_camera_wcs(
         k1=float(k1),
         k2=float(k2),
         sky_frame=sky_frame,
-    )
+    ), dcx, dcy)
 
 
 def _grow_first_association(
@@ -1768,21 +1806,40 @@ class _HeldOutLook:
     start_wcs: PhoneCameraWCS
     trained_wcs: PhoneCameraWCS
     polish_pairs: list[tuple[SourceDetection, float, float]]
+    # Whether its fits freed the principal point (principal-point-second-fit-one), so a fit made again without a star
+    # follows the same recipe
+    free_principal_point: bool = False
 
 
-def _train_fit(start_wcs: PhoneCameraWCS, train_tuples: Sequence[tuple[SourceDetection, float, float]]) -> PhoneCameraWCS:
+def _freed(free_principal_point: bool) -> dict[str, bool]:
+    """The refinement's keyword for a freed principal point, given only when it is set, so the radial fit is called
+    exactly as it always was."""
+    return {"free_principal_point": True} if free_principal_point else {}
+
+
+def _train_fit(
+    start_wcs: PhoneCameraWCS,
+    train_tuples: Sequence[tuple[SourceDetection, float, float]],
+    *,
+    free_principal_point: bool = False,
+) -> PhoneCameraWCS:
     """A look's training fit: rigid from `start_wcs` on the training pairs, then with distortion from three pairs."""
-    fitted = _refine_phone_camera_wcs(start_wcs, train_tuples, fit_distortion=False)
+    fitted = _refine_phone_camera_wcs(start_wcs, train_tuples, fit_distortion=False, **_freed(free_principal_point))
     if len(train_tuples) >= 3:
         # When 3 or 4 pairs train the fit (`< FEW_PAIR_DISTORTION_MIN_PAIRS`), `_refine_phone_camera_wcs` shrinks
         # `(k1, k2)` with `(50.0, 120.0)` instead of `(25.0, 60.0)` (refine-2)
-        fitted = _refine_phone_camera_wcs(fitted, train_tuples, fit_distortion=True)
+        fitted = _refine_phone_camera_wcs(fitted, train_tuples, fit_distortion=True, **_freed(free_principal_point))
     return fitted
 
 
-def _polish_fit(trained_wcs: PhoneCameraWCS, pairs: Sequence[tuple[SourceDetection, float, float]]) -> PhoneCameraWCS:
+def _polish_fit(
+    trained_wcs: PhoneCameraWCS,
+    pairs: Sequence[tuple[SourceDetection, float, float]],
+    *,
+    free_principal_point: bool = False,
+) -> PhoneCameraWCS:
     """A look's final polish from its training fit on every inlier it is given, fitting distortion from nine."""
-    return _refine_phone_camera_wcs(trained_wcs, pairs, fit_distortion=len(pairs) >= 9)
+    return _refine_phone_camera_wcs(trained_wcs, pairs, fit_distortion=len(pairs) >= 9, **_freed(free_principal_point))
 
 
 def _fit_without(look: _HeldOutLook, det: SourceDetection) -> PhoneCameraWCS:
@@ -1794,10 +1851,15 @@ def _fit_without(look: _HeldOutLook, det: SourceDetection) -> PhoneCameraWCS:
     in_polish = any(d is det for d, _, _ in look.polish_pairs)
     if not in_training and not in_polish:
         return look.refined_wcs
-    trained = _train_fit(look.start_wcs, [p for p in look.train_tuples if p[0] is not det]) if in_training else look.trained_wcs
+    free = look.free_principal_point
+    trained = (
+        _train_fit(look.start_wcs, [p for p in look.train_tuples if p[0] is not det], free_principal_point=free)
+        if in_training
+        else look.trained_wcs
+    )
     if not look.polish_pairs:
         return trained
-    return _polish_fit(trained, [p for p in look.polish_pairs if p[0] is not det])
+    return _polish_fit(trained, [p for p in look.polish_pairs if p[0] is not det], free_principal_point=free)
 
 
 def _left_out_residual_px(look: _HeldOutLook, det: SourceDetection, ra_deg: float, dec_deg: float) -> float:
@@ -1818,9 +1880,12 @@ def _held_out_look(
     height: int,
     deg_in_px: float,
     sky_fraction: float,
+    *,
+    free_principal_point: bool = False,
 ) -> _HeldOutLook:
     """The training split, the refinement from `initial_wcs` on the training pairs alone, the association again over
-    the whole pool and the held-out gate, as one look on `init_pairs`."""
+    the whole pool and the held-out gate, as one look on `init_pairs`; with `free_principal_point`, every fit of the
+    look frees the principal point as `_refine_phone_camera_wcs` says (principal-point-second-fit-one)."""
     # Select radially interleaved training pairs so both train and held-out span center to edge
     cx0, cy0 = width / 2.0, height / 2.0
     tight_init = sorted(init_pairs, key=lambda item: item[2])[: max(6, int(0.85 * len(init_pairs)))]
@@ -1835,7 +1900,7 @@ def _held_out_look(
     train_det_ids = {id(eval_pool[d_i]) for d_i, _, _ in train_items}
     train_tuples = [(eval_pool[d_i], float(v_ra[c_i]), float(v_dec[c_i])) for d_i, c_i, _ in train_items]
 
-    refined_wcs = trained_wcs = _train_fit(initial_wcs, train_tuples)
+    refined_wcs = trained_wcs = _train_fit(initial_wcs, train_tuples, free_principal_point=free_principal_point)
 
     # Re-associate on refined WCS and run a second pass separating held-out inliers
     assoc_rad_px = max(4.5, min(6.0, 0.35 * deg_in_px))
@@ -1863,7 +1928,9 @@ def _held_out_look(
     refined_on_ids: set[int] = set()
     polish_pairs: list[tuple[SourceDetection, float, float]] = []
     if len(held_out_tuples) >= 6:
-        held_wcs = _refine_phone_camera_wcs(refined_wcs, held_out_tuples[:12], fit_distortion=len(held_out_tuples) >= 8)
+        held_wcs = _refine_phone_camera_wcs(
+            refined_wcs, held_out_tuples[:12], fit_distortion=len(held_out_tuples) >= 8, **_freed(free_principal_point)
+        )
         gx, gy = np.meshgrid(
             np.linspace(0.15 * width, 0.85 * width, 5),
             np.linspace(0.15 * height, 0.75 * height, 5),
@@ -1877,7 +1944,7 @@ def _held_out_look(
         if dual_disagreement_px <= MAX_DUAL_PATH_DISAGREEMENT_PX:
             polish_pairs = [*train_tuples, *held_out_tuples[:18]]
             refined_on_ids = {id(det) for det, _, _ in held_out_tuples[:18]}
-            refined_wcs = _polish_fit(refined_wcs, polish_pairs)
+            refined_wcs = _polish_fit(refined_wcs, polish_pairs, free_principal_point=free_principal_point)
 
     active_area_px2 = float(width * height) * sky_fraction
     passed_gate, log_odds = evaluate_coincidence_gate(
@@ -1892,7 +1959,7 @@ def _held_out_look(
         passed_gate=passed_gate, log_odds=log_odds, all_pairs=all_pairs, gate_px=gate_px, refined_wcs=refined_wcs,
         held_out_tuples=held_out_tuples, held_out_residuals_all=held_out_residuals_all, refined_on_ids=refined_on_ids,
         train_det_ids=train_det_ids, train_tuples=train_tuples, start_wcs=initial_wcs, trained_wcs=trained_wcs,
-        polish_pairs=polish_pairs,
+        polish_pairs=polish_pairs, free_principal_point=free_principal_point,
     )
 
 
@@ -2968,8 +3035,9 @@ def _look_at_pose(
     _preset_initial_wcs: PhoneCameraWCS | None,
 ) -> _PoseLook:
     """The pass's first look at a pose (moved here unchanged by blind-sweep-one, so a pose of the sweep is looked at
-    as the search's own is): the verification stars in its frame, the first association, the look, and the grown
-    association's look where the first does not pass."""
+    as the search's own is): the verification stars in its frame, the first association, the look, the grown
+    association's look where the first does not pass, and the kept look made again with the principal point freed
+    where both are refused (principal-point-second-fit-one)."""
     # Query verification catalog stars that project inside the initial frame
     if catalog_stars is not None:
         verify_stars = list(catalog_stars)
@@ -3012,6 +3080,7 @@ def _look_at_pose(
         if len(init_pairs) >= 6
         else None
     )
+    kept_pairs = init_pairs
     # A first look that did not pass, or too few pairs to look at, gets one more look on the first association grown
     # (association-grow-one), taken only when it passes. Only the app's own searches: the stored-pixel handover and
     # the astrometry.net stage's candidate keep their one look
@@ -3022,7 +3091,18 @@ def _look_at_pose(
                 initial_wcs, grown_pairs, eval_pool, v_ra, v_dec, width, height, deg_in_px, sky_fraction
             )
             if second.passed_gate or look is None:
-                look = second
+                look, kept_pairs = second, grown_pairs
+    # principal-point-second-fit-one: only when the pose's own looks are all refused and the one it kept trained on at
+    # least `PRINCIPAL_POINT_MIN_PAIRS` pairs, that look is made again on the same pairs and split with the principal
+    # point freed, and taken only when the unchanged gate passes it; its names are then placed by that fit. A look
+    # that passes, or one trained on fewer pairs, is the pose's as it was
+    if look is not None and not look.passed_gate and len(look.train_tuples) >= PRINCIPAL_POINT_MIN_PAIRS:
+        again = _held_out_look(
+            initial_wcs, kept_pairs, eval_pool, v_ra, v_dec, width, height, deg_in_px, sky_fraction,
+            free_principal_point=True,
+        )
+        if again.passed_gate:
+            look = again
     return _PoseLook(look, v_ra, v_dec, v_row_indices, verify_stars)
 
 
