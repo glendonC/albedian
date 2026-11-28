@@ -107,10 +107,12 @@ export const BRAKE_BEFORE_HOVER_S = 0.75;
  * whatever the trip's length): the whole cruise from the hand-over until BRAKE_BEFORE_HOVER_S before the hover
  * (timeToHoverS: the set speed, the pace and the arrival's ease, known in advance), the whole brake from there, which
  * stepAlive follows on the brake's own 0.2 s smoothing, and neither once within HOVER_WITHIN_FLOORS: hover, the brake let
- * go on that smoothing as when S is let go. W held asks the whole cruise and S held the whole brake, as the keys did.
+ * go on that smoothing as when S is let go. S held asks the whole brake, as the key did; W held asks what no key asks
+ * (w-held-floor-one).
  */
 export function paceAsk(p: { setPcPerS: number; floorPc: number; distancePc: number; speedDirection: number; tauS?: number }): PaceAsk {
-  if (p.speedDirection > 0) return { cruise: 1, brake: 0 };
+  // w-held-floor-one (DECIDED-BY-LEAD 27 Nov 21:03): W asks for speed and the floor gives none, so a held W asks what no
+  // key asks: the whole cruise until the brake's time before the hover, then the brake and the hover win over it
   if (p.speedDirection < 0) return { cruise: 0, brake: 1 };
   // go-there-through-one: by the flight's own pace (approachTauS for a flight flown on into the approach)
   const seconds = timeToHoverS(p.distancePc, p.setPcPerS, p.floorPc, p.tauS);

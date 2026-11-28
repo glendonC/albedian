@@ -149,19 +149,23 @@ describe('the suit\'s poses through a paced approach (craft-alive-three)', { tim
     });
   }
 
-  it('the laptop: W held at the floor raises cruise past one half, and hover comes back once it is let go', async () => {
+  // w-held-floor-one (AUDIT-D's point on craft-alive-three v2, DECIDED-BY-LEAD 27 Nov 21:03): W asks for speed and the
+  // floor gives none, so inside the brake's time before the hover the brake and then the hover win over a held W: a
+  // suit flown in with W held the whole way brakes as without it and hovers at the floor, never prone at a standstill
+  it('the laptop: W held all the way to the floor, the brake and then the hover win over it, and stay once it is let go', async () => {
     await steer(1440, 900, false);
+    await key('keydown', 'KeyW');
     const seen: Sample[] = [];
     await fly(1800, 1000 / 60, seen);
     expect(atFloor(seen.at(-1)!)).toBe(true);
-    const held: Sample[] = [];
-    await key('keydown', 'KeyW');
-    await fly(90, 1000 / 60, held);
+    const hovered = seen.findIndex(atHover);
+    expect(hovered).toBeGreaterThan(60);
+    // cruise whole on the way in with W held, then the poses by time as with no key, W still held
+    expectByTime(seen, hovered);
     await key('keyup', 'KeyW');
-    expect(held.at(-1)!.cruise).toBeGreaterThan(0.5);
     const after: Sample[] = [];
     await fly(180, 1000 / 60, after);
-    expect(after.at(-1)!.hover).toBeGreaterThan(0.95);
+    for (const s of after) expect(s.hover).toBeGreaterThan(0.95);
   });
 
   it('the laptop: after S has lowered the set speed, the brake still comes three quarters of a second before the hover', async () => {

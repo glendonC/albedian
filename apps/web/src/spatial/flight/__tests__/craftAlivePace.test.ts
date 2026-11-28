@@ -101,9 +101,15 @@ describe('paceAsk: the poses by time to the hover', () => {
     expect(lo).toBeLessThan(brakeAt);
   });
 
-  it('W held asks the whole cruise and S held the whole brake, at the floor too', () => {
+  // w-held-floor-one (DECIDED-BY-LEAD 27 Nov 21:03): W asks for speed and the floor gives none, so inside the brake's
+  // time before the hover the brake and then the hover win over a held W; S held asks the whole brake, at the floor too
+  it('W held asks the whole cruise far out, the brake inside its time before the hover and the hover at the floor; S held the whole brake', () => {
     expect(at(LY, LY, 1)).toEqual({ cruise: 1, brake: 0 });
-    expect(at(FLOOR, LY, 1)).toEqual({ cruise: 1, brake: 0 });
+    expect(at(brakeAt * 1.001, LY, 1)).toEqual({ cruise: 1, brake: 0 });
+    expect(at(brakeAt * 0.999, LY, 1)).toEqual({ cruise: 0, brake: 1 });
+    expect(at(FLOOR, LY, 1)).toEqual({ cruise: 0, brake: 0 });
+    // W held asks just what no key asks, wherever the flight stands
+    for (const d of [LY, brakeAt * 1.001, brakeAt * 0.999, FLOOR * 1.0005, FLOOR]) expect(at(d, LY, 1)).toEqual(at(d, LY, 0));
     expect(at(LY, LY, -1)).toEqual({ cruise: 0, brake: 1 });
     expect(at(FLOOR, LY, -1)).toEqual({ cruise: 0, brake: 1 });
   });
