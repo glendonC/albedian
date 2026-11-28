@@ -287,6 +287,24 @@ export function nearStarShare(magnitudeAtCamera: number, distancePc: number): nu
 /** craft-light-two: the Milky Way's brightest sky as the craft's second light, at this share of the key. */
 export const CRAFT_GALAXY_TO_KEY = 0.5;
 
+/**
+ * craft-star-light-one (b) (DECIDED-BY-LEAD 27 Nov 23:34 on LOOK's sheet): the second light's share of the key where
+ * the star shines as our Sun does on Earth. None: there the galaxy is a speck beside the star.
+ */
+export const CRAFT_GALAXY_TO_KEY_AT_FLOOR = 0;
+
+/**
+ * craft-star-light-one (b): the star's strength shows on the craft as the flight nears: the Milky Way's second light is
+ * CRAFT_GALAXY_TO_KEY of the key a light year from the star and beyond and falls on a straight line of the one near-star
+ * curve (nearStarShare) to `atFloor` at the floor, held there nearer. On Go there's flight to the floor, whose distance
+ * falls by the same factor each second, that share rises evenly in time, so the light falls evenly too. The galaxy's
+ * own light is not changed; its share against a key that grows by ten magnitudes and more moves toward what it is.
+ */
+export function galaxyToKeyOf(nearShare: number, atFloor: number = CRAFT_GALAXY_TO_KEY_AT_FLOOR): number {
+  const s = Number.isFinite(nearShare) ? Math.min(1, Math.max(0, nearShare)) : 0;
+  return CRAFT_GALAXY_TO_KEY + (atFloor - CRAFT_GALAXY_TO_KEY) * s;
+}
+
 /** The craft's sky as a light: its linear light summed over the sphere, and where it is brightest. */
 export interface CraftSkyLight {
   readonly integral: number;
@@ -307,10 +325,11 @@ export interface CraftLighting {
  * CRAFT_GALAXY_TO_KEY of it, wherever it lies; the rest of the sky fills at keyToFill to one (a surface facing the sky
  * takes a quarter of its whole light, so the whole sky is held at 4 / keyToFill of the key) in place of its physical
  * level, keyToFillOf the key since craft-fill-eight-one; and the meter counts every light on the side the camera sees.
+ * craft-star-light-one (b): the second light at galaxyToKeyOf the key's near-star share; 0, far out, as before.
  */
-export function craftLighting({ craftFromCameraM, keyDirection, sky, keyToFill = CRAFT_KEY_TO_FILL }: { craftFromCameraM: Vec3; keyDirection: Vec3; sky: CraftSkyLight | null; keyToFill?: number }): CraftLighting {
+export function craftLighting({ craftFromCameraM, keyDirection, sky, keyToFill = CRAFT_KEY_TO_FILL, nearShare = 0, galaxyAtFloor = CRAFT_GALAXY_TO_KEY_AT_FLOOR }: { craftFromCameraM: Vec3; keyDirection: Vec3; sky: CraftSkyLight | null; keyToFill?: number; nearShare?: number; galaxyAtFloor?: number }): CraftLighting {
   const fill = 4 / keyToFill;
-  const galaxy = sky?.galaxy ? { direction: sky.galaxy.direction, tint: sky.galaxy.tint, intensity: CRAFT_GALAXY_TO_KEY } : null;
+  const galaxy = sky?.galaxy ? { direction: sky.galaxy.direction, tint: sky.galaxy.tint, intensity: galaxyToKeyOf(nearShare, galaxyAtFloor) } : null;
   const seen = seenSideKeyShare(craftFromCameraM, keyDirection) + (galaxy ? galaxy.intensity * seenSideKeyShare(craftFromCameraM, galaxy.direction) : 0);
   // chase-light-one (b): the exposure falls when the star is behind the craft, so the near side sits under white and
   // the rim reads; and never so high that the brightest lit surface clips
