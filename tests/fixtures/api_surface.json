@@ -2222,6 +2222,11 @@
           "/api/samples/{sample_id}/solution": 0
         }
       }
+    },
+    {
+      "class": "services.api.JsonCompression",
+      "args": [],
+      "kwargs": {}
     }
   ],
   "responses": {
@@ -2229,7 +2234,7 @@
       "request": "POST /api/science/solve",
       "status": 422,
       "headers": {
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "sourceAssetId is missing: send a source asset's id as it is minted: src_ and 16 lowercase hex digits. sourceSha256 is missing: send the source asset's SHA-256 as 64 lowercase hex digits."
@@ -2239,7 +2244,7 @@
       "request": "POST /api/science/solve",
       "status": 422,
       "headers": {
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "sourceAssetId is missing: send a source asset's id as it is minted: src_ and 16 lowercase hex digits. sourceSha256 is missing: send the source asset's SHA-256 as 64 lowercase hex digits."
@@ -2249,7 +2254,7 @@
       "request": "POST /api/science/solve-horizon",
       "status": 422,
       "headers": {
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "sourceAssetId is missing: send a source asset's id as it is minted: src_ and 16 lowercase hex digits. sourceSha256 is missing: send the source asset's SHA-256 as 64 lowercase hex digits."
@@ -2259,7 +2264,7 @@
       "request": "GET /api/unknown",
       "status": 404,
       "headers": {
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "Not Found"
@@ -2270,7 +2275,7 @@
       "status": 405,
       "headers": {
         "allow": "POST",
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "Method Not Allowed"
@@ -2281,7 +2286,7 @@
       "status": 405,
       "headers": {
         "allow": "GET",
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "Method Not Allowed"
@@ -2312,7 +2317,7 @@
       "status": 404,
       "headers": {
         "access-control-allow-origin": "http://localhost:5173",
-        "vary": "Origin"
+        "vary": "Accept-Encoding, Origin"
       },
       "body": {
         "detail": "Not Found"
