@@ -845,6 +845,7 @@ export const SpatialObservatoryViewport: React.FC<
             bare
             dimmed={arrival.failure !== null}
             entering={photoEntering}
+            frameInOnLoad
             endsMask={phoneWorking ? slotMask : undefined}
           />
           {/* wait-measured-one (UIUX-first-use-wow-READY.md item 3 and M1 to M5): once Measured ends, the brightest hundred

@@ -44,6 +44,12 @@ export interface SourcePhotoStageProps {
   entering?: boolean;
   /** The photo's names (sample-reveal-one: "the sample photo" on a sample night, UIUX-sample-reveal-READY.md item 2). */
   photoNames?: PhotoNames;
+  /**
+   * The photo framing in once its picture has loaded, where the working screen places it after a file is chosen
+   * (MOTION-READY-web.md section 2, step 3: the photo appears in its reveal place on --mo-frame-in); until then it is
+   * not drawn, so its first frame is never the whole picture at once.
+   */
+  frameInOnLoad?: boolean;
 }
 
 /**
@@ -91,6 +97,7 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
   endsMask,
   entering = false,
   photoNames = OWN_PHOTO,
+  frameInOnLoad = false,
 }) => {
   const windowSize = useViewportSize();
   const viewW = viewportWidthPx ?? windowSize.widthPx;
@@ -98,6 +105,8 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ uri: string; widthPx: number; heightPx: number } | null>(null);
   const [mismatchUri, setMismatchUri] = useState<string | null>(null);
+  // The picture that has loaded, for frameInOnLoad: a new one is hidden again until it has loaded, then frames in anew
+  const [loadedUri, setLoadedUri] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const asset = session.sourceAsset;
@@ -163,6 +172,7 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
     // The browser turns the photo by its tag; set here so no stylesheet can switch that off
     imageOrientation: 'from-image',
     ...(dimmed ? { opacity: 0.55 } : {}),
+    ...(frameInOnLoad && loadedUri !== asset.uri ? { visibility: 'hidden' as const } : {}),
     // A job that stops dims the photo on the view time (the motion record), so the transition stands before it dims
     ...(fadeSides ? {} : { transition: 'opacity var(--look-mo-dur-view) var(--look-mo-ease-std)' }),
     ...(fadeSides
@@ -234,7 +244,9 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
           playsInline
           preload="auto"
           aria-label="Your clip as uploaded"
+          className={frameInOnLoad && loadedUri === asset.uri ? 'is-entering' : undefined}
           style={mediaStyle}
+          onLoadedData={() => setLoadedUri(asset.uri)}
           onError={() => setFailedUri(asset.uri)}
           onLoadedMetadata={(e) => {
             seekToClock(e.currentTarget);
@@ -248,9 +260,13 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
           src={asset.uri}
           alt={photoNames.alt}
           draggable={false}
+          className={frameInOnLoad && loadedUri === asset.uri ? 'is-entering' : undefined}
           style={mediaStyle}
           onError={() => setFailedUri(asset.uri)}
-          onLoad={(e) => reportDecodedSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+          onLoad={(e) => {
+            reportDecodedSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+            setLoadedUri(asset.uri);
+          }}
         />
       )}
       {mismatched && !failed && (

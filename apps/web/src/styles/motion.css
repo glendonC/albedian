@@ -8,6 +8,14 @@
   animation: look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
 }
 
+/* The working screen after a file is chosen (MOTION-READY-web.md section 2, step 3; MOTION's wait-phone-one item 4: the
+   photo popped in whole at 267 ms on the phone): the photo frames in where the reveal will place it once its picture
+   has loaded (SourcePhotoStage.tsx frameInOnLoad), on the photo alone, so the stage's black stays over the scene */
+.alb-source-stage > img.is-entering,
+.alb-source-stage > video.is-entering {
+  animation: look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
+}
+
 /* The working screen: the size line's words in, then each row 20 ms after the one above; a finished step's colour
    changes in the colour time. A stopped or waiting job's sentence comes in, its buttons 20 ms later. */
 .work-size {
