@@ -522,9 +522,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   useEffect(() => {
     if (phone && cone && phoneSteering) onEndPhoneSteer?.();
   }, [phone, cone, phoneSteering]);
-  const [steered, setSteered] = useState<{ fromEarthPc: number; toStarPc: number; speedPcPerS: number } | null>(null);
-  // What is only true from Earth (the panorama, the photo-frame marks) leaves in the cone view and while steering
-  const earthOnly = cone || steering;
+  const [steered, setSteered] = useState<{ fromEarthPc: number; toStarPc: number; speedPcPerS: number; atFloor: boolean | null } | null>(null);
+  // go-there-through-one (DECIDED-BY-LEAD 27 Nov 19:07 and 19:25): at rest the flight flies on into the paced approach on
+  // its own, the star layer telling its numbers as while steering
+  const approaching = there && !cone && !steering && steered !== null;
+  // What is only true from Earth (the panorama, the photo-frame marks) leaves in the cone view, while steering and while
+  // the flight flies on its own
+  const earthOnly = cone || steering || approaching;
   // milkyway-flight-one: while steering the sky is the starless glow's dome, told by the star layer once it has drawn
   const [domeDrawn, setDomeDrawn] = useState(false);
   // ...and at a star the starless glow, told by the Real sky layer once it has drawn (AUDIT-D 18:18)
@@ -534,12 +538,12 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const [pointsShown, setPointsShown] = useState(false);
   const [flightStarsDrawn, setFlightStarsDrawn] = useState(false);
   // flight-sky-line-state-one (DECIDED-BY-LEAD 21:56): in flight, the line of whichever sky is drawn
-  const flightSkyKind = flightSkyLineOf({ steering, glowDrawn, domeDrawn, photographDrawn: skyDrawn, glowFailed });
+  const flightSkyKind = flightSkyLineOf({ steering: steering || approaching, glowDrawn, domeDrawn, photographDrawn: skyDrawn, glowFailed });
   const flightResidual = flightSkyKind === 'photograph' && session.observationSolution ? realSkyResidualArcmin(session.observationSolution) : null;
   const flightSkyLine = flightSkyKind === 'glow' ? FLIGHT_LINES.milkyWay : flightResidual !== null ? realSkySentence(flightResidual, photo) : null;
   // Free flight has no star ahead, so the readout keeps "from Earth" only (D26 item 6)
   const shownFlight =
-    flight && steering && steered
+    flight && steered
       ? { ...flight, toStarLy: freeFlight || flight.toStarLy === null ? null : steered.toStarPc * 3.261563777, fromEarthLy: steered.fromEarthPc * 3.261563777 }
       : flight;
   // phone-orbit-one's words (UIUX-flight-READY.md S1 to S6): in a flight to a star the drag's lines and the rest hint
@@ -720,7 +724,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       window.removeEventListener('keydown', onKey);
     };
   }, [flightAtRest, dragHintUsed]);
-  const dragHintShown = flightAtRest && !dragHintUsed;
+  // go-there-through-one (F3): in a flight to a star the hint waits for the floor, where a drag only orbits, whether the
+  // flight flies on its own or the steering was taken by a press on the laptop's sky; a flight to no star as before
+  const dragHintShown = flightAtRest && !dragHintUsed && (steered === null || steered.atFloor !== false);
   const pressHintMark =
     pressHintUsed || arriving || there || skyShown || bareFrame || answer || picked !== null
       ? null
@@ -1418,7 +1424,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {/* The room to scroll to Restore, 16 px under Ask out loud (D38 item 1) */}
       {phoneRestoreOffered && <div className="reveal-phone-room" aria-hidden="true" />}
       {skyMounted && !originalPixels && !earthOnly && <RealSkyLayer session={framed} rect={frame} viewportWidthPx={viewW} viewportHeightPx={viewH} leaving={!skyShown} onDrawn={setSkyDrawn} onGlowDrawn={setGlowDrawn} onGlowFailed={setGlowFailed} onPointsShown={setPointsShown} flightStarsDrawn={there && flightStarsDrawn} phone={phone} there={there} readoutTopPx={phone && there ? readoutTopPx : null} shift={arrivalMove} />}
-      {there && !originalPixels && <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={phone && !steering ? onPhoneSteer : undefined} onSteer={setSteered} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />}
+      {/* go-there-through-one F2 (FIELD's break at the laptop, 27 Nov): a drag takes the steering on the laptop as on the
+          phone, the flight flying on its own (onTakeSteering) or resting with no star ahead (onDragSky) */}
+      {there && !originalPixels && <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />}
       {rect && <PhotoCorners rect={rect} />}
 
       {leader.mounted && leaderShape && !earthOnly && (

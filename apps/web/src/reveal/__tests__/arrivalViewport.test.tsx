@@ -644,12 +644,20 @@ describe('the viewport shows the approved star card over the photo, above phone 
     return out.session;
   };
 
-  it('shows there after Go there: the panorama, the picked mark alone, the readout, Back to Moment first, 3D current, and none of the old 3D pieces', () => {
+  it('shows there after Go there: the panorama and the picked mark alone while it moves there, the readout, Back to Moment first, 3D current, and none of the old 3D pieces', () => {
     const there = thereFrom(pickedSession());
-    open(there, { selectedFinding: there.observationSolution!.findings.find((f) => f.id === there.selectedFindingId) });
+    const selectedFinding = there.observationSolution!.findings.find((f) => f.id === there.selectedFindingId);
+    // go-there-through-one (F1): the panorama and the picked mark while the camera moves there; at rest the flight flies
+    // on into the approach on its own, and what is only true from Earth leaves as while steering
+    const moving = { ...there, spatialView: { ...there.spatialView, transitionPhase: 'phase_b_sky_to_space', transitionProgress: 0.5 } } as ObservationSession;
+    open(moving, { selectedFinding });
     expect(q('[data-testid="real-sky"]')).not.toBeNull();
-    expect(q('[data-testid="flight-readout"] h1')!.textContent).toBe(there.observationSolution!.findings.find((f) => f.id === there.selectedFindingId)!.title);
     expect(container.querySelectorAll('button.reveal-mark')).toHaveLength(1);
+    renderViewport(there, { selectedFinding });
+    expect(q('[data-testid="real-sky"]')).toBeNull();
+    expect(container.querySelectorAll('button.reveal-mark')).toHaveLength(0);
+    expect(q('[data-testid="flight-stars"]')).not.toBeNull();
+    expect(q('[data-testid="flight-readout"] h1')!.textContent).toBe(selectedFinding!.title);
     expect(q('.ask-bar > button.look-main')!.textContent).toBe('Back to Moment');
     expect([...q('.reveal-nav')!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
     for (const gone of ['[data-testid="flight-and-restore-hud"]', '.alb-layer-disclosure', '[data-testid="star-card"]', '[data-testid="voice-command-hud"]']) {

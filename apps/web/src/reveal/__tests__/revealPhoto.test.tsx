@@ -2108,12 +2108,58 @@ describe('the second hint: drag to look around', () => {
     return { ...session, selectedFindingId: rigel.id, spatialView: { ...session.spatialView, transitionPhase: phase } } as ObservationSession;
   };
   beforeEach(() => window.localStorage.clear());
+  // go-there-through-one (F1, F3): at rest in a flight to a star the flight flies on into the paced approach on its own
+  // and the hint waits for the floor, where a drag only orbits; the frames are flown here on a mocked clock, a tenth of a
+  // second each (the loop's own longest step)
+  const flown = { frames: [] as FrameRequestCallback[], now: 10_000 };
+  const clocked = () => {
+    flown.frames = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => flown.frames.push(cb));
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    vi.spyOn(performance, 'now').mockImplementation(() => flown.now);
+  };
+  const autopilotOf = () => q('[data-testid="flight-stars"]')?.getAttribute('data-autopilot') ?? null;
+  /** Flies frames until the flight stands at its floor (at most 30 s of them), `each` after every one; the seconds flown. */
+  const toFloor = (each?: () => void) => {
+    let s = 0;
+    while (autopilotOf() !== 'floor' && s < 30) {
+      flown.now += 100;
+      s += 0.1;
+      const due = flown.frames.splice(0);
+      act(() => {
+        for (const cb of due) cb(flown.now);
+      });
+      if (autopilotOf() !== 'floor') each?.();
+    }
+    expect(autopilotOf()).toBe('floor');
+    return s;
+  };
+  /** At rest in the flight to Rigel and flown on to its floor. */
+  const showAtFloor = (props: Partial<Parameters<typeof RevealPhoto>[0]>) => {
+    clocked();
+    show(atRest(), props);
+    toFloor();
+  };
 
   for (const phone of [false, true])
-  it(`stands at the readout's foot once the camera rests, not while it travels${phone ? ', at phone width' : ''}`, () => {
+  it(`stands at the readout's foot once the camera rests at the floor, not while it travels or flies the approach${phone ? ', at phone width' : ''}`, () => {
     show(atRest('phase_b_sky_to_space'), { flight, phone });
     expect(q(HINT)).toBeNull();
+    clocked();
     show(atRest(), { flight, phone });
+    expect(autopilotOf()).toBeNull();
+    expect(q(HINT)).toBeNull();
+    let shown = 0;
+    let flying = 0;
+    const seconds = toFloor(() => {
+      flying += 1;
+      if (q(HINT)) shown += 1;
+    });
+    // never on any frame of the approach, which flies its paced 11.5 s from the rest (within a second, at these frames)
+    expect(flying).toBeGreaterThan(100);
+    expect(shown).toBe(0);
+    expect(seconds).toBeGreaterThan(10.5);
+    expect(seconds).toBeLessThan(12.5);
     const hint = q(HINT)!;
     expect(hint.textContent).toBe('Drag to orbit Rigel.');
     expect(hint.parentElement!.getAttribute('data-testid')).toBe('flight-readout');
@@ -2122,7 +2168,7 @@ describe('the second hint: drag to look around', () => {
 
   // phone-orbit-one's words (UIUX-flight-READY.md S1, S4 and S7): the hint says what a drag does in the view it stands in
   it('names the readout\'s own star in a flight to it, and keeps Drag to look around. in free flight (S1, S4)', () => {
-    show(atRest(), { flight: { name: 'Alpha Centauri A', toStarLy: 4.37, fromEarthLy: 4.37 } });
+    showAtFloor({ flight: { name: 'Alpha Centauri A', toStarLy: 4.37, fromEarthLy: 4.37 } });
     expect(q('[data-testid="flight-readout"] h1')!.textContent).toBe('Alpha Centauri A');
     expect(q(HINT)!.textContent).toBe('Drag to orbit Alpha Centauri A.');
     show(atRest(), { flight, freeFlight: true });
@@ -2130,7 +2176,7 @@ describe('the second hint: drag to look around', () => {
   });
 
   it('changes the steering lines and the hint in the frame Fly on your own changes the drag (S4)', () => {
-    show(atRest(), { flight });
+    showAtFloor({ flight });
     const sky = q('[data-testid="flight-sky"]')!;
     act(() => {
       sky.dispatchEvent(new MouseEvent('pointerdown', { clientX: 400, clientY: 300 }));
@@ -2165,6 +2211,97 @@ describe('the second hint: drag to look around', () => {
     });
     expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toEqual(['W and S: faster and slower', 'Drag or arrow keys: turn', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
     expect(q(HINT)!.textContent).toBe('Drag to look around.');
+  });
+
+  // go-there-through-one F2 (FIELD's break on main at the laptop, 27 Nov: "Drag to orbit" stood at rest and a mouse drag
+  // moved nothing until a press on the sky): a mouse drag takes the steering wherever the flight stands, as on the phone
+  const mouseDrag = () => {
+    const sky = q('[data-testid="flight-sky"]')!;
+    act(() => {
+      sky.dispatchEvent(new MouseEvent('pointerdown', { clientX: 400, clientY: 300 }));
+      for (let i = 1; i <= 6; i++) sky.dispatchEvent(new MouseEvent('pointermove', { clientX: 400 - i * 4, clientY: 300 }));
+      sky.dispatchEvent(new MouseEvent('pointerup', { clientX: 376, clientY: 300 }));
+    });
+  };
+  const steerLines = () => all('[data-testid="steer-line"]').map((p) => p.textContent);
+  for (const [where, seconds] of [['at rest a light year out', 0], ['in the approach', 5], ['at the floor', null]] as const)
+  it(`takes the steering on the laptop by a mouse drag ${where}, with no press on the sky first (F2)`, () => {
+    clocked();
+    show(atRest(), { flight });
+    if (seconds === null) toFloor();
+    for (let s = 0; s < (seconds ?? 0) * 10; s++) {
+      flown.now += 100;
+      const due = flown.frames.splice(0);
+      act(() => {
+        for (const cb of due) cb(flown.now);
+      });
+    }
+    expect(autopilotOf()).toBe(seconds === null ? 'floor' : seconds === 0 ? null : 'approach');
+    expect(steerLines()).toEqual([]);
+    mouseDrag();
+    expect(steerLines()).toContain('Drag: orbit Rigel');
+    expect(q('[data-testid="flight-sky"]')!.getAttribute('data-steering')).toBe('true');
+  });
+
+  // Round two's survivors on the page's lines: a steering key takes the steering on the laptop as a drag does; a drag in
+  // Fly on your own leaves its end to the approach; the readout reads the flight's own numbers while it flies on its own
+  it('takes the steering on the laptop by a steering key while the flight flies on its own (F2)', () => {
+    clocked();
+    show(atRest(), { flight });
+    expect(steerLines()).toEqual([]);
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w' })));
+    expect(steerLines()).toContain('Drag: orbit Rigel');
+    act(() => void window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w' })));
+  });
+
+  it('ends Fly on your own on the laptop in the approach again, a drag in it notwithstanding', () => {
+    clocked();
+    show(atRest(), { flight, freeFlight: true });
+    expect(steerLines()).toContain('Drag or arrow keys: turn');
+    mouseDrag();
+    show(atRest(), { flight, freeFlight: false });
+    expect(steerLines()).toEqual([]);
+  });
+
+  it('reads the flight\'s own distance in the readout while it flies on its own (F1)', () => {
+    clocked();
+    show(atRest(), { flight });
+    const stat = () => q('[data-testid="flight-readout"] .flight-readout__stat b')!.textContent;
+    for (let s = 0; s < 50; s++) {
+      flown.now += 100;
+      const due = flown.frames.splice(0);
+      act(() => {
+        for (const cb of due) cb(flown.now);
+      });
+    }
+    expect(autopilotOf()).toBe('approach');
+    // the page was handed a light year; five seconds into the approach the layer's own number is far nearer (0.196 ly)
+    expect(stat()).toMatch(/ly$/);
+    expect(Number.parseFloat(stat()!)).toBeLessThan(0.5);
+  });
+
+  // The sky line names the sky drawn: while it flies on its own the panorama has left and the steering's dome draws the
+  // glow, so the Milky Way line stands only once that dome has drawn, as while steering (jsdom draws no dome)
+  it('reads the steering dome\'s sky line while the flight flies on its own, not the panorama\'s that has left (F1)', () => {
+    clocked();
+    show(atRest('phase_b_sky_to_space'), { flight });
+    act(() => (q('[data-testid="reveal-status"] [data-testid="column-caret"]') as HTMLButtonElement).click());
+    const milkyWay = (lines: (string | null)[]) => lines.filter((l) => l?.startsWith('Milky Way:'));
+    const lines = () => all('.reveal-status__line').map((p) => p.textContent);
+    expect(milkyWay(lines())).toHaveLength(1);
+    expect(q('[data-testid="real-sky"]')).not.toBeNull();
+    show(atRest(), { flight });
+    expect(q('[data-testid="real-sky"]')).toBeNull();
+    expect(lines().length).toBeGreaterThan(1);
+    expect(milkyWay(lines())).toHaveLength(0);
+  });
+
+  it('takes the steering on the laptop by a mouse drag at rest in a flight to no star, as on the phone (F2)', () => {
+    show(noDistance(atRest()), { flight: omega });
+    expect(q(HINT)!.textContent).toBe('Drag to look around.');
+    expect(steerLines()).toEqual([]);
+    mouseDrag();
+    expect(steerLines()).toEqual(['W and S: faster and slower', 'Drag or arrow keys: turn', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
   });
 
   it('names no target with no distance on the phone: Drag: turn while steering, upright and on its side (S6)', () => {
@@ -2258,7 +2395,7 @@ describe('the second hint: drag to look around', () => {
   });
 
   it('leaves at the first drag and does not come back', () => {
-    show(atRest(), { flight });
+    showAtFloor({ flight });
     act(() => void window.dispatchEvent(new MouseEvent('pointermove', { buttons: 0 })));
     expect(q(HINT)).not.toBeNull();
     act(() => void window.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 })));
@@ -2271,7 +2408,7 @@ describe('the second hint: drag to look around', () => {
   });
 
   it('leaves at the first key that moves the view', () => {
-    show(atRest(), { flight });
+    showAtFloor({ flight });
     act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })));
     expect(q(HINT)).not.toBeNull();
     act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })));
@@ -2286,7 +2423,7 @@ describe('the second hint: drag to look around', () => {
   // Version two (AUDIT-C's D2): typing into a field moves no view, so a key typed there leaves the hint standing, as the
   // flight's own key handlers skip typing targets
   it('stays while a question is typed into a field', () => {
-    show(atRest(), { flight });
+    showAtFloor({ flight });
     const field = document.createElement('input');
     document.body.appendChild(field);
     try {

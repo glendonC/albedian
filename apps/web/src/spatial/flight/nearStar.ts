@@ -1,4 +1,5 @@
 import { steerCamera, type SteerInput, type SteerState, type Vec3, type WcsCameraRows } from '@albedian/camera-rig';
+import { MOTION_TOKENS } from '@albedian/design-system';
 
 /**
  * near-star-flight-one (DECIDED-BY-LEAD 25 Nov 07:28, on MOTION's near-star-flight-one, read from Celestia's dolly and
@@ -40,8 +41,32 @@ export function nearStarFloorPc(star: Pick<NearStar, 'earthPc' | 'magnitude'> | 
 }
 
 /** The speed flown: the set speed, never more than the distance to the star (held at the floor) over 2.5 s. */
-export function pacedSpeed(setPcPerS: number, distancePc: number, floorPc: number): number {
-  return Math.min(setPcPerS, Math.max(distancePc, floorPc) / NEAR_STAR_TAU_S);
+export function pacedSpeed(setPcPerS: number, distancePc: number, floorPc: number, tauS: number = NEAR_STAR_TAU_S): number {
+  return Math.min(setPcPerS, Math.max(distancePc, floorPc) / tauS);
+}
+
+/**
+ * go-there-through-one (DECIDED-BY-LEAD 27 Nov 19:37, MOTION's go-there-through-numbers.md number 1): Go there takes this
+ * long from the press to the floor for every star, the owner's reference's one journey (12.9 s), never growing with the
+ * distance as neither reference's does (Celestia's Go To: 5 s).
+ */
+export const GO_THERE_TO_FLOOR_S = 13;
+
+/**
+ * The paced approach's share of it, after Go there's camera flight of 1.5 s to its rest a light year out
+ * (useCameraFlightAnimation's FLIGHT_MS, two halves of the motion tokens' cameraHalfMs): 11.5 s.
+ */
+export const GO_THERE_APPROACH_S = GO_THERE_TO_FLOOR_S - (2 * MOTION_TOKENS.cameraHalfMs) / 1000;
+
+/**
+ * The pace of a flight that flies on into the approach on its own: the distance over this many seconds, so that from
+ * `distancePc` the pace alone comes to the floor in GO_THERE_APPROACH_S (about 1.2 s for Altair's 3.24 au floor from a
+ * light year, 1.8 s for Hadar's, against the steering's 2.5 s); the arrival's 0.07 s ease and the hover by time ride on
+ * it unchanged. The steering's own pace where the way is already within a factor e of the floor.
+ */
+export function approachTauS(distancePc: number, floorPc: number): number {
+  const e = distancePc > 0 && floorPc > 0 ? Math.log(distancePc / floorPc) : 0;
+  return e > 1 ? GO_THERE_APPROACH_S / e : NEAR_STAR_TAU_S;
 }
 
 /** A place inside the floor's sphere moved out to it along the line from the star; any other place as it is. */
@@ -81,7 +106,20 @@ export function turnBetween(from: WcsCameraRows, to: WcsCameraRows): { axis: Vec
   const angleRad = Math.acos(cos);
   const v: Vec3 = [r(2, 1) - r(1, 2), r(0, 2) - r(2, 0), r(1, 0) - r(0, 1)];
   const n = Math.hypot(v[0], v[1], v[2]);
-  return n > 1e-12 ? { axis: [v[0] / n, v[1] / n, v[2] / n], angleRad } : { axis: [0, 0, 1], angleRad: 0 };
+  if (n > 1e-12) return { axis: [v[0] / n, v[1] / n, v[2] / n], angleRad };
+  // go-there-through-one: a half turn (a star straight behind, as after free flight through it) has no antisymmetric
+  // part; its axis is the symmetric part's, R = 2 a a^T - I, read from its largest diagonal
+  if (cos < 0) {
+    const d = [r(0, 0), r(1, 1), r(2, 2)];
+    const k = d.indexOf(Math.max(...d));
+    const ak = Math.sqrt(Math.max(0, (d[k]! + 1) / 2));
+    if (ak > 0) {
+      const a = [0, 1, 2].map((j) => (j === k ? ak : (r(k, j) + r(j, k)) / (4 * ak)));
+      const an = Math.hypot(a[0]!, a[1]!, a[2]!);
+      return { axis: [a[0]! / an, a[1]! / an, a[2]! / an], angleRad: Math.PI };
+    }
+  }
+  return { axis: [0, 0, 1], angleRad: 0 };
 }
 
 /** How much of the hand-over's turn is made `seconds` after it starts: eased in and out, all of it at once under Reduce Motion. */
@@ -185,11 +223,11 @@ export const HOVER_WITHIN_FLOORS = 1.001;
  * the log of the distances' ratio, or 0.07 s times the log of the ratio of the ways left to the floor. 0 within the
  * hover's reach.
  */
-export function timeToHoverS(distancePc: number, setPcPerS: number, floorPc: number): number {
+export function timeToHoverS(distancePc: number, setPcPerS: number, floorPc: number, tauS: number = NEAR_STAR_TAU_S): number {
   const hover = floorPc * HOVER_WITHIN_FLOORS;
   if (!(distancePc > hover)) return 0;
   if (!(setPcPerS > 0) || !(floorPc > 0)) return Number.POSITIVE_INFINITY;
-  const meets = [floorPc / (1 - ARRIVAL_EASE_S / NEAR_STAR_TAU_S), floorPc + setPcPerS * ARRIVAL_EASE_S, setPcPerS * NEAR_STAR_TAU_S];
+  const meets = [floorPc / (1 - ARRIVAL_EASE_S / tauS), floorPc + setPcPerS * ARRIVAL_EASE_S, setPcPerS * tauS];
   const cuts = [hover, ...meets.filter((m) => m > hover && m < distancePc).sort((a, b) => a - b), distancePc];
   let seconds = 0;
   for (let i = 1; i < cuts.length; i++) {
@@ -197,9 +235,9 @@ export function timeToHoverS(distancePc: number, setPcPerS: number, floorPc: num
     const far = cuts[i]!;
     const mid = (near + far) / 2;
     const ease = (mid - floorPc) / ARRIVAL_EASE_S;
-    const pace = mid / NEAR_STAR_TAU_S;
+    const pace = mid / tauS;
     if (ease <= pace && ease <= setPcPerS) seconds += ARRIVAL_EASE_S * Math.log((far - floorPc) / (near - floorPc));
-    else if (pace <= setPcPerS) seconds += NEAR_STAR_TAU_S * Math.log(far / near);
+    else if (pace <= setPcPerS) seconds += tauS * Math.log(far / near);
     else seconds += (far - near) / setPcPerS;
   }
   return seconds;
@@ -213,9 +251,9 @@ export function timeToHoverS(distancePc: number, setPcPerS: number, floorPc: num
  * part across and slides round the floor's sphere, and one heading away is never held. A place inside the floor's
  * sphere is moved back out to it. With no star, the set speed as before.
  */
-export function nearStarStep(state: Pick<SteerState, 'positionPc' | 'rows'>, setPcPerS: number, input: SteerInput, dt: number, star: NearStar | null): NearStep {
+export function nearStarStep(state: Pick<SteerState, 'positionPc' | 'rows'>, setPcPerS: number, input: SteerInput, dt: number, star: NearStar | null, tauS: number = NEAR_STAR_TAU_S): NearStep {
   const floorPc = star ? nearStarFloorPc(star) : 0;
-  const pacedPcPerS = star ? pacedSpeed(setPcPerS, distance(state.positionPc, star.positionPc), floorPc) : setPcPerS;
+  const pacedPcPerS = star ? pacedSpeed(setPcPerS, distance(state.positionPc, star.positionPc), floorPc, tauS) : setPcPerS;
   const next = steerCamera({ positionPc: state.positionPc, rows: state.rows, speedPcPerS: pacedPcPerS }, input, dt);
   let positionPc = next.positionPc;
   if (star) {
