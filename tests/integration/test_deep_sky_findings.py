@@ -299,6 +299,23 @@ def test_a_short_form_is_written_in_full_only_as_a_named_reference_writes_it_for
         assert dsf.display_name(name, [common]) == common, name
 
 
+def test_a_first_name_not_in_english_gives_way_to_the_rows_first_english_name() -> None:
+    # A deep-sky name takes its source's first English name (DECIDED-BY-LEAD 27 Nov 22:48, names-english-one): OpenNGC
+    # names NGC 6705 in French first ("the cluster of Sobieski's shield"), then the Wild Duck Cluster
+    assert dsf.display_name("NGC6705", ["Amas de l'Ecu de Sobieski", "Wild Duck Cluster"]) == "Wild Duck Cluster"
+    # Only for that row and that name: the same words on another row, or an English first name, stand as given
+    assert dsf.display_name("SYN0001", ["Amas de l'Ecu de Sobieski", "Wild Duck Cluster"]) == "Amas de l'Ecu de Sobieski"
+    assert dsf.display_name("NGC6705", ["Wild Duck Cluster", "Amas de l'Ecu de Sobieski"]) == "Wild Duck Cluster"
+    # A row whose every name is not English is shown by its designation
+    assert dsf.display_name("NGC6705", ["Amas de l'Ecu de Sobieski"]) == "NGC 6705"
+
+
+def test_a_short_form_is_written_in_full_from_the_english_name_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    # No row is in both tables today; one that were would have its English name written in full, as shown
+    monkeypatch.setitem(deep_sky_catalog.FULL_NAMES, "NGC6705", ("Wild Duck Cl", "Wild Duck Cluster", "a reference"))
+    assert dsf.display_name("NGC6705", ["Amas de l'Ecu de Sobieski", "Wild Duck Cl"]) == "Wild Duck Cluster"
+
+
 def test_every_other_shown_deep_sky_name_is_the_catalogs_own_on_the_real_table() -> None:
     at = _at()
     rows = {row[at["name"]]: row for row in dsf._candidate_rows()}
@@ -312,10 +329,14 @@ def test_every_other_shown_deep_sky_name_is_the_catalogs_own_on_the_real_table()
         "IC0443": "Gemini A",
         "IC2391": "Omicron Velorum Cluster",
         "NGC6087": "S Normae Cluster",
+        "NGC6705": "Wild Duck Cluster",
     }
     # Each table entry stands on the real row's first common name, so a new catalog release cannot rename by it
     assert {name: rows[name][at["commonNames"]][0] for name in deep_sky_catalog.FULL_NAMES} == {
         name: entry[0] for name, entry in deep_sky_catalog.FULL_NAMES.items()
+    }
+    assert {name: rows[name][at["commonNames"]][0] for name in deep_sky_catalog.NOT_ENGLISH} == {
+        name: entry[0] for name, entry in deep_sky_catalog.NOT_ENGLISH.items()
     }
     assert {name: shown[name] for name in KEPT_AS_THE_CATALOG_WRITES} == KEPT_AS_THE_CATALOG_WRITES
     assert shown["NGC3372"] == "Carina Nebula"  # its first name, as OpenNGC gives it

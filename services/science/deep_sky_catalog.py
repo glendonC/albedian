@@ -75,12 +75,24 @@ def finding_id(name: str) -> str:
     return "finding-openngc-" + name.replace(" ", "-")
 
 
+# A deep-sky name takes its source's first English name (DECIDED-BY-LEAD 2026-11-27 22:48, names-english-one): a
+# common name OpenNGC gives a row in another language is passed over for the row's next. Of the 151 rows of the
+# baked table with common names, NGC 6705's first is the one not in English, French for "the cluster of Sobieski's
+# shield", before "Wild Duck Cluster" [tested: every row's names read, .lanetools/namesenglish/out_rows.txt in this
+# lane's worktree]. Row: (the name, its language).
+NOT_ENGLISH: dict[str, tuple[str, str]] = {
+    "NGC6705": ("Amas de l'Ecu de Sobieski", "French"),
+}
+
+
 def display_name(name: str, common_names: list[str]) -> str:
-    """The first common name (written in full where `FULL_NAMES` holds that row with that name), else the NGC or IC
-    designation written plainly ('NGC 1976'), else the row's name."""
-    if common_names:
+    """The first common name in English (`NOT_ENGLISH` names the rest; written in full where `FULL_NAMES` holds that
+    row with that name), else the NGC or IC designation written plainly ('NGC 1976'), else the row's name."""
+    held = NOT_ENGLISH.get(name)
+    english = [n for n in common_names if held is None or n != held[0]]
+    if english:
         entry = FULL_NAMES.get(name)
-        return entry[1] if entry is not None and entry[0] == common_names[0] else common_names[0]
+        return entry[1] if entry is not None and entry[0] == english[0] else english[0]
     match = _DESIGNATION.fullmatch(name)
     return f"{match.group(1)} {match.group(2)}" if match else name
 
@@ -132,6 +144,7 @@ def catalog_reference(row: list[Any]) -> dict[str, Any]:
 __all__ = [
     "DUPLICATE_TYPE",
     "FULL_NAMES",
+    "NOT_ENGLISH",
     "LIMITATIONS",
     "NONEXISTENT_TYPE",
     "OPENNGC_CITATION",
