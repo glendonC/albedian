@@ -514,7 +514,8 @@ def original_side(settings: ClipSettings, frames: _RunFrames, centre: int,
                   own_stars: Optional[gate.OwnStars] = None) -> OriginalSide:
     """Frame `centre` of a run as its original pixels say: with a noise table, its window registered (codec copies found
     against each frame's previous one) and its frames together; criterion 1's stars on its own luma and those the frames
-    together confirm, past both guards (`gate.clip_stars`); the regions kept as it recorded them (`gate.kept_regions`).
+    together confirm, past both guards (`gate.clip_stars`); the regions kept as it recorded them (`gate.kept_regions`),
+    without a noise table each a core over the samples it reaches.
     The same for the pipeline and for the gate, from original pixels alone: frame k's own stars, when the restore
     pass found them on this very luma (`own_stars`, its digest checked), are rebuilt from that record, as finding them
     again gives (restore-7s)."""
@@ -542,6 +543,13 @@ def original_side(settings: ClipSettings, frames: _RunFrames, centre: int,
     found = gate.clip_stars(luma, clip.peak_code(), together, own)
     measurement = settings.measurement if settings.measurement.reason is None else None
     kept = gate.kept_regions(found.field, luma, clip.peak_code(), luminance, measurement)
+    if measurement is None:
+        # With no noise table the frame changes nothing but the lift, so a kept edge has no filtered sky to fade into:
+        # blended toward the free samples around it, the rims drew thin dark lines on lit ground and beside bright
+        # stars, other ones on every frame [tested: clip-motion-measure, every clip held, a median of 24 to 540 samples
+        # a frame 32 codes darker]. Each region is a core over the samples it reaches: the frame is stored as the
+        # original lifted, and the gate asks exactly that
+        kept = gate.Kept(kept.field, (kept.weight > 0).astype(np.float64))
     return OriginalSide(original, found, kept, together, window, low, own)
 
 
@@ -596,7 +604,8 @@ def dissolve_frame(settings: ClipSettings, prepared: Prepared, searches: Optiona
 def finish_frame(settings: ClipSettings, working: np.ndarray, side: OriginalSide) -> tuple[np.ndarray, ...]:
     """The clip's one lift on a frame, back to the stream's own codes, with every kept region's Y' stored as the gate
     computes it (`gate.kept_samples` on the clip's own code step): a core the original's, an edge the original blended
-    with the stored sky around it, as a still's (restore-4f)."""
+    with the stored sky around it, as a still's (restore-4f); without a noise table every region is a core
+    (`original_side`), so the frame is the original lifted."""
     clip, beta = settings.colour, settings.lift.beta
     planes = clip.to_planes(tone.apply_lift(working, beta))
     if not np.any(side.kept.weight > 0):

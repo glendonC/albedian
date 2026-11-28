@@ -900,6 +900,12 @@ the media child:
 Other choices as built:
 - Without a noise table nothing changes a frame, so every point is the original's own and the dissolve passes are
   left out (exact: a test runs them and compares).
+- Without a noise table each kept region is a core over the samples it reaches (`clip_frames.original_side`, which
+  the store and the gate share), so the frame is stored as the original lifted and the gate asks exactly that. A kept
+  edge's blend fades a star into a filtered sky; with nothing filtered it pulled the rims toward the darker free
+  samples around them and drew thin dark lines on lit ground and beside bright stars, other ones on every frame:
+  a median of 24 to 540 samples a frame 32 codes darker on every clip held [tested: clip-motion-measure, restore
+  revision 22].
 - The job's child is a daemonic process. The pool clears the child's own daemon flag, since multiprocessing forbids a
   daemon to start children. A stop of the child's group still ends the workers [tested].
 - The bound counts a clip's frames from its record's duration and rate, rounded up and one more, at 60 frames a

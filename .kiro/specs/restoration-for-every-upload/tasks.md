@@ -235,6 +235,10 @@ pictures under `.cache/restore-review/<unit>/`.
     - Rebased on restore-4f v2 (`2cf14fb6`): each clip frame's kept regions are stored as `gate.kept_samples` computes
       them, the edge's blend rounded to the clip's own Y' code step (257 sixteen bit codes at 8 bits), so the 8 bit file
       holds what the gate computes; without it 4f's exact edge check refused every honest clip (tested both ways).
+  - [x] clip-unchanged-rims-one (restore revision 22) [decided 2026-11-28 04:17 by the lead]: a clip frame with no
+    noise table keeps each kept region as a core over the samples it reaches, so it is stored as the original lifted
+    and gated as that; the kept rims' blend had drawn dark lines that changed every frame on lit ground and beside
+    bright stars (clip-motion-measure).
   - _Requirements: REQ-RST-6.10, 6.11, 7.1 to 7.10, 8.1 to 8.5, 8.9, 12.2 to 12.4_
 
 - [x] 8. restore-8: export and the manifest (REQ-RST-9; P-RST-21)

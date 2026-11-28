@@ -640,11 +640,12 @@ def test_the_gate_passes_an_honest_frame_at_black_whatever_its_eight_bit_store_d
 
 
 def test_an_8_bit_frames_kept_edges_are_codes_its_file_holds_and_the_gate_passes_them() -> None:
-    # restore-4f's rule for a still, on a clip: a kept edge is the original blended with the stored sky around it,
-    # rounded here to the clip's own code step, so its 8 bit file holds exactly what the gate computes
-    clip = clip_frames.clip_colour(video(width=128, height=128))
-    frames = scene_clip(clip, 1, 41, sigma=0.002, sky=0.03, moving=False, size=128)
+    # restore-4f's rule for a still, on a clip with a noise table: a kept edge is the original blended with the stored
+    # sky around it, rounded here to the clip's own code step, so its 8 bit file holds exactly what the gate computes
+    clip = clip_frames.clip_colour(video(width=256, height=256))
+    frames = scene_clip(clip, 1, 41, sigma=0.002, sky=0.03, moving=False, size=256)
     measured = clip_frames.measure_clip(clip, frames)
+    assert measured.measurement.reason is None
     result = clip_frames.restore_run(measured, frame_pool.Run(0, 0, 1, (frames[0],)))[0]
     light = clip.to_linear(frames[0])
     luma = clip.luma_codes(frames[0])
@@ -660,6 +661,83 @@ def test_an_8_bit_frames_kept_edges_are_codes_its_file_holds_and_the_gate_passes
     # The frame stored as recorded keeps its edges the original's, which is not what a kept edge must be
     as_recorded = clip_frames.gate_run(measured, frame_pool.Run(0, 0, 1, ((frames[0], lifted),)))[0].outcome
     assert as_recorded.rejection == "unconfirmed_points", as_recorded.record
+
+
+def lit_ground_frames(count: int, seed: int, size: int = 128) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Frames of a clip whose sky sits at black with one code more on a few samples (its fine detail mostly zero, as the
+    owner's clips and the public one), a bright star with a faint one beside it, and a lit ground below whose texture
+    the detector takes for points: the kept discs crowd there and beside the bright star, and their rims cross light."""
+    rng = np.random.default_rng(seed)
+    black = colour.legal_codes(8, "limited")[0] + 1
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+    ground = yy >= 0.6 * size
+    bumps = [(rng.uniform(4, size - 4), rng.uniform(0.6 * size + 3, size - 4), rng.uniform(15, 60)) for _ in range(60)]
+    frames = []
+    for _ in range(count):
+        y = np.full((size, size), float(black)) + (rng.random((size, size)) < 0.004)
+        y += np.where(ground, 110.0 - black, 0.0)
+        for x0, y0, peak in bumps:
+            y += peak * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / (2 * 1.2**2))
+        for x0, y0, peak in ((40.3, 30.6, 190.0), (46.8, 33.1, 30.0), (90.7, 20.2, 120.0)):
+            y += peak * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / (2 * 1.3**2))
+        cb = (128 + rng.integers(-1, 2, (size // 2, size // 2))).astype(np.uint8)
+        cr = (126 + rng.integers(-1, 2, (size // 2, size // 2))).astype(np.uint8)
+        frames.append((np.clip(np.round(y), 0, 255).astype(np.uint8), cb, cr))
+    return frames
+
+
+def plain_kept(clip: clip_frames.ClipColour, frame, measurement) -> gate.Kept:
+    """The kept regions `gate.kept_regions` finds on a frame's own pixels, edges and all."""
+    luma = clip.luma_codes(frame)
+    field = gate.original_stars(luma, clip.peak_code())
+    light = clip.to_linear(frame)
+    usable = measurement if measurement.reason is None else None
+    return gate.kept_regions(field, luma, clip.peak_code(), light @ np.array(clip_frames.LUMA), usable)
+
+
+def test_without_a_noise_table_every_sample_is_the_original_lifted_kept_regions_and_all_and_the_gate_passes() -> None:
+    # A frame with no noise table changes nothing but the lift: its kept regions' rims have no filtered sky to fade
+    # into, and blending them toward the free samples around them drew thin dark lines on lit ground and beside bright
+    # stars, other ones on every frame [tested: clip-motion-measure, every clip held, 24 to 540 samples a frame 32 codes
+    # darker]. Such a frame is stored as the original lifted, its kept regions too
+    clip = clip_frames.clip_colour(video(width=128, height=128))
+    frames = lit_ground_frames(4, 61)
+    measured = clip_frames.measure_clip(clip, frames)
+    assert measured.measurement.reason is not None
+    kept = plain_kept(clip, frames[0], measured.measurement)
+    assert np.any((kept.weight > 0) & (kept.weight < 1)), "the frame has kept edges"
+    results = clip_frames.restore_run(measured, frame_pool.Run(0, 0, 4, tuple(frames)))
+    for result, frame in zip(results, frames):
+        lifted = clip.to_planes(tone.apply_lift(clip.to_linear(frame), measured.lift.beta))
+        assert all(np.array_equal(a, b) for a, b in zip(result.planes, lifted))
+    gated = clip_frames.gate_run(measured, frame_pool.Run(0, 0, 4, tuple(zip(frames, [r.planes for r in results]))))
+    assert all(g.outcome.record["passed"] for g in gated), [g.outcome.record for g in gated][0]
+    # and every star of the frame is still measured for its flux
+    assert all(g.outcome.record["starsMeasured"] >= 3 for g in gated), [g.outcome.record["starsMeasured"] for g in gated]
+
+
+def test_without_a_noise_table_the_kept_regions_are_cores_wherever_they_reach_and_with_one_they_keep_their_edges() -> None:
+    # The pipeline and the gate rebuild a frame's kept regions alike (`original_side`): with no noise table each
+    # region is a core over exactly the samples it reaches, so the gate asks every one of them to be the original
+    # lifted; with a table the edges keep their weights, the store's blend into the filtered sky
+    clip = clip_frames.clip_colour(video(width=128, height=128))
+    frames = lit_ground_frames(1, 62)
+    measured = clip_frames.measure_clip(clip, frames)
+    assert measured.measurement.reason is not None
+    run_frames, first = clip_frames._run_frames(measured, frame_pool.Run(0, 0, 1, tuple(frames)), frames)
+    side = clip_frames.original_side(measured, run_frames, first)
+    plain = plain_kept(clip, frames[0], measured.measurement)
+    assert np.array_equal(side.kept.weight, (plain.weight > 0).astype(np.float64))
+    assert side.kept.field.stars == plain.field.stars and len(plain.field.stars) >= 3
+    measured_clip = clip_frames.clip_colour(video(width=256, height=256))
+    with_table = scene_clip(measured_clip, 1, 41, sigma=0.002, sky=0.03, moving=False, size=256)
+    settings = clip_frames.measure_clip(measured_clip, with_table)
+    assert settings.measurement.reason is None
+    run_frames, first = clip_frames._run_frames(settings, frame_pool.Run(0, 0, 1, tuple(with_table)), with_table)
+    side = clip_frames.original_side(settings, run_frames, first)
+    plain = plain_kept(measured_clip, with_table[0], settings.measurement)
+    assert np.any((plain.weight > 0) & (plain.weight < 1))
+    assert np.array_equal(side.kept.weight, plain.weight)
 
 
 def test_the_gate_given_each_frames_own_stars_from_the_restore_answers_as_it_does_alone() -> None:
