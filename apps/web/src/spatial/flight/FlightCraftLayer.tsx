@@ -186,8 +186,11 @@ interface Shown {
   readonly frameRadius: number;
 }
 
-/** phone-star-open-one: `shiftPx`, the steering frame's shift on the window beyond the camera's own (heldStar.ts). */
-type Steer = { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number] };
+/**
+ * phone-star-open-one: `shiftPx`, the steering frame's shift on the window beyond the camera's own (heldStar.ts).
+ * floor-alive-one: `riseShare`, the suit's rise at the floor above its framing point, a share of the window's height.
+ */
+type Steer = { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number]; riseShare?: number };
 
 interface CraftSkySource {
   readonly copy: HTMLCanvasElement;
@@ -321,7 +324,9 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   // frame at rest and set at the chase's share of the width, the star ahead in the open side
   const axes = alive ? chaseAxes(shown.craft.flightForward, shown.craft.flightUp) : null;
   const seen = axes ? { ...shown.craft, modelForward: axes.forward, modelUp: axes.up } : shown.craft;
-  const frameNow = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up) }) : framing;
+  const framed = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up) }) : framing;
+  // floor-alive-one: at the floor the suit rises and settles above its framing point, before the phone's band fits it
+  const frameNow = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
   const rotation = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;
   const fitParts = fitPartsOf(shown);
   const place = (f: CraftFraming | undefined) => {

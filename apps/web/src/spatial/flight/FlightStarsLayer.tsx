@@ -20,8 +20,9 @@ import { ConeLayer } from './ConeLayer.js';
 import { CONE_ORBIT_START, coneGeometryOf, coneStarView, dragConeOrbit, zoomConeOrbit, type ConeOrbit } from './coneView.js';
 import { starViewOfFlight, starViewOfSteer, steerStartOf, type StarView } from './starView.js';
 import { STEER_START_SPEED_PC_S, SteerHands, steeringSpeedLine } from './steering.js';
-import { ALIVE_AT_REST, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
-import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, readoutDistance, startHandover, stepHandover, type NearStar } from './nearStar.js';
+import { ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
+import { floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
+import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, readoutDistance, startHandover, stepHandover, timeToHoverS, type NearStar } from './nearStar.js';
 import { frameShiftAt, handoverShiftError, restPointPx, screenThrough } from './heldStar.js';
 import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
 import { threeFigures } from '../../reveal/flightView.js';
@@ -440,7 +441,7 @@ export const FlightStarsLayer: React.FC<{
   const [steer, setSteer] = useState<SteerNow | null>(null);
   const steerNow = useRef<SteerNow | null>(null);
   const frameDraw = useRef<((s: SteerNow) => void) | null>(null);
-  const craftDraw = useRef<((s: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number] }) => void) | null>(null);
+  const craftDraw = useRef<((s: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number]; riseShare?: number }) => void) | null>(null);
   // craft-alive-one: the hands' smoothed signals while steering (craftAlive.ts), at rest otherwise
   const alive = useRef<AliveSignals>(ALIVE_AT_REST);
   const toldKey = useRef('');
@@ -494,6 +495,12 @@ export const FlightStarsLayer: React.FC<{
   };
   // Whether the flight stands at its floor (within HOVER_WITHIN_FLOORS), for the page's rest hint (F3)
   const atFloor = useRef(false);
+  // floor-alive-one: how much of the floor's motion plays (floorAlive.ts), its clock, the suit's rise above its framing
+  // point (a share of the window's height) and what is left of a rise stopped by a hand, settling on the brake's smoothing
+  const floorWeight = useRef(0);
+  const floorClock = useRef(0);
+  const rise = useRef(0);
+  const settle = useRef(0);
   useEffect(() => {
     if (!flying || !cameraRef.current) {
       setSteer(null);
@@ -530,6 +537,10 @@ export const FlightStarsLayer: React.FC<{
     hold.current = { active: atStart !== null, errorPx: atStart ? handoverShiftError(full, restPx, atStart) : [0, 0], shiftPx: full };
     taken.current = false;
     atFloor.current = false;
+    floorWeight.current = 0;
+    floorClock.current = 0;
+    rise.current = 0;
+    settle.current = 0;
     let wasSteering = steeringRef.current;
     let raf = 0;
     let last = performance.now();
@@ -561,6 +572,8 @@ export const FlightStarsLayer: React.FC<{
         let rows = prev.rows;
         if (handover && pacedStar.current) ({ rows, handover } = stepHandover(handover, { positionPc: prev.positionPc, rows }, pacedStar.current, dt, reducedRef.current));
         const star = pacedStar.current;
+        const cam = cameraRef.current;
+        const pxPerRad = cam ? Math.hypot(cam.storedToScreen[0], cam.storedToScreen[3]) / ((cam.wcs.scaleDegPerPx * Math.PI) / 180) : Infinity;
         // phone-orbit-one (DECIDED-BY-LEAD 27 Nov 03:19 and 03:29): in a flight to a star every drag, the finger's and the
         // mouse's, goes round the star with the look held on it and the chase view turned with it (orbit.ts); the keys
         // still turn; free flight, with no star, keeps turning by the drag as before
@@ -577,6 +590,15 @@ export const FlightStarsLayer: React.FC<{
           const { yawRad, pitchRad } = orbitAngles(drag, dt, viewportWidthPx, viewportHeightPx);
           ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, pitchRad));
         }
+        // floor-alive-one (MOTION's go-there-through-numbers.md number 2; SPATIAL's defaults, DECIDED-BY-LEAD 27 Nov 22:20):
+        // at the floor of a flight resting there on its own (no hand on it, the steering not taken, not under Reduce
+        // Motion) the camera goes slowly round the star, the look held on it, the sky sliding left, by the share the brake
+        // has eased in (last frame's weight)
+        const own = star !== null && !steeringNow && !taken.current && !reducedRef.current;
+        if (own && floorWeight.current > 0) {
+          const yawRad = floorWeight.current * floorOrbitRadPerS(viewportWidthPx, pxPerRad) * dt;
+          ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, 0));
+        }
         const next = nearStarStep({ positionPc: from, rows }, setSpeed.current, star ? keys : input, dt, star, tau.current);
         layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)}`);
         atFloor.current = star !== null && next.distancePc <= next.floorPc * HOVER_WITHIN_FLOORS;
@@ -584,13 +606,25 @@ export const FlightStarsLayer: React.FC<{
         if (steeringNow) layerEl.current?.removeAttribute('data-autopilot');
         else layerEl.current?.setAttribute('data-autopilot', atFloor.current ? 'floor' : 'approach');
         // craft-alive-shoulder-one (06:55): the craft's lead from its framing point held within a quarter of the width
-        const cam = cameraRef.current;
-        const pxPerRad = cam ? Math.hypot(cam.storedToScreen[0], cam.storedToScreen[3]) / ((cam.wcs.scaleDegPerPx * Math.PI) / 180) : Infinity;
         const chase = capLead(followRows(chaseFrom, next.rows, dt, { reduced: reducedRef.current }), next.rows, maxLeadRad(viewportWidthPx, pxPerRad));
-        const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: next.speedPcPerS, chase };
+        // floor-alive-one with UIUX's F4 (UIUX-flight-READY.md, ruled 19:25 and 19:37): the speed line tells the truth while
+        // the camera goes round the star at the floor, so the frame's speed there is the whole way it flew, the orbit's with it
+        const floorOrbited = own && floorWeight.current > 0 && dt > 0;
+        const flownPcPerS = floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
+        const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };
         // craft-alive-three version two: on the paced approach to a star the poses go by time to the hover (paceAsk); free flight as before
         const pace = star ? paceAsk({ setPcPerS: setSpeed.current, floorPc: next.floorPc, distancePc: next.distancePc, speedDirection, tauS: tau.current }) : undefined;
-        alive.current = stepAlive(alive.current, aliveAsk(hand, moved.speedPcPerS, reducedRef.current, pace), dt);
+        alive.current = stepAlive(alive.current, aliveAsk(hand, next.speedPcPerS, reducedRef.current, pace), dt);
+        // floor-alive-one: the weight eased in over the brake by the time to the hover; the suit rises and settles from its
+        // framing point while it plays, and a rise a hand stops settles back on the brake's own smoothing, so it never jumps
+        floorWeight.current = own ? floorAliveWeight(timeToHoverS(next.distancePc, setSpeed.current, next.floorPc, tau.current)) : 0;
+        if (floorWeight.current > 0) floorClock.current += dt;
+        else if (floorClock.current > 0) {
+          settle.current = rise.current;
+          floorClock.current = 0;
+        }
+        settle.current *= Math.exp(-dt / ALIVE_TAU.brake);
+        rise.current = floorWeight.current * floorRise(floorClock.current) + settle.current;
         // phone-star-open-one: through the hand-over and after it, while the drawn camera catches up with the heading,
         // the frame moves so the star holds its resting place in the drawn view; at the person's first turn once the
         // hand-over is made the frame stays where it stands, so the turn moves the star
@@ -630,6 +664,7 @@ export const FlightStarsLayer: React.FC<{
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
       layerEl.current?.removeAttribute('data-autopilot');
+      layerEl.current?.removeAttribute('data-rise');
       atFloor.current = false;
     };
   }, [flying]);
@@ -892,7 +927,7 @@ export const FlightStarsLayer: React.FC<{
       // craft-alive-one: the drawn camera rolls with a share of the craft's bank; the chase keeps its own axes
       const a = alive.current;
       const { drawn, craft: craftAlive } = aliveFrame(s, a);
-      const craftNow = { ...craftAlive, shiftPx };
+      const craftNow = { ...craftAlive, shiftPx, riseShare: rise.current };
       const v = starViewOfSteer(cam, { positionPc: s.positionPc, rows: drawn });
       // Where the star flown to stands in the drawn view, for a take and a test to read
       const held = pacedStar.current;
@@ -907,6 +942,7 @@ export const FlightStarsLayer: React.FC<{
       if (svg) svg.innerHTML = flightRings(session, v, keepOutBoxes(), ringRadius).map((r) => `<circle data-finding-id="${r.findingId}" cx="${r.xPx}" cy="${r.yPx}" r="${ringRadius}" fill="none" stroke="${RING_STROKE}" stroke-width="1"></circle>`).join('');
       craftDraw.current?.(craftNow);
       layerEl.current?.setAttribute('data-alive', `${a.bank.toFixed(3)} ${a.speed.toFixed(3)} ${a.brake.toFixed(3)} ${a.roll.toFixed(3)}`);
+      layerEl.current?.setAttribute('data-rise', rise.current.toFixed(5));
       layerEl.current?.setAttribute('data-from-earth-pc', Math.hypot(s.positionPc[0], s.positionPc[1], s.positionPc[2]).toFixed(4));
       tell(s);
     };
@@ -962,7 +998,7 @@ export const FlightStarsLayer: React.FC<{
     {!cone && (onPressSky || onDragSky || steering) && (
       <div ref={sky} className="flight-sky" data-testid="flight-sky" data-steering={steer && steering ? 'true' : 'false'} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', touchAction: 'none', cursor: steer ? 'grab' : 'pointer' }} />
     )}
-    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift() } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
+    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
     </>
   );
 };

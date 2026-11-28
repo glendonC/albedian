@@ -139,7 +139,9 @@ describe('Go there flies on into the paced approach and rests at the floor (go-t
       await fly(Math.ceil((expected + 2) * 60), () => seen.push({ d: near()![0], steering: sky().getAttribute('data-steering'), autopilot: layer().getAttribute('data-autopilot') }));
       // never steered by the person, never back out, and in to the hover's reach of the floor
       expect(seen.every((s) => s.steering === 'false')).toBe(true);
-      for (let i = 1; i < seen.length; i++) expect(seen[i]!.d).toBeLessThanOrEqual(seen[i - 1]!.d * (1 + 1e-9));
+      // (within 1e-8 of the way: at the floor floor-alive-one's orbit goes round it, the distance kept to floating error,
+      // about 2e-9 of a floor hundreds of parsecs from Earth)
+      for (let i = 1; i < seen.length; i++) expect(seen[i]!.d).toBeLessThanOrEqual(seen[i - 1]!.d * (1 + 1e-8));
       expect(seen.at(-1)!.d / floor).toBeLessThanOrEqual(HOVER_WITHIN_FLOORS);
       // the hover reached within a second of the approach's own time from a light year (its turn flies too)
       const reached = seen.findIndex((s) => s.d / floor <= HOVER_WITHIN_FLOORS) / 60;
