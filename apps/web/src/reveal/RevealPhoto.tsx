@@ -1697,8 +1697,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               ))}
             </ul>
           )}
-          {/* D26 item 7: while the person steers, the flight's own speed under the Simulated tag */}
-          {steering && steered && !phone && (
+          {/* D26 item 7: while the person steers, the flight's own speed under the Simulated tag; and while the flight flies
+              on its own, through the approach and at the floor (speed-line-own-one, DECIDED-BY-LEAD 27 Nov 23:34, F4) */}
+          {(steering || approaching) && steered && !phone && (
             <p data-testid="steer-speed" style={{ margin: '10px 0 0', fontSize: 13, color: 'rgba(244, 243, 239, 0.66)' }}>
               {steeringSpeedLine(steered.speedPcPerS)}
             </p>

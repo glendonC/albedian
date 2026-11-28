@@ -2166,6 +2166,38 @@ describe('the second hint: drag to look around', () => {
     expect(hint.parentElement!.lastElementChild).toBe(hint);
   });
 
+  // speed-line-own-one (DECIDED-BY-LEAD 27 Nov 23:34, UIUX's F4): on the laptop the flight's speed line stands while the
+  // flight flies on its own, through the approach and at the floor, telling the speed the star layer reports; the phone
+  // shows none
+  for (const phone of [false, true])
+  it(`stands the speed line through the approach and at the floor while the flight flies on its own${phone ? ', none at phone width' : ''}`, () => {
+    clocked();
+    show(atRest(), { flight, phone });
+    const speed = () => q('[data-testid="steer-speed"]')?.textContent ?? null;
+    const seen: (string | null)[] = [];
+    toFloor(() => seen.push(speed()));
+    for (let f = 0; f < 20; f++) {
+      flown.now += 100;
+      const due = flown.frames.splice(0);
+      act(() => {
+        for (const cb of due) cb(flown.now);
+      });
+      seen.push(speed());
+    }
+    expect(autopilotOf()).toBe('floor');
+    if (phone) {
+      expect(seen.every((s) => s === null)).toBe(true);
+      return;
+    }
+    // from the layer's first report (within its first tenths of a second) to the last frame at the floor, on every frame
+    const from = seen.findIndex((s) => s !== null);
+    expect(from).toBeGreaterThanOrEqual(0);
+    expect(from).toBeLessThan(5);
+    expect(seen.slice(from).every((s) => s !== null && /^this flight: [0-9.,]+ (km|au|ly) each second$/.test(s))).toBe(true);
+    // the true speed: it slows on the paced approach, so the line changes as it comes in
+    expect(new Set(seen.slice(from)).size).toBeGreaterThan(3);
+  });
+
   // phone-orbit-one's words (UIUX-flight-READY.md S1, S4 and S7): the hint says what a drag does in the view it stands in
   it('names the readout\'s own star in a flight to it, and keeps Drag to look around. in free flight (S1, S4)', () => {
     showAtFloor({ flight: { name: 'Alpha Centauri A', toStarLy: 4.37, fromEarthLy: 4.37 } });
