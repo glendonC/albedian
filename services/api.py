@@ -21,6 +21,10 @@ the bytes are counted as they arrive, so a body with no Content-Length, a false 
 at the first piece that passes the limit. The upload route counts its own body against the store's caps while it
 streams (services/ingest/store.py). A request no route serves may send no body.
 
+A JSON answer goes compressed by gzip when the request's Accept-Encoding asks for it, with Vary naming Accept-Encoding;
+no other answer is ever compressed (no image, video, zip or text, no partial or ranged answer, none already encoded,
+no HEAD answer), so each goes byte for byte as its route sends it (`JsonCompression`).
+
 At start, before the first request, the job runner of the store the ingest routes use recovers it
 (services/ingest/runner.py): the job store's sweep runs once (services/ingest/job_store.py), so a job a stopped
 process left running is recorded as interrupted and what no record names is removed, and each queued job it
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+import gzip
 import logging
 import os
 import re
@@ -367,6 +372,116 @@ class BodyLimit:
                 raise
 
 
+# json-compress-one (DECIDED-BY-LEAD 04:49 on 28 Nov): a JSON answer goes compressed by gzip when the request asks for
+# it, and nothing else does. The sample's kept solve, 11.92 MB, took 22.6 s to reach a phone on fast 4G and 2 min on
+# slow 4G (EXPORT's second first-time walk); gzip at level 6 packs it to 1.51 MB in 65 ms and level 9 only 0.7 percent
+# further for 24 ms more [tested, EXPORT's .units/jsongz/levels.txt]. Under 1 KiB an answer fits one packet and gains
+# no round trip [inference].
+JSON_GZIP_LEVEL = 6
+JSON_GZIP_MIN_BYTES = 1024
+_CODING = re.compile(r"\s*([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*(?:;\s*[qQ]\s*=\s*([^,;\s]*))?\s*(?:;[^,]*)?")
+_WEIGHT = re.compile(r"(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
+
+
+def accepts_gzip(accept_encoding: str) -> bool:
+    """Whether an Accept-Encoding asks for gzip: gzip (or its alias x-gzip) with a weight over 0, or "*" with one and
+    gzip not refused by name (RFC 9110, section 12.5.3). A weight that is not one (over 1, under 0, not a number) asks
+    for nothing."""
+    named: float | None = None
+    anything: float | None = None
+    for part in accept_encoding.split(","):
+        if not part.strip():
+            continue
+        match = _CODING.fullmatch(part)
+        if match is None:
+            continue
+        coding, weight = match.group(1).lower(), match.group(2)
+        if weight is None:
+            q = 1.0
+        elif _WEIGHT.fullmatch(weight):
+            q = float(weight)
+        else:
+            continue
+        if coding in ("gzip", "x-gzip"):
+            named = q if named is None else max(named, q)
+        elif coding == "*":
+            anything = q
+    if named is not None:
+        return named > 0
+    return anything is not None and anything > 0
+
+
+def _is_json(content_type: str) -> bool:
+    media = content_type.split(";", 1)[0].strip().lower()
+    return media == "application/json" or (media.startswith("application/") and media.endswith("+json"))
+
+
+class JsonCompression:
+    """Send a JSON answer compressed by gzip when the request's Accept-Encoding asks for it, naming Accept-Encoding in
+    its Vary whether or not this one was compressed.
+
+    Only an answer whose Content-Type is JSON (application/json, or application/...+json) is ever touched. An answer
+    with a Content-Encoding of its own, a partial one (206, or any carrying Content-Range), one to a request with a
+    Range header or to HEAD, and any image, video, zip or text answer go exactly as the route sends them. A JSON answer
+    under JSON_GZIP_MIN_BYTES goes as it is. The answer's bytes are gathered whole and compressed once, at
+    JSON_GZIP_LEVEL with no time in the gzip header, and its Content-Length is the compressed length.
+    """
+
+    def __init__(self, app: ASGIApp, level: int = JSON_GZIP_LEVEL, minimum: int = JSON_GZIP_MIN_BYTES) -> None:
+        self.app = app
+        self.level = level
+        self.minimum = minimum
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method") == "HEAD":
+            await self.app(scope, receive, send)
+            return
+        request = Headers(scope=scope)
+        wanted = accepts_gzip(", ".join(request.getlist("accept-encoding"))) and "range" not in request
+        start: Message | None = None
+        held: list[bytes] = []
+        passing = True
+
+        async def answer(message: Message) -> None:
+            nonlocal start, passing
+            if message["type"] == "http.response.start":
+                headers = Headers(raw=message["headers"])
+                if (
+                    not _is_json(headers.get("content-type", ""))
+                    or "content-encoding" in headers
+                    or "content-range" in headers
+                    or message["status"] == 206
+                ):
+                    await send(message)
+                    return
+                passing = not wanted
+                vary = [v.strip() for v in ", ".join(headers.getlist("vary")).split(",") if v.strip()]
+                if "accept-encoding" not in (v.lower() for v in vary):
+                    vary.append("Accept-Encoding")
+                raw = [(k, v) for k, v in message["headers"] if k.lower() != b"vary"]
+                raw.append((b"vary", ", ".join(vary).encode("latin-1")))
+                start = {**message, "headers": raw}
+                if passing:
+                    await send(start)
+                return
+            if start is None or passing or message["type"] != "http.response.body":
+                await send(message)
+                return
+            held.append(message.get("body", b""))
+            if message.get("more_body", False):
+                return
+            body = b"".join(held)
+            raw = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+            if len(body) >= self.minimum:
+                body = gzip.compress(body, compresslevel=self.level, mtime=0)
+                raw.append((b"content-encoding", b"gzip"))
+            raw.append((b"content-length", str(len(body)).encode("latin-1")))
+            await send({**start, "headers": raw})
+            await send({"type": "http.response.body", "body": body, "more_body": False})
+
+        await self.app(scope, receive, answer)
+
+
 health_router = APIRouter()
 
 
@@ -390,7 +505,7 @@ def create_app(
     media_folders: MediaFolders | None = None,
 ) -> FastAPI:
     """Build the API: the Host check first, then CORS, then the foreign-origin guard, then the body limits, then
-    the health, science, media, voice and ingest routes.
+    JSON compression, then the health, science, media, voice and ingest routes.
 
     `cors_origins` replaces ALBEDIAN_CORS_ORIGINS and `trusted_hosts` replaces ALBEDIAN_TRUSTED_HOSTS, each over
     its default; a wildcard or a malformed entry raises ValueError. `media_folders` replaces the folders discover
@@ -440,7 +555,9 @@ def create_app(
 
     # add_middleware puts each new layer outside the last, so the Host check sees a request first, then CORS. The
     # body limits sit inside CORS, so a page of the web app can read their 413, and inside the foreign-origin
-    # guard, which answers 403 without reading a body
+    # guard, which answers 403 without reading a body. JSON compression sits innermost, next to the routes, so every
+    # layer outside it sees the answer it sends and adds its own headers as before
+    app.add_middleware(JsonCompression)
     app.add_middleware(BodyLimit, limits=BODY_LIMITS)
     app.add_middleware(ForeignOriginGuard, origins=origins)
     app.add_middleware(
