@@ -20,7 +20,9 @@ pnpm field --check
 
 Then:
 
-1. From the repository root, once: `pnpm install` and `uv sync`.
+1. From the repository root, once: `pnpm install`, `uv sync --compile-bytecode` and
+   `uv run python scripts/prepare_api.py`, which imports the service's Python once so that the first `pnpm field`
+   need not (on a fresh clone 44 s the first time, 2 s after) and starts nothing [tested].
 2. Run `pnpm field` once and open the laptop address below to check that the app and its local assets start on this
    machine [proposed].
 3. If you will use a phone, run `pnpm field --lan` once on your home network to check that the build passes and
@@ -42,8 +44,10 @@ pnpm field
   music sample count [tested].
 - Open that address on the laptop. The laptop is the full experience.
 - Stop all three with Ctrl+C [tested]. If one stops on its own, the others stop too [inference from code].
-- If a port is taken, it says so and starts nothing; if the API does not answer within 90 seconds, it stops
-  all three and says so [inference from code].
+- If a port is taken, it says so and starts nothing [inference from code]. It waits for the API for as long as the
+  API's process runs, with no fixed end: from 5 seconds on it says `Starting the API. A first start prepares Python
+  and takes longer:` and the time passed (`37 s`, then `1 min 5 s`) [tested]. A first start on a fresh clone took 109 seconds under load
+  (SUBMISSION, 27 November); a later start answers in about 2 seconds.
 - To keep the laptop awake while it runs, start it as `caffeinate -i pnpm field` (macOS) [inference: closing
   the lid still sleeps it].
 - Other ports: `pnpm field --api-port 8100 --web-port 5180 --music-port 5299`.

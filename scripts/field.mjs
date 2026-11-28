@@ -31,7 +31,6 @@ const MUSIC_SERVER = 'apps/web/spike/music/serveSources.mjs';
 const MUSIC_SOURCES_DIR = '.cache/music/sources';
 export const DEFAULT_ORIGINS = Object.freeze([`http://localhost:${WEB_PORT}`, `http://127.0.0.1:${WEB_PORT}`]);
 const API_HOST = '127.0.0.1';
-const HEALTH_WAIT_MS = 90_000;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const USAGE = `Usage: pnpm field [--check] [--lan] [--api-port <port>] [--web-port <port>] [--music-port <port>]
@@ -103,7 +102,8 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
   // The shell's own origin and host lists never reach the API here: a wildcard set there must not open it.
   // first-use-sample-three: the laptop makes the sample night at its own start when it is not there yet (in the
   // background, by the setup step itself: services/samples/make.py)
-  const apiEnv = { ...env, ALBEDIAN_CORS_ORIGINS: origins.join(','), ALBEDIAN_SAMPLES_AT_START: '1' };
+  // The API's output passes through this script (passOutputThrough), so Python writes it unbuffered, as to a terminal
+  const apiEnv = { ...env, ALBEDIAN_CORS_ORIGINS: origins.join(','), ALBEDIAN_SAMPLES_AT_START: '1', PYTHONUNBUFFERED: '1' };
   delete apiEnv.ALBEDIAN_TRUSTED_HOSTS;
 
   return {
@@ -179,17 +179,97 @@ function portIsFree(port, host) {
   });
 }
 
-async function waitForHealth(healthUrl, deadline, isStopped) {
-  while (Date.now() < deadline && !isStopped()) {
+/** How long the start waits for the API before its line shows: a warm start answers in about 2 s (SUBMISSION, 27 Nov). */
+export const WAIT_LINE_AFTER_MS = 5_000;
+/** Seconds between the line's copies when the output is not a terminal, where it cannot be redrawn in place. */
+const WAIT_LINE_EVERY_S = 10;
+
+/**
+ * The one line shown while the API has not answered (field-cold-start-one; UIUX-phone-code-READY.md Q7, DECIDED-BY-LEAD
+ * 27 Nov 22:48), the time passed in the app's own words: apps/web/src/reveal/elapsedRows.ts elapsedWords, which this
+ * plain Node script cannot import, so field.test.mjs holds the two equal.
+ */
+export function waitingLine(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const passed = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `Starting the API. A first start prepares Python and takes longer: ${passed}`;
+}
+
+/**
+ * Waits for the API's health route for as long as the API's process lives and no one pressed Ctrl+C (`isStopped`):
+ * no fixed end, which a slow first import outran (109 s under load on a fresh clone against a 90 s wait, SUBMISSION's
+ * cold-start note). Each try has its own 2 s bound. From WAIT_LINE_AFTER_MS on, `onWaiting` hears each whole second
+ * passed, once. True once the route answers ok; false once stopped, whose reason the exit handler has already said.
+ */
+export async function waitForApi({
+  healthUrl,
+  isStopped,
+  onWaiting,
+  fetch: get = fetch,
+  now = Date.now,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
+  const started = now();
+  let told = -1;
+  while (!isStopped()) {
     try {
-      const res = await fetch(healthUrl, { signal: AbortSignal.timeout(2_000) });
+      const res = await get(healthUrl, { signal: AbortSignal.timeout(2_000) });
       if (res.ok) return true;
     } catch {
       // not up yet
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (isStopped()) break;
+    const passed = now() - started;
+    const seconds = Math.floor(passed / 1000);
+    if (passed >= WAIT_LINE_AFTER_MS && seconds !== told) {
+      told = seconds;
+      onWaiting(seconds);
+    }
+    await sleep(500);
   }
   return false;
+}
+
+/**
+ * The waiting line on `out`: on a terminal one line redrawn in place as its seconds count, cleared for the API's own
+ * output and ended once; elsewhere a whole line every WAIT_LINE_EVERY_S seconds, with nothing to clear.
+ */
+export function waitingReporter(out = process.stdout) {
+  let open = false;
+  let written = null;
+  return {
+    show(seconds) {
+      if (out.isTTY) {
+        out.write(`\r\x1b[K${waitingLine(seconds)}`);
+        open = true;
+      } else if (written === null || seconds - written >= WAIT_LINE_EVERY_S) {
+        out.write(`${waitingLine(seconds)}\n`);
+        written = seconds;
+      }
+    },
+    clear() {
+      if (!open) return;
+      out.write('\r\x1b[K');
+      open = false;
+    },
+    end() {
+      if (!open) return;
+      out.write('\n');
+      open = false;
+    },
+  };
+}
+
+/** Passes a child's output through to this terminal, clearing the waiting line before each piece of it. */
+export function passOutputThrough(child, reporter, out = process.stdout, err = process.stderr) {
+  child.stdout?.on('data', (chunk) => {
+    reporter.clear();
+    out.write(chunk);
+  });
+  child.stderr?.on('data', (chunk) => {
+    reporter.clear();
+    err.write(chunk);
+  });
 }
 
 /** The line under the phone address's code (UIUX-phone-code-READY.md Q2, Expo's sentence). */
@@ -308,6 +388,7 @@ async function main() {
 
   const children = [];
   let stopping = false;
+  const waiting = waitingReporter();
   const stopAll = (signal = 'SIGTERM') => {
     stopping = true;
     for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill(signal);
@@ -318,14 +399,19 @@ async function main() {
     ['music sources server', plan.music],
     ['web app', plan.web],
   ]) {
-    const child = spawn(step.command, step.args, { cwd: REPO_ROOT, env: step.env, stdio: 'inherit' });
+    // The API's output comes through here, so the waiting line is cleared before each piece of it
+    const piped = step === plan.api;
+    const child = spawn(step.command, step.args, { cwd: REPO_ROOT, env: step.env, stdio: piped ? ['inherit', 'pipe', 'pipe'] : 'inherit' });
+    if (piped) passOutputThrough(child, waiting);
     child.on('error', (error) => {
+      waiting.end();
       console.error(`Could not start the ${name} (${step.command}): ${error.message}`);
       stopAll();
       process.exitCode = 1;
     });
     child.on('exit', (code, signal) => {
       if (!stopping) {
+        waiting.end();
         console.error(`The ${name} stopped (${signal ?? `exit code ${code}`}); stopping the rest.`);
         process.exitCode = code ?? 1;
         stopAll();
@@ -337,14 +423,10 @@ async function main() {
   process.on('SIGINT', () => stopAll('SIGINT'));
   process.on('SIGTERM', () => stopAll('SIGTERM'));
 
-  if (!(await waitForHealth(plan.healthUrl, Date.now() + HEALTH_WAIT_MS, () => stopping))) {
-    if (!stopping) {
-      console.error(`The API did not answer ${plan.healthUrl} within ${HEALTH_WAIT_MS / 1000} s; stopping.`);
-      process.exitCode = 1;
-      stopAll();
-    }
-    return;
-  }
+  const answered = await waitForApi({ healthUrl: plan.healthUrl, isStopped: () => stopping, onWaiting: waiting.show });
+  waiting.end();
+  // Not answered: a process stopped and its exit line said so, or Ctrl+C was pressed
+  if (!answered) return;
 
   console.log(readyLines(plan, musicSourcesLine(path.join(REPO_ROOT, MUSIC_SOURCES_DIR))).join('\n'));
 }

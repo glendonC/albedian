@@ -1,13 +1,15 @@
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   API_PORT,
   DEFAULT_ORIGINS,
   MUSIC_BASE,
   MUSIC_PORT,
   SCAN_LINE,
+  WAIT_LINE_AFTER_MS,
   WEB_PORT,
   fieldPlan,
   musicSourcesLine,
@@ -15,9 +17,14 @@ import {
   pickLanAddress,
   readyLines,
   runBuild,
+  passOutputThrough,
   terminalQrLines,
+  waitForApi,
+  waitingLine,
+  waitingReporter,
 } from '../field.mjs';
 import { encodeQr } from '../qr.mjs';
+import { elapsedWords } from '../../apps/web/src/reveal/elapsedRows';
 
 const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
@@ -310,5 +317,188 @@ describe('the lines pnpm field prints once ready', () => {
     for (const line of lines) expect([...line.matchAll(/\u2580/g)]).toHaveLength(27);
     expect([...lines[13].matchAll(/;49m/g)]).toHaveLength(27);
     expect(lines.slice(0, 13).every((line) => !line.includes(';49m'))).toBe(true);
+  });
+});
+
+// field-cold-start-one (DECIDED-BY-LEAD 27 Nov 22:20): on a fresh clone the first import of the service took 109 s
+// under load (SUBMISSION, cold-start note), past the fixed 90 s wait, and the start stopped itself. The wait now lasts
+// while the API's process lives, and one line says that a first start prepares Python, with the seconds passed.
+describe('waiting for the API', () => {
+  /** A clock the test moves: each sleep moves it on, nothing waits for real. */
+  function clock() {
+    let t = 0;
+    return { now: () => t, sleep: async (ms) => { t += ms; } };
+  }
+  const HEALTH = 'http://127.0.0.1:8183/api/health';
+  const refusedUntil = (time, ms) => async () => {
+    if (time.now() < ms) throw new Error('connection refused');
+    return { ok: true };
+  };
+
+  it('waits past any fixed time while the API process lives, until the health route answers', async () => {
+    const time = clock();
+    const seconds = [];
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(time, 300_000),
+      now: time.now, sleep: time.sleep, onWaiting: (s) => seconds.push(s) });
+    expect(answered).toBe(true);
+    expect(time.now()).toBeGreaterThanOrEqual(300_000);
+    // From the grace on, once a second, each second once
+    expect(seconds[0]).toBe(WAIT_LINE_AFTER_MS / 1000);
+    expect(seconds.at(-1)).toBeGreaterThanOrEqual(299);
+    expect(seconds).toEqual([...seconds].sort((a, b) => a - b));
+    expect(new Set(seconds).size).toBe(seconds.length);
+  });
+
+  it('stops waiting at once when the API process has stopped, or on Ctrl+C', async () => {
+    const time = clock();
+    let tries = 0;
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => time.now() >= 30_000,
+      fetch: async () => { tries += 1; throw new Error('connection refused'); }, now: time.now, sleep: time.sleep, onWaiting: () => {} });
+    expect(answered).toBe(false);
+    expect(time.now()).toBeLessThan(31_000);
+    expect(tries).toBeLessThanOrEqual(61);
+  });
+
+  it('asks nothing once stopped before the first try, and neither waits nor speaks after a try it was stopped in', async () => {
+    const time = clock();
+    let tries = 0;
+    const heard = [];
+    const refused = async () => { tries += 1; throw new Error('connection refused'); };
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => true, fetch: refused, now: time.now, sleep: time.sleep,
+      onWaiting: (s) => heard.push(s) })).toBe(false);
+    expect(tries).toBe(0);
+    // Ctrl+C pressed while a try is out, at the sixth second: the try's failure is the end of it
+    let stopped = false;
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => stopped, now: time.now, sleep: time.sleep,
+      onWaiting: (s) => heard.push(s),
+      fetch: async () => { tries += 1; if (time.now() >= 6_000) stopped = true; throw new Error('connection refused'); } });
+    expect(answered).toBe(false);
+    expect(time.now()).toBe(6_000);
+    expect(heard).toEqual([5]);
+  });
+
+  it('shows the line from five seconds exactly, the ruled grace, and not before', async () => {
+    expect(WAIT_LINE_AFTER_MS).toBe(5_000);
+    const atFive = clock();
+    const heard = [];
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(atFive, 5_001),
+      now: atFive.now, sleep: atFive.sleep, onWaiting: (s) => heard.push(s) })).toBe(true);
+    expect(heard).toEqual([5]);
+    const justBefore = clock();
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(justBefore, 4_999),
+      now: justBefore.now, sleep: justBefore.sleep, onWaiting: (s) => heard.push(s) })).toBe(true);
+    expect(heard).toEqual([5]);
+  });
+
+  it('says nothing for a start that answers within the grace, as a warm one does', async () => {
+    const time = clock();
+    const seconds = [];
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(time, 2_000),
+      now: time.now, sleep: time.sleep, onWaiting: (s) => seconds.push(s) })).toBe(true);
+    expect(seconds).toEqual([]);
+  });
+
+  it('counts an answer that is not ok as no answer, and gives each try its own bound', async () => {
+    const time = clock();
+    const signals = [];
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => false, now: time.now, sleep: time.sleep, onWaiting: () => {},
+      fetch: async (url, init) => { expect(url).toBe(HEALTH); signals.push(init?.signal); return { ok: time.now() >= 10_000 }; } });
+    expect(answered).toBe(true);
+    expect(time.now()).toBeGreaterThanOrEqual(10_000);
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+
+  it('bounds each try at two seconds', async () => {
+    const time = clock();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(time, 1_500), now: time.now,
+        sleep: time.sleep, onWaiting: () => {} });
+      expect(timeout.mock.calls).toEqual([[2_000], [2_000], [2_000], [2_000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('says in one line that a first start prepares Python, with the time passed (UIUX-phone-code-READY.md Q7)', () => {
+    expect(waitingLine(37)).toBe('Starting the API. A first start prepares Python and takes longer: 37 s');
+    expect(waitingLine(65)).toBe('Starting the API. A first start prepares Python and takes longer: 1 min 5 s');
+    // Whole seconds passed, never rounded up to one not yet passed
+    expect(waitingLine(37.6)).toBe('Starting the API. A first start prepares Python and takes longer: 37 s');
+    expect(waitingLine(59.9)).toBe('Starting the API. A first start prepares Python and takes longer: 59 s');
+  });
+
+  it("writes the time passed in the app's own words (C19 item 1, apps/web/src/reveal/elapsedRows.ts)", () => {
+    for (let s = 0; s <= 3_700; s++) expect(waitingLine(s), String(s)).toBe(`Starting the API. A first start prepares Python and takes longer: ${elapsedWords(s)}`);
+  });
+
+  /** A stream that keeps what is written to it. */
+  function stream(isTTY) {
+    const written = [];
+    return { isTTY, written, write: (text) => { written.push(text); return true; } };
+  }
+
+  it('on a terminal keeps the line in place, its seconds counting, and ends it once', () => {
+    const out = stream(true);
+    const report = waitingReporter(out);
+    report.show(5);
+    report.show(6);
+    report.end();
+    report.end();
+    expect(out.written).toEqual([`\r\x1b[K${waitingLine(5)}`, `\r\x1b[K${waitingLine(6)}`, '\n']);
+  });
+
+  it('on a terminal clears the line for the API\'s own output and draws it again after', () => {
+    const out = stream(true);
+    const report = waitingReporter(out);
+    report.show(5);
+    report.clear();
+    report.clear();
+    report.show(6);
+    expect(out.written).toEqual([`\r\x1b[K${waitingLine(5)}`, '\r\x1b[K', `\r\x1b[K${waitingLine(6)}`]);
+  });
+
+  it('when the output is not a terminal writes a whole line every ten seconds and nothing to clear', () => {
+    const out = stream(false);
+    const report = waitingReporter(out);
+    for (let s = 5; s <= 31; s++) report.show(s);
+    report.clear();
+    report.end();
+    expect(out.written).toEqual([5, 15, 25].map((s) => `${waitingLine(s)}\n`));
+  });
+
+  it("passes the API's output through, clearing the line before each piece", () => {
+    const out = stream(true);
+    const report = waitingReporter(out);
+    const child = { stdout: new EventEmitter(), stderr: new EventEmitter() };
+    const toOut = stream(true);
+    const toErr = stream(true);
+    passOutputThrough(child, report, toOut, toErr);
+    report.show(5);
+    child.stderr.emit('data', Buffer.from('INFO:     Started server process\n'));
+    child.stdout.emit('data', Buffer.from('a print\n'));
+    expect(out.written).toEqual([`\r\x1b[K${waitingLine(5)}`, '\r\x1b[K']);
+    expect(toErr.written.map(String)).toEqual(['INFO:     Started server process\n']);
+    expect(toOut.written.map(String)).toEqual(['a print\n']);
+  });
+
+  it("clears the line before the API's output on either stream, each time the line is back", () => {
+    const order = [];
+    const into = (name, isTTY) => ({ isTTY, write: (text) => { order.push([name, String(text)]); return true; } });
+    const report = waitingReporter(into('line', true));
+    const child = { stdout: new EventEmitter(), stderr: new EventEmitter() };
+    passOutputThrough(child, report, into('out', true), into('err', true));
+    report.show(5);
+    child.stdout.emit('data', Buffer.from('a print\n'));
+    report.show(6);
+    child.stderr.emit('data', Buffer.from('INFO:     Waiting for application startup.\n'));
+    expect(order).toEqual([
+      ['line', `\r\x1b[K${waitingLine(5)}`], ['line', '\r\x1b[K'], ['out', 'a print\n'],
+      ['line', `\r\x1b[K${waitingLine(6)}`], ['line', '\r\x1b[K'], ['err', 'INFO:     Waiting for application startup.\n'],
+    ]);
+  });
+
+  it("keeps the API's own output unbuffered, as it is when it writes to the terminal", () => {
+    expect(fieldPlan({ lan: false, env: {} }).api.env.PYTHONUNBUFFERED).toBe('1');
   });
 });
