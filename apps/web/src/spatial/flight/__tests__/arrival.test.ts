@@ -203,7 +203,7 @@ describe('near-star-light-one: the star flown to as the flight nears it', () => 
     }
   });
 
-  it('grows nearer on a log scale from its size at a light year to the screen\'s longer side where it shines as the Sun on Earth', () => {
+  it('grows nearer evenly in the magnitudes it gains, from its size at a light year to the screen\'s longer side where it shines as the Sun on Earth (star-bloom-even-one)', () => {
     const floor = floorOf(0.193, rigelPc);
     expect(floor / AU_PC).toBeGreaterThan(150);
     expect(floor / AU_PC).toBeLessThan(300);
@@ -211,10 +211,13 @@ describe('near-star-light-one: the star flown to as the flight nears it', () => 
     expect(arrivalBloomDiameterPx(rigelAt(floor), 390, 844, floor)).toBeCloseTo(844, 6);
     // Held at the screen nearer than the floor
     expect(arrivalBloomDiameterPx(rigelAt(floor / 2), 1440, 900, floor / 2)).toBeCloseTo(1440, 6);
-    // Halfway in magnitude from a light year to the floor: halfway on the log scale
+    // Halfway in magnitude from a light year to the floor: halfway between the two sizes (Celestia's glare, linear in magnitude)
     const half = (rigelAt(LIGHT_YEAR_PC) + SUN_ON_EARTH_MAG) / 2;
     const dHalf = rigelPc * Math.pow(10, (half - 0.193) / 5);
-    expect(arrivalBloomDiameterPx(half, 1440, 900, dHalf)).toBeCloseTo(Math.sqrt(480 * 1440), 6);
+    expect(arrivalBloomDiameterPx(half, 1440, 900, dHalf)).toBeCloseTo((480 + 1440) / 2, 6);
+    const quarter = rigelAt(LIGHT_YEAR_PC) + (SUN_ON_EARTH_MAG - rigelAt(LIGHT_YEAR_PC)) / 4;
+    const dQuarter = rigelPc * Math.pow(10, (quarter - 0.193) / 5);
+    expect(arrivalBloomDiameterPx(quarter, 1440, 900, dQuarter)).toBeCloseTo(480 + (1440 - 480) / 4, 6);
     // Never falling as the flight nears
     let last = 0;
     for (let k = 0; k <= 60; k++) {
@@ -228,7 +231,7 @@ describe('near-star-light-one: the star flown to as the flight nears it', () => 
   it('grows on the one curve the craft\'s shadows deepen on (B, craft-fill-eight-one)', () => {
     const floor = floorOf(0.193, rigelPc);
     for (const d of [0.5 * LIGHT_YEAR_PC, 0.1 * LIGHT_YEAR_PC, 4000 * AU_PC, 500 * AU_PC, floor]) {
-      const t = Math.log(arrivalBloomDiameterPx(rigelAt(d), 1440, 900, d) / 480) / Math.log(1440 / 480);
+      const t = (arrivalBloomDiameterPx(rigelAt(d), 1440, 900, d) - 480) / (1440 - 480);
       expect(t).toBeCloseTo(nearStarShare(rigelAt(d), d), 9);
       expect(t).toBeCloseTo(Math.log2(keyToFillOf({ magnitude: rigelAt(d), distancePc: d }) / 8), 9);
     }
@@ -243,10 +246,23 @@ describe('near-star-light-one: the star flown to as the flight nears it', () => 
     expect(arrivalBloomDiameterPx(at(LIGHT_YEAR_PC), 1440, 900, LIGHT_YEAR_PC)).toBeCloseTo(from, 9);
     const floor = floorOf(6, 100);
     expect(arrivalBloomDiameterPx(at(floor), 1440, 900, floor)).toBeCloseTo(1440, 6);
-    // Halfway in magnitude: halfway on the log scale from its own size at a light year, not from the cap
+    // Halfway in magnitude: halfway from its own size at a light year, not from the cap
     const half = (at(LIGHT_YEAR_PC) + SUN_ON_EARTH_MAG) / 2;
     const dHalf = 100 * Math.pow(10, (half - 6) / 5);
-    expect(arrivalBloomDiameterPx(half, 1440, 900, dHalf)).toBeCloseTo(Math.sqrt(from * 1440), 6);
+    expect(arrivalBloomDiameterPx(half, 1440, 900, dHalf)).toBeCloseTo((from + 1440) / 2, 6);
+  });
+
+  it('on Go there\'s flight, whose distance falls by the same factor each second, grows by the same pixels each second (star-bloom-even-one)', () => {
+    // Typed test data: a star of magnitude 0.76 at 5.13 pc, flown from a light year to its floor in 11.5 s
+    const at = (d: number) => magnitudeAt(0.76, 5.13, d);
+    const floor = floorOf(0.76, 5.13);
+    const dAt = (s: number) => LIGHT_YEAR_PC * Math.pow(floor / LIGHT_YEAR_PC, s / 11.5);
+    const sizes = Array.from({ length: 12 }, (_, s) => arrivalBloomDiameterPx(at(dAt(s)), 1440, 900, dAt(s)));
+    const steps = sizes.slice(1).map((v, s) => v - sizes[s]!);
+    for (const step of steps) expect(step).toBeCloseTo(steps[0]!, 6);
+    expect(steps[0]!).toBeGreaterThan(60);
+    // From its size a light year out to the screen's longer side at 11.5 s
+    expect(arrivalBloomDiameterPx(at(floor), 1440, 900, floor)).toBeCloseTo(1440, 6);
   });
 
   it('holds the white-hot centre at arrival-star-1\'s size: only the faint skirt grows', () => {

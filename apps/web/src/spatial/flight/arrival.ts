@@ -41,15 +41,20 @@ export function cappedBloomDiameterPx(magnitude: number, viewportWidthPx: number
 /**
  * The bloom's diameter in CSS pixels for the magnitude the star shows from the camera, `distancePc` from it. A light
  * year from the star and beyond (and without a distance) arrival-star-1's capped size; nearer (near-star-light-one A),
- * on a log scale from that size a light year out to the screen's longer side where the star shines as our Sun does on
- * Earth, by the one near-star curve the craft's shadows deepen on (craftLight.ts `nearStarShare`), held there nearer.
+ * from that size a light year out to the screen's longer side where the star shines as our Sun does on Earth, by the
+ * one near-star curve the craft's shadows deepen on (craftLight.ts `nearStarShare`), held there nearer.
+ * star-bloom-even-one (DECIDED-BY-LEAD 28 Nov on UIUX's laptop-first-minute-1128): between those two ends the bloom
+ * grows evenly in the magnitudes the star gains, as Celestia's star glare does (src/celengine/pointstarrenderer.cpp,
+ * legacyPointAppearance: the glare's size linear in the magnitudes past saturation), where it grew on a log scale in
+ * diameter, 13 px a second at the hand-over and 438 at the floor. On Go there's flight, whose distance falls by the same
+ * factor each second, it now widens by the same pixels each second (about 120 for Altair at 1440 by 900).
  */
 export function arrivalBloomDiameterPx(magnitude: number, viewportWidthPx: number, viewportHeightPx: number, distancePc = Number.POSITIVE_INFINITY): number {
   const capped = cappedBloomDiameterPx(magnitude, viewportWidthPx, viewportHeightPx);
   const t = nearStarShare(magnitude, distancePc);
   if (!(t > 0)) return capped;
   const atLightYear = cappedBloomDiameterPx(magnitude + 5 * Math.log10(LIGHT_YEAR_PC / distancePc), viewportWidthPx, viewportHeightPx);
-  return atLightYear * Math.pow(Math.max(viewportWidthPx, viewportHeightPx) / atLightYear, t);
+  return atLightYear + (Math.max(viewportWidthPx, viewportHeightPx) - atLightYear) * t;
 }
 
 /**
