@@ -418,8 +418,8 @@ def test_the_search_keeps_its_own_bound_and_never_runs_past_what_is_left_of_its_
     monkeypatch.setattr(ingest_jobs, "SOLVE_JOB_TIME_LIMIT_SEC", job_bound)
     monkeypatch.setattr(job_runner.SlotWorker, "call", spy)
     assert _solved(client, sha)[1]["state"] == "succeeded"
-    # The phone solver's detection beside the server's (detect-overlap-1), then the chain: each held to the bound
-    assert [name for name, _ in asked] == ["_prepare_phone_detections", "_solve_chain"]
+    # A still's one call, the chain, held to the bound: the phone solver searches the server's list (detect-once-2)
+    assert [name for name, _ in asked] == ["_solve_chain"]
     for _, timeout in asked:
         assert search_bound - 30.0 < timeout <= search_bound
 

@@ -123,8 +123,15 @@ def test_a_dense_upload_stops_at_the_limit_with_an_unresolved_solution(
     assert solution is not None
     assert solution["status"] == "unresolved"
     assert f"{LIMIT_S:g} s limit" in " ".join(solution.get("warnings", [])), solution.get("warnings")
-    # A PNG with no camera tags goes to the triangle search first, so that is the search the limit stopped
-    assert solution["solver"]["name"] == triangle_solver_identity(get_catalog_stars()).name
+    # A PNG with no camera tags goes to the triangle search first, and the solution names the search the job last
+    # announced, the one the limit stopped. The triangle search ends in about 0.05 s on these dots, so at a 0.1 s
+    # bound it is the triangle search or the phone pass after it: no phone detection runs before a still's chain
+    # (detect-once-2), and before that one the bound stopped that detection with no search announced
+    passes = [e["pass"]["label"] for j in [*seen, job] for e in j["stages"] if e["stage"] == "solve" and e.get("pass")]
+    assert passes[:1] in ([], ["triangle"]), passes
+    stopped = (ingest_jobs.PHONE_SOLVER_IDENTITY if passes and passes[-1].startswith("phone_photo")
+               else triangle_solver_identity(get_catalog_stars()))
+    assert solution["solver"]["name"] == stopped.name, passes
     # Every detection stays an observed finding at its measured pixel; nothing was matched to the sky
     observed = [f for f in solution["findings"] if f["evidenceClass"] == "observed"]
     assert len(observed) == len(solution["findings"]) > 1000
@@ -134,11 +141,17 @@ def test_a_dense_upload_stops_at_the_limit_with_an_unresolved_solution(
     assert all(total is None or done <= total for done, total in solve_points)
     assert "verify" not in {e["stage"] for e in job["stages"]}
     # The stage records the stop wherever in the search it landed, and never a finished step: part way through the
-    # triplets of the 14 brightest detections, or before the child counted the first of them
+    # triplets of the 14 brightest detections, part way through the phone pass that follows them (its own count, its
+    # total not known until it reports one), or before the child counted the first of them
     solve = {entry["stage"]: entry for entry in job["stages"]}["solve"]
-    in_the_search = solve["unit"] == "candidates" and solve["total"] == math.comb(14, 3) and solve["done"] < solve["total"]
+    label = (solve.get("pass") or {}).get("label", "triangle")
+    in_the_search = (label == "triangle" and solve["unit"] == "candidates" and solve["total"] == math.comb(14, 3)
+                     and solve["done"] < solve["total"])
+    in_the_phone_pass = (label.startswith("phone_photo") and solve["unit"] == "candidates"
+                         and (solve["total"] is None or solve["done"] < solve["total"]))
     before_the_first = solve == {"stage": "solve", "unit": "steps", "done": 0, "total": 1}
-    assert in_the_search or before_the_first, solve
+    assert in_the_search or in_the_phone_pass or before_the_first, solve
+    assert label == ("phone_photo_generic" if stopped is ingest_jobs.PHONE_SOLVER_IDENTITY else "triangle"), solve
 
 
 def test_a_stop_before_any_candidate_is_not_a_finished_step(
@@ -233,8 +246,8 @@ def test_a_job_given_no_limit_stops_its_search_at_the_products_own_bound(
     monkeypatch.setattr(ingest_jobs, "SOLVE_TIME_LIMIT_SEC", 123.5)
     job = ingest_jobs.run_solve_job(store, sha)
     assert job["state"] == "succeeded"
-    # The phone solver's detection beside the server's (detect-overlap-1), then the chain, each at the product's bound
-    assert bounds == [("_prepare_phone_detections", 123.5), ("_solve_chain", 123.5)]
+    # A still's one call, the chain, at the product's bound: the phone solver searches the server's list (detect-once-2)
+    assert bounds == [("_solve_chain", 123.5)]
 
 
 def test_production_runs_the_searches_in_the_worker() -> None:

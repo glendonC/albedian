@@ -117,13 +117,17 @@ def test_a_still_above_the_line_is_solved_binned_and_its_calibration_handed_over
     assert (large_asset["width"], large_asset["height"]) == (2 * width, 2 * height)
     assert len(handed) == 1
     stored, k, binned_image, binned_detections, out = handed[0]
-    # The stored frame as decoded, the binned frame (here the photo itself, exactly), and the phone solver's own
-    # detections on it with the upload's own id
+    # The stored frame as decoded, the binned frame (here the photo itself, exactly), and the detections its search
+    # used: the server's own of the binned frame's luma with the upload's own id, on the phone solver's scale
+    # (detect-once-2)
+    from tests.integration.test_solve_still_one_list import _over_255
+
     assert np.array_equal(stored, large) and k == 2
     assert np.array_equal(binned_image, rgb)
-    assert binned_detections == detector.detect_point_sources(
-        detector._to_luma_2d(rgb) / 255.0, asset_id=large_asset["id"], frame_time_sec=0.0
-    )
+    assert binned_detections == [
+        _over_255(d) for d in detector.detect_point_sources(detector._to_luma_2d(rgb.astype(np.float64)),
+                                                            asset_id=large_asset["id"])
+    ]
     assert binned_detections and all(d.asset_id == large_asset["id"] for d in binned_detections)
     # What is served is the refit, calibrated in the stored pixels within the gate, on the photo's own sky
     assert served["status"] == out["status"] == "calibrated"

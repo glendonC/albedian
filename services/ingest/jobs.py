@@ -500,19 +500,62 @@ class _PhoneDetections:
     the first gets the list it would have made, and a chain that never reaches the phone solver detects nothing.
 
     `setup` is the frame's luma, background and ranked pool (`PhoneFrameSetup`, frame-once-1), handed with the list
-    to every phone pass of the chain, which makes them at its first pass and only then."""
+    to every phone pass of the chain, which makes them at its first pass and only then.
 
-    def __init__(self, image: np.ndarray, source_asset_id: str | None) -> None:
-        self._image, self._source_asset_id = image, source_asset_id
+    Given the server's own detections of the same luma (`server`, a still's: detect-once-2), it detects nothing and
+    hands the phone solver that list on its own scale (`_on_phone_scale`), so the marks the wait showed are the
+    result's observed points; see `_on_phone_scale` for why its own detection would differ."""
+
+    def __init__(self, image: np.ndarray, source_asset_id: str | None, server: list | None = None) -> None:
+        self._image, self._source_asset_id, self._server = image, source_asset_id, server
         self._found: list | None = None
         self.setup = PhoneFrameSetup()
 
     def __call__(self) -> list:
         if self._found is None:
-            raw_luma = _to_luma_2d(self._image)
-            luma = raw_luma / 255.0 if (self._image.dtype == np.uint8 or float(np.max(raw_luma)) > 1.5) else raw_luma
-            self._found = detect_point_sources(luma, asset_id=self._source_asset_id, frame_time_sec=0.0)
+            if self._image.dtype == np.uint8:
+                raw_luma, scale = None, 255.0
+            else:
+                raw_luma = _to_luma_2d(self._image)
+                scale = 255.0 if float(np.max(raw_luma)) > 1.5 else 1.0
+            if self._server is not None:
+                self._found = _on_phone_scale(self._server, scale)
+            else:
+                raw_luma = _to_luma_2d(self._image) if raw_luma is None else raw_luma
+                luma = raw_luma / scale if scale != 1.0 else raw_luma
+                self._found = detect_point_sources(luma, asset_id=self._source_asset_id, frame_time_sec=0.0)
         return self._found
+
+
+def _on_phone_scale(detections: list, scale: float) -> list:
+    """The server's detections of a still's luma in codes as the phone solver's detection of that luma over `scale`
+    states them (detect-once-2): the fields in the luma's own units go with the scale, the flux (a sum of the residual)
+    over it and the frame's two expected SNRs (a model star of peak 1 over the filters' noise) times it; every other
+    field is in pixels, a ratio, a count or a flag [tested, tests/integration/test_solve_still_one_list.py].
+
+    The phone solver detecting the luma over 255 itself found other points on ten of the sixty public photos [tested,
+    detect-once-measure-1], for two causes in the detector: its absolute noise floor (`ABSOLUTE_NOISE_FLOOR`, 0.001 in
+    whatever units the luma is in) binds over 255 wherever the sky's measured noise is under 0.255 codes, never on the
+    codes (rp-b-22: 947 detections against 857, 947 on both with the floor at 0); and residual values that tie
+    exactly in codes are split by one rounding step over 255, at the peak test (rp-b-08, rp-c-05) and in the stars
+    the frame's profile is built from (rp-b-03, rp-a-03, rp-c-13, rp-d-02), which moves the gate shares by about 5e-5
+    and with them the faint detections at the gate [tested, `.lanetools/sixcause/` in this lane's worktree]."""
+    if scale == 1.0:
+        return list(detections)
+    frames: dict[int, Any] = {}
+
+    def frame_on_scale(frame: Any) -> Any:
+        if frame is None:
+            return None
+        if id(frame) not in frames:
+            frames[id(frame)] = replace(
+                frame,
+                expected_snr_matched=None if frame.expected_snr_matched is None else frame.expected_snr_matched * scale,
+                expected_snr_whitened=None if frame.expected_snr_whitened is None else frame.expected_snr_whitened * scale,
+            )
+        return frames[id(frame)]
+
+    return [replace(d, flux=d.flux / scale, frame=frame_on_scale(d.frame)) for d in detections]
 
 
 # detect-overlap-1: the job has the phone solver's detection made beside its own (`_PhoneDetectionsAlongside`); tests
@@ -629,6 +672,7 @@ def _solve_chain(
     person_fov_deg: float | None = None,
     stored: tuple[np.ndarray, int, int, int] | None = None,
     anet: Mapping[str, Any] | None = None,
+    one_list: bool = False,
     **chain: Any,
 ):
     """The searches (`_solve_chain_once`), with a pointing record's centre hint first when there is one; when the
@@ -652,7 +696,8 @@ def _solve_chain(
     searches instead (`_solve_person_chain`). It runs no unhinted search: the upload's plain solve is its own job.
 
     Every pass shares one phone-solver detection of the frame (`_PhoneDetections`), made before the call when the job
-    had it made beside its own (`_PREPARED_PHONE`, detect-overlap-1).
+    had it made beside its own (`_PREPARED_PHONE`, detect-overlap-1). With `one_list` (a still: detect-once-2) it is
+    the job's own `detections` on the phone solver's scale, and nothing detects the frame again.
 
     A still searched binned (`stored`: its stored frame, the factor and the stored size) has each search's solution
     handed to the stored pixels where that search ends (`_StoredPixels`, bin-detect-v2), so every solution the chain
@@ -661,8 +706,8 @@ def _solve_chain(
     With the opt-in astrometry.net stage on (`anet`), after all of these have calibrated nothing, its candidate through
     the phone solver's own check (`_solve_from_anet`, anet-stage-one), handed to the stored pixels the same way."""
     began = time.monotonic()
-    phone_detections = _PhoneDetections(solve_image, chain.get("source_asset_id"))
-    if chain.get("sha256") in _PREPARED_PHONE:
+    phone_detections = _PhoneDetections(solve_image, chain.get("source_asset_id"), detections if one_list else None)
+    if not one_list and chain.get("sha256") in _PREPARED_PHONE:
         phone_detections._found = _PREPARED_PHONE.pop(chain["sha256"])
     to_stored = None if stored is None else _StoredPixels(*stored, solve_image, phone_detections)
     if person_fov_deg is not None:
@@ -1370,15 +1415,15 @@ def solve_upload(ctx: SolveContext) -> ObservationSolution:
                 detect_luma = _to_luma_2d(solve_image.astype(np.float64))
             else:
                 solve_image = detect_luma = bin_frame(frames[0], bin_k)
-            if _DETECT_ALONGSIDE:
-                alongside = _PhoneDetectionsAlongside(ctx, solve_image, asset["id"], prepared_key, limit_s)
+            # One list (detect-once-2): the phone solver searches these detections on its own scale and detects
+            # nothing itself (`_on_phone_scale`), so the marks the wait shows are the result's observed points
             detections = detect_point_sources(detect_luma, asset_id=asset["id"])
             ctx.report({"stage": "detect", "unit": "frames", "done": 1, "total": 1})
         _publish_measured(ctx.on_measured, detections, asset["id"], bin_k)
         ctx.check_cancel()
         return _solve_after_detection(ctx, asset, moment_hint, alignment, search, frames, media_kind, original, width,
                                       height, sha256, solve_image, detections, alongside, prepared_key, bin_k,
-                                      stored_image)
+                                      stored_image, one_list=frame_count <= 1)
     finally:
         # A job leaving early (a fault, a cancel, the bound) stops the phone detection and waits for it
         if alongside is not None:
@@ -1419,8 +1464,10 @@ def _solve_after_detection(
     prepared_key: str,
     bin_k: int = 1,
     stored_image: np.ndarray | None = None,
+    one_list: bool = False,
 ) -> ObservationSolution:
-    """`solve_upload` from the job's detections on: the searches in the child under the bound, then the sky."""
+    """`solve_upload` from the job's detections on: the searches in the child under the bound, then the sky. With
+    `one_list` (a still) the phone solver searches `detections` itself (detect-once-2)."""
     frame_count = len(frames)
 
     candidate_reported = False
@@ -1481,6 +1528,8 @@ def _solve_after_detection(
         moment_lent=_what_was_lent(moment_hint),
         display_turns=_display_turns(asset),
     )
+    if one_list:
+        chain_kwargs.update(one_list=True)
     if alignment is not None:
         chain_kwargs.update(person_axes=person_pose_axes(asset, alignment), person_fov_deg=float(alignment.fov_diagonal_deg))
     if bin_k > 1:
@@ -1767,8 +1816,11 @@ SOLVE_PRODUCER_FILES = (
 # look it kept trained on at least 16 pairs, that look is made again with the principal point freed (within 3 percent
 # of the long side, from 16 pairs) and taken only when the unchanged gate passes it (principal-point-second-fit-one),
 # which calibrates rp-b-21; 39, a deep-sky name takes its source's first English name: NGC 6705 reads Wild Duck
-# Cluster, where OpenNGC's first name for it is French (`deep_sky_catalog.NOT_ENGLISH`, names-english-one)
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 39, SOLVE_PRODUCER_FILES)
+# Cluster, where OpenNGC's first name for it is French (`deep_sky_catalog.NOT_ENGLISH`, names-english-one);
+# 40, a still detected once: the phone solver searches the server's own detections on its scale
+# (`_on_phone_scale`) in place of detecting the luma over 255 again, so a still's observed points are the marks
+# its wait showed; a clip keeps its own (detect-once-2)
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 40, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at
