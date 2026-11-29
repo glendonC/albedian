@@ -283,13 +283,12 @@ def restoration_in_child(store_root: str, folder: str, original: str, sha256: st
     progress("decode", "frames", 1, 1)
     progress("measure", "frames", 0, 1)
     try:
-        result = photo.restore_still(still, request.get("exposureEv"))
+        # Each step the still runs is sent as it ends, Checking with the last verdict, before Saving (photo-steps-one)
+        result = photo.restore_still(still, request.get("exposureEv"), progress=progress)
     except photo.PhotoRefusal as refusal:
         return failed(refusal.sentence)
     except photo.PhotoError:
         return failed(decode.INTERNAL_ERROR)
-    for stage in ("measure", "restore", "encode"):
-        progress(stage, "frames", 1, 1)
     graph = {"id": graph_ref, "sourceSha256": sha256, "kind": "restoration", "pipelineVersion": variants.PIPELINE_VERSION,
              "request": request, "steps": result.steps}
     ProcessingGraph.model_validate(graph)
@@ -298,7 +297,6 @@ def restoration_in_child(store_root: str, folder: str, original: str, sha256: st
     if result.status != "ready":
         record = attempt("rejected", measured=result.measured, gate=result.gate, rejection=result.rejection)
         variants.keep_attempt(source_folder, record)
-        progress("verify", "frames", 1, 1)
         return {"status": "rejected", "attemptId": record["id"]}
     data = result.data
     vid = variants.variant_id(sha256, "restoration", request)
@@ -318,7 +316,6 @@ def restoration_in_child(store_root: str, folder: str, original: str, sha256: st
     variants.publish_variant(Path(store_root), source_folder, data, {"variant": variant, "graph": graph, "attempt": record})
     progress("write", "bytes", len(data), len(data))
     variants.keep_attempt(source_folder, record)
-    progress("verify", "frames", 1, 1)
     return {"status": "ready", "attemptId": record["id"], "variantId": vid}
 
 

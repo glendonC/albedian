@@ -375,7 +375,7 @@ def test_a_rejected_attempt_has_nothing_to_export(restored, monkeypatch) -> None
 
     restore = photo.restore_still
     monkeypatch.setattr(gate, "smooth_first_scale", with_a_bump)
-    monkeypatch.setattr(photo, "restore_still", lambda still, ev=None: restore(still, ev, max_passes=0))
+    monkeypatch.setattr(photo, "restore_still", lambda still, ev=None, **kwargs: restore(still, ev, max_passes=0, **kwargs))
     out = media_jobs.restoration_in_child(str(client.store_root), str(folder), str(folder / "original.png"), sha,
                                           "job_" + "c" * 16, REQUEST, None, lambda *args: None)
     assert out["status"] == "rejected", out

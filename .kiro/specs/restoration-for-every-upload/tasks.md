@@ -155,6 +155,9 @@ pictures under `.cache/restore-review/<unit>/`.
     `services/media/chroma.py` channel by channel without padded arrays and wire `smooth_chroma` strictly before
     `gate.dissolve` in `services/media/photo.py`, recording `chroma` counts in `RestorationMeasurements` at restore
     revision 8.
+  - [x] photo-steps-one [decided 2026-11-28 04:49 and 05:12 by the lead; re-formed on main 2026-11-30 06:29]: a still's
+    restoration sends each step it runs into the job's record as that step ends, each once, Checking with the last
+    verdict (`photo.step_ends`, design section 11, the stages and their counts).
 
 - [x] 5. restore-5: clip input and output (REQ-RST-3.7, REQ-RST-7.5 to 7.7, 7.9, 7.10; P-RST-15, 16, 17)
   - New: `services/media/clip_io.py` (probe, the streamed decode with each frame's time, the streamed encode with

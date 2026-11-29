@@ -15,7 +15,7 @@ import dataclasses
 import math
 import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 from scipy import ndimage
@@ -180,17 +180,38 @@ def _chosen_code_blocks(codes: np.ndarray, blocks: np.ndarray) -> np.ndarray:
     return grid.reshape(rows * columns, noise.BLOCK_PX, noise.BLOCK_PX, codes.shape[2])[chosen_mask]
 
 
+def step_ends(progress: Optional[Callable[..., None]]) -> Callable[[str], None]:
+    """A function that sends a step's end to a job's `progress` (stage, unit, done, total) as that step ends, each step
+    once: a still restored again without its grain does not end a step twice, a stage's count never falling back
+    [decided 2026-11-28 05:12 by the lead, photo-steps-one: the record's names in its order, only the steps a still
+    runs]. Without `progress`, nothing is sent."""
+    sent: set[str] = set()
+
+    def send(stage: str) -> None:
+        if progress is not None and stage not in sent:
+            sent.add(stage)
+            progress(stage, "frames", 1, 1)
+
+    return send
+
+
 def restore_still(still: decode.DecodedStill, exposure_ev: Optional[float] = None, *,
-                  max_passes: int = gate.MAX_PASSES) -> StillRestoration:
+                  max_passes: int = gate.MAX_PASSES, progress: Optional[Callable[..., None]] = None) -> StillRestoration:
     """The still restored and gated. A still with black bars (`bars.find_bars` on each sample's largest channel, black
     at code 0: whole edge rows or columns at 0 in every channel on both opposite edges, each opening the picture) is
     measured, restored and gated inside them, and its stored file keeps its bars as they were, at 0 [decided
-    2026-11-24 by the lead, photo-bars-one]: the picture inside restores exactly as the same picture without bars."""
+    2026-11-24 by the lead, photo-bars-one]: the picture inside restores exactly as the same picture without bars.
+    With a job's `progress`, each step's end is sent as it ends (`step_ends`): measure, restore and encode as the first
+    attempt ends them, and verify (Checking: the gate on the file read back, and a barred still's stored file holding
+    the picture it gated) with the last verdict."""
+    send = step_ends(progress)
     codes = np.asarray(still.samples)
     found = bars_rule.find_bars([codes.max(axis=-1)], 0)
     if not found:
-        return _restore_kept(still, exposure_ev, max_passes)
-    inner = _restore_kept(dataclasses.replace(still, samples=found.crop(codes)), exposure_ev, max_passes)
+        result = _restore_kept(still, exposure_ev, max_passes, send)
+        send("verify")
+        return result
+    inner = _restore_kept(dataclasses.replace(still, samples=found.crop(codes)), exposure_ev, max_passes, send)
     started = time.perf_counter()
     # Every bar sample is 0 in every channel (`find_bars` at black 0), and 0 is stored as 0 at 16 bits
     stored = found.put_back(np.zeros(codes.shape, dtype=np.uint16), inner.stored)
@@ -201,6 +222,7 @@ def restore_still(still: decode.DecodedStill, exposure_ev: Optional[float] = Non
             raise PhotoError("the stored file does not hold the picture the gate read")
     seconds = dict(inner.seconds)
     seconds["encode"] = seconds.get("encode", 0.0) + time.perf_counter() - started
+    send("verify")
     return dataclasses.replace(inner, data=data, stored=stored, bars=found, seconds=seconds)
 
 
@@ -269,21 +291,24 @@ def _grain_parameters(share: float, refused: bool) -> list[dict]:
     return [_parameter("keptFineNoiseShare", 0.0, "measured", GRAIN_REFUSED_BASIS)] if refused else []
 
 
-def _restore_kept(still: decode.DecodedStill, exposure_ev: Optional[float], max_passes: int) -> StillRestoration:
+def _restore_kept(still: decode.DecodedStill, exposure_ev: Optional[float], max_passes: int,
+                  send: Callable[[str], None] = step_ends(None)) -> StillRestoration:
     """`_restore_picture` keeping `FINE_NOISE_SHARE` of the photo's grain; where the gate refuses that result, once more
     without it, so the person gets exactly the restoration of before fine-noise-floor-one and no photo that restored
-    is refused [decided 2026-11-24 22:19 by the lead]. The time both took is the result's."""
-    grained = _restore_picture(still, exposure_ev, max_passes, FINE_NOISE_SHARE)
+    is refused [decided 2026-11-24 22:19 by the lead]. The time both took is the result's. Each step's end goes to
+    `send` as the first attempt ends it (`step_ends` sends each once)."""
+    grained = _restore_picture(still, exposure_ev, max_passes, FINE_NOISE_SHARE, send=send)
     if grained.status == "ready" or not FINE_NOISE_SHARE or "spatial_denoise" not in {s["kind"] for s in grained.steps}:
         return grained
-    plain = _restore_picture(still, exposure_ev, max_passes, 0.0, refused=True)
+    plain = _restore_picture(still, exposure_ev, max_passes, 0.0, refused=True, send=send)
     seconds = {name: plain.seconds.get(name, 0.0) + grained.seconds.get(name, 0.0)
                for name in {*plain.seconds, *grained.seconds}}
     return dataclasses.replace(plain, seconds=seconds)
 
 
 def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], max_passes: int,
-                     share: float = 0.0, refused: bool = False) -> StillRestoration:
+                     share: float = 0.0, refused: bool = False,
+                     send: Callable[[str], None] = step_ends(None)) -> StillRestoration:
     """`restore_still` on a picture with no bars, keeping `share` of its grain (`kept_grain`) where its noise is
     measured."""
     seconds: dict = {}
@@ -330,6 +355,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
             # photo-flatband-one]; the whole-frame reasons above are given first, as before
             measurement = noise.NoiseMeasurement("dark_level_flat")
             kept = gate.kept_regions(field, codes, top, luminance, measurement)
+    send("measure")  # Measured: the stars, the noise and the kept regions, the dark level's band tested
     if measurement.reason is None:
         measured["noise"] = measurement.table()
         working = spatial.edge_avoiding(linear, noise.stabilised(luminance, measurement), kept.weight).frame
@@ -397,6 +423,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
                               expected=expected, codes_by_tile=True)
     del linear
     lap("dissolve")
+    send("restore")  # Restoring: the denoise, the colour smoothing, the lift solved and the passes
     steps.append({"kind": "dissolve_unconfirmed", "version": gate.STEP_VERSION, "parameters": [
         _parameter("maxPasses", max_passes), _parameter("variantThresholdSnr", gate.DISSOLVE_THRESHOLD_SNR),
         _parameter("statistic", gate.STATISTIC)] + _settings(
@@ -419,6 +446,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
     del stored
     read_back = encode.read_still(data)
     lap("encode")
+    send("encode")  # Encoding: lifted, stored at 16 bits, the kept regions set, written and read back
     del luminance
     context = Context(original, kept, transfer, lift.beta, top, stored_luminance(transfer, expected, lift.beta), expected,
                       searches)

@@ -964,7 +964,11 @@ would. A unit that cannot show an improvement there says "unsolved on real data"
 - Stages and their counts (REQ-RST-8.1): `decode` frames of the counted video packets; `measure` frames of the
   sampled frames; `restore` frames; `encode` frames; `write` bytes with a null total until the file is closed;
   `verify` frames. The job record is written when a stage completes and, for a clip, at most once a second while
-  it advances [proposed].
+  it advances [proposed]. A still sends each step's end as it ends [decided 2026-11-28 by the lead, photo-steps-one]:
+  `measure` once its stars, noise and kept regions are found, `restore` once the passes end, `encode` once the file is
+  written and read back, each once, as the first attempt ends it (a still restored again without its grain sends none
+  twice, a stage's count never falling back); `verify`, the gate on the file read back and a barred still's stored
+  file holding the picture it gated, with the last verdict, before `write`, which only a ready still runs.
 - Time bound: `120 s + 6 s x megapixels x frames`, divided for a clip by the number of workers [proposed: three
   times the prototype's measured still rate of about 2 s per megapixel (M13), and a base for starting the child,
   probing and hashing]. That is about 3 minutes for a 12 megapixel photo. It is a bound, not the target.

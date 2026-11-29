@@ -301,7 +301,7 @@ def test_a_rejected_restoration_keeps_its_attempt_and_no_variant(tmp_path, monke
 
     restore = photo.restore_still
     monkeypatch.setattr(gate, "smooth_first_scale", with_a_bump)
-    monkeypatch.setattr(photo, "restore_still", lambda still, ev=None: restore(still, ev, max_passes=0))
+    monkeypatch.setattr(photo, "restore_still", lambda still, ev=None, **kwargs: restore(still, ev, max_passes=0, **kwargs))
     out = media_jobs.restoration_in_child(root, folder, original, sha, JOB_ID, {"kind": "restoration"}, None, no_progress)
     assert out["status"] == "rejected" and set(out) == {"status", "attemptId"}, out
     kept = json.loads((Path(folder) / "attempts" / f"{out['attemptId']}.json").read_text())
@@ -326,8 +326,8 @@ def test_an_original_that_changes_while_the_job_runs_fails_it_and_keeps_no_varia
     else:
         restore = photo.restore_still
 
-        def then_change(still, ev=None):
-            result = restore(still, ev)
+        def then_change(still, ev=None, **kwargs):
+            result = restore(still, ev, **kwargs)
             with open(original, "ab") as handle:
                 handle.write(b"\0")
             return result
@@ -501,9 +501,9 @@ def test_the_requested_exposure_reaches_the_restoration(tmp_path, monkeypatch) -
     root, folder, original, sha = stored_still(tmp_path, scene.codes)
     restore, asked = photo.restore_still, []
 
-    def noted(still, ev=None):
+    def noted(still, ev=None, **kwargs):
         asked.append(ev)
-        return restore(still, ev)
+        return restore(still, ev, **kwargs)
 
     monkeypatch.setattr(photo, "restore_still", noted)
     request = {"kind": "restoration", "exposureEv": 1.5}
