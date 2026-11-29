@@ -6,7 +6,7 @@ Labels: [tested] by `tests/science/test_real_photo_benchmark.py`; [measured] in 
 
 ## Headline
 
-**On main at `f783fdc9a` the product calibrates 12 of the 60 photos; the check judges 10 of them correct and one imprecise, cannot check the twelfth, and finds no matched star that is not there.** In run `submission-count-f783fdc9a` (27 November; every record names that commit, with no uncommitted changes) no claim is wrong or a false solve as a whole. Of the 393 catalog_matched findings in the 11 claims the check can judge, it confirms 388 and 5 are the right star placed badly; none names a wrong star or a star that is not there. `rp-b-08` is imprecise: its median offset from the check is 3.05 px, over the 3 px line. `rp-b-07` calibrates, but the check did not solve that photo, so its claim is unchecked [measured]. In the run before matched-residual-one (`submission-count-5653cb0ee`, the same day) the check confirmed 397 of 405, 7 were placed badly and one, in `rp-b-14`, named a star that is not there [measured].
+**On main at `4e5beba316` the product calibrates 17 of the 60 photos; the check judges 12 of them correct and 2 imprecise, cannot check the other 3, and finds none wrong or a false solve.** In run `submission-count-blind-sweep` (28 November; every record names that commit, with no uncommitted changes) no claim is wrong or a false solve as a whole. Of the 468 catalog_matched findings in the 14 claims the check can judge, it confirms 450, 11 are the right star placed badly, none names a wrong star, and under 7 it finds no star within tolerance: 6 in `rp-b-15` and 1 in `rp-b-05`, two of the five photos blind-sweep-one newly calibrates. `rp-b-08` and `rp-b-15` are imprecise: their median offsets from the check are 3.05 px and 3.61 px, over the 3 px line. `rp-b-03`, `rp-b-07` and `rp-b-20` calibrate, but the check did not solve them, so their claims are unchecked [measured]. AUDIT's own measure in its verdict on blind-sweep-one (28 November, second read) finds the check's fit off in the band of `rp-b-15` that holds its six, where under the product's fit each sits on its V 3.2 to 4.3 star, and judges the name in `rp-b-05` the right star by brightness, its position there perhaps a few pixels off [verified: AUDIT's verdict; not measured again here]. In the run before blind-sweep-one (`submission-count-f783fdc9a`, 27 November) 12 calibrated: 10 correct, 1 imprecise and 1 unchecked; the check confirmed 388 of 393, 5 were placed badly and none named a star that is not there [measured].
 
 On 11 November (run `realsky2-main`, main at commit `e65dc9ca`, the commit every record of that run names), photo `rp-b-06` was the only photo of 60 that the product calibrated. Of its 17 catalog_matched findings, the check confirmed 14. Finding `hip-84345` named a wrong star: the named star lay 9.31 px from the detection, while another catalog star lay 2.86 px from it. Finding `hip-86032` named a star that is not there: the named star lay 17.82 px from the detection and no catalog star lay within its 6.52 px tolerance. Finding `gaia-dr3-1201067439457715072` was the right star placed badly, 7.25 px against a 6.43 px tolerance [measured].
 
@@ -85,6 +85,48 @@ Records go under `.cache/solver-bench/real-photos/<label>/` (`upload/`, `oracle/
 - How finely it judges: the median distance between its paired sources and index stars is 1.3 px over the tier A photos it solved and 1.7 px over tier B; on four photos it is over 3 px (`rp-a-11` 4.0, `rp-a-12` 7.7, `rp-b-08` 3.3, `rp-b-11` 3.2), so the 3 px bound cannot be judged there and their ranking rows below are rough [measured].
 - astrometry.net does not state a licence for these index files: its readme points to a file `GETTING-INDEXES` that neither its code repository's top level nor the index folder holds. They are used only on this machine by this check and are never shipped [verified: the pages named in `data/downloads.json`, read 2026-11-11].
 - Timings are not evidence of speed: the machine was shared. The one-minute load average after each upload had a median of 20.5 and reached 32.2 in run `realsky2-main` (24.3 and 243.3 in run `realsky2-full`) [measured].
+
+## Outcomes on main on 28 November (run `submission-count-blind-sweep`)
+
+Run `submission-count-blind-sweep`, kept under `.cache/solver-bench/real-photos/submission-count-blind-sweep/`: main at commit `4e5beba316` on 28 November, all 60 photos of `corpus.json` through the upload path with one worker, every claim judged against the check's records of run `realsky2-full`. Every record names that commit, the run started with no uncommitted changes, and the product's optional astrometry.net stage was off (`ALBEDIAN_ASTROMETRY_NET` unset); the one-minute load average was 9.1 at its start. A first run of the same commit an hour before, under a label that names the commit, gave every claim, name and verdict the same, only its times differing [measured]. Only the upload and score phases ran:
+
+```
+uv run python -m research.benchmarks.real_photos measure --label submission-count-blind-sweep --workers 1 --oracle-label realsky2-full --phases upload,score
+```
+
+| Tier | Photos | Solved by the check | Our statuses | Correct | Imprecise | Wrong | False solves | Unchecked | Stopped at the bound | Median s | Worst s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A | 13 | 8 | calibrated 1, predicted_only 2, unresolved 10 | 1 | 0 | 0 | 0 | 0 | 0 | 26.0 | 45.2 |
+| B | 22 | 19 | calibrated 16, predicted_only 2, unresolved 4 | 11 | 2 | 0 | 0 | 3 | 0 | 14.3 | 34.6 |
+| C | 14 | 0 | predicted_only 11, unresolved 3 | 0 | 0 | 0 | 0 | 0 | 0 | 14.6 | 24.9 |
+| D | 11 | 0 | predicted_only 6, unresolved 5 | 0 | 0 | 0 | 0 | 0 | 0 | 13.6 | 26.8 |
+| all | 60 | 27 | calibrated 17, predicted_only 21, unresolved 22 | 12 | 2 | 0 | 0 | 3 | 0 | 16.8 | 45.2 |
+
+The solver changes since run `submission-count-f783fdc9a` are blind-sweep-one (`2a1d4adeb`, solve revision 36), which sweeps the blind search over fields of view when its start finds no pose the gate passes, and the pairing reach read from one KD-tree (`38323db8e`, which by its own account leaves every reach, pair and solution unchanged). Five more photos calibrate: `rp-b-03`, `rp-b-05`, `rp-b-15`, `rp-b-17` and `rp-b-20`. Compared name by name, the 12 photos of the run before keep every name and every verdict; the 75 new names are in `rp-b-05` (24), `rp-b-15` (31) and `rp-b-17` (20) [measured]. Of the 27 photos the check solves, 14 calibrate here [inference: the calibrated photos less the unchecked ones].
+
+| Photo | Tier | Judged | Findings confirmed | Misplaced | Wrong star | No star | Median offset px | Worst offset px | Check residual px |
+|---|---|---|---|---|---|---|---|---|---|
+| `rp-a-10` | A | correct | 19 of 19 | 0 | 0 | 0 | 0.81 | 2.58 | 0.825 |
+| `rp-b-01` | B | correct | 42 of 42 | 0 | 0 | 0 | 2.25 | 3.14 | 1.876 |
+| `rp-b-02` | B | correct | 46 of 46 | 0 | 0 | 0 | 2.46 | 6.00 | 2.286 |
+| `rp-b-03` | B | unchecked | not judged | | | | | | |
+| `rp-b-05` | B | correct | 20 of 24 | 3 | 0 | 1 | 1.85 | 9.26 | 1.411 |
+| `rp-b-06` | B | correct | 19 of 20 | 1 | 0 | 0 | 3.00 | 8.25 | 2.294 |
+| `rp-b-07` | B | unchecked | not judged | | | | | | |
+| `rp-b-08` | B | imprecise | 37 of 40 | 3 | 0 | 0 | 3.05 | 7.14 | 3.305 |
+| `rp-b-09` | B | correct | 32 of 33 | 1 | 0 | 0 | 1.05 | 6.81 | 0.885 |
+| `rp-b-10` | B | correct | 20 of 20 | 0 | 0 | 0 | 2.28 | 6.40 | 2.41 |
+| `rp-b-12` | B | correct | 39 of 39 | 0 | 0 | 0 | 0.47 | 1.56 | 0.823 |
+| `rp-b-14` | B | correct | 33 of 33 | 0 | 0 | 0 | 2.74 | 10.51 | 2.747 |
+| `rp-b-15` | B | imprecise | 22 of 31 | 3 | 0 | 6 | 3.61 | 24.68 | 1.66 |
+| `rp-b-16` | B | correct | 43 of 43 | 0 | 0 | 0 | 1.72 | 5.42 | 1.651 |
+| `rp-b-17` | B | correct | 20 of 20 | 0 | 0 | 0 | 1.86 | 4.21 | 1.808 |
+| `rp-b-20` | B | unchecked | not judged | | | | | | |
+| `rp-b-22` | B | correct | 58 of 58 | 0 | 0 | 0 | 0.95 | 4.68 | 1.043 |
+
+The 11 findings the check finds **misplaced**, the right star placed between one and two tolerances off [measured]: the 5 of the run before (`rp-b-06` 1, `rp-b-08` 3, `rp-b-09` 1, below), and in `rp-b-05` `gaia-dr3-5899408305748518528` (6.23 px against a 4.49 px tolerance), `gaia-dr3-5899234960867291776` (5.78 against 4.04) and `gaia-dr3-5877059048308526720` (4.72 against 4.00); in `rp-b-15` `hip-73273` (8.96 against 6.65), `gaia-dr3-5926920079553285760` (7.07 against 6.65) and `gaia-dr3-5935306123457567616` (12.29 against 6.66).
+
+The 7 findings under which the check finds **no star** within tolerance [measured]: in `rp-b-05` `gaia-dr3-5888394463447019392` (9.26 px against 5.19); in `rp-b-15` `gaia-dr3-5909069886210174080` (15.04 against 6.66), `gaia-dr3-5922299347569528832` (24.68 against 6.66), `gaia-dr3-5912398348432135552` (17.33 against 6.66), `gaia-dr3-6001701610563428224` (19.36 against 6.57), `hip-83081` (14.25 against 6.66) and `gaia-dr3-5935906628641616128` (22.11 against 6.62). AUDIT's verdict on blind-sweep-one reads these against both fits: in `rp-b-15`'s top band, which holds all six, the detections the product did not name lie within 4 px of a tile star 41 of 44, 30 of 33 and 32 of 35 times under the product's fit and 4, 8 and 1 times under the check's, so the check's fit is the one off there; the name in `rp-b-05` is the only star brighter than V 6.7 within 15 px under either fit, while one faint-star test in its cell favours the check [verified: AUDIT's verdict, its own measure; not measured again here].
 
 ## Outcomes on main on 27 November (run `submission-count-f783fdc9a`)
 
@@ -225,7 +267,7 @@ Records, this page and the reports hold booleans and labels about a photo's time
 
 ## Limits and open questions
 
-- Runs `submission-count-f783fdc9a` and `submission-count-5653cb0ee` show main as it was on 2026-11-27, after and before matched-residual-one, and run `realsky2-main` as it was on 2026-11-11; "What stops real photos, ranked" is from the earlier run and was not measured again. Each later solver change should be measured with the commands above, and its records will name its commit [open].
+- Run `submission-count-blind-sweep` shows main as it was on 28 November, after blind-sweep-one; runs `submission-count-f783fdc9a` and `submission-count-5653cb0ee` show it on 2026-11-27, after and before matched-residual-one; and run `realsky2-main` as it was on 2026-11-11; "What stops real photos, ranked" is from the earlier run and was not measured again. Each later solver change should be measured with the commands above, and its records will name its commit [open].
 - The check's records were made in run `realsky2-full`, before records named a commit; that run's code is the branch's first version, whose three modules' SHA-256 values its report gives.
 - No ground truth beyond the check: the judged claims are judged by one solver, and 33 of 60 photos have no check at all [open].
 - The check's attempt set and 60 s bound are [proposed]; a wider set might solve the five ultra-wide frames.

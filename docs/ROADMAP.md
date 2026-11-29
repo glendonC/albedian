@@ -24,7 +24,7 @@ Labels, as AGENTS.md section 3 asks:
 
 ### The gap that matters most
 
-Most real phone photos still do not calibrate. Upload, the solve job and the reveal run end to end in the browser (`apps/web/src/App.tsx`, `services/ingest/jobs.py`), and the phone photo solver searches the Gaia DR3 and Hipparcos tiles under the held-out gate (`services/science/phone_photo_solver.py`), but on main at `f783fdc9a` (27 November) 12 of the 60 public photos calibrate: astrometry.net judges 10 of them correct and one imprecise and cannot check the twelfth, none is wrong or a false solve, and no matched star among them is a star that is not there ([REAL_PHOTO_BENCHMARK.md](science/REAL_PHOTO_BENCHMARK.md)). [tested]
+Many real photos still do not calibrate. Upload, the solve job and the reveal run end to end in the browser (`apps/web/src/App.tsx`, `services/ingest/jobs.py`), and the phone photo solver searches the Gaia DR3 and Hipparcos tiles under the held-out gate (`services/science/phone_photo_solver.py`), but on main at `4e5beba31` (28 November) 17 of the 60 public photos calibrate, 16 of them among the 22 phone night skies: astrometry.net judges 12 of them correct and 2 imprecise and cannot check the other 3, none is wrong or a false solve, and of the 468 matched stars it judges it finds no star under 7, in two photos where AUDIT's own measure finds each named star the right one ([REAL_PHOTO_BENCHMARK.md](science/REAL_PHOTO_BENCHMARK.md)). [tested]
 
 - A photo that does not calibrate gets the predicted sky for its recorded time and place, labelled `predicted` ([PREDICTED_SKY.md](science/PREDICTED_SKY.md)). [tested]
 - The horizon and Moon pose returns `approximate` or `predicted_only`, never `calibrated` (`services/science/horizon_solver.py`).
