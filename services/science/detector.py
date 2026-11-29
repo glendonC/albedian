@@ -73,11 +73,17 @@ def _value_step(values: np.ndarray) -> float | None:
     return step
 
 
-def _quantization_sigma(image: np.ndarray) -> float:
+# A value step not yet measured (`_LumaMeasures`, `_quantization_sigma`)
+_UNMEASURED = object()
+
+
+def _quantization_sigma(image: np.ndarray, step: object = _UNMEASURED) -> float:
     """The rounding noise of the luma the detector sees: its value step / sqrt(12), 0 when it sits on no grid.
 
     For RGB the step is measured on the channels; a grey RGB frame's luma is its channel, and a colour frame's luma
-    mixes three rounded channels, whose rounding noise the luma weights scale.
+    mixes three rounded channels, whose rounding noise the luma weights scale. A one-channel image's step may be handed
+    in (`step`) by a caller that measured it on that image's luma, the same values as float64, which `_value_step`
+    reads alike (field-exact-one); a colour image's channels are measured here whatever is handed in.
     """
     arr = np.asarray(image)
     if arr.ndim == 3 and arr.shape[2] >= 3:
@@ -88,7 +94,7 @@ def _quantization_sigma(image: np.ndarray) -> float:
         grey = np.array_equal(channels[:, :, 0], channels[:, :, 1]) and np.array_equal(channels[:, :, 1], channels[:, :, 2])
         weight = 1.0 if grey else float(np.sqrt(sum(w * w for w in LUMA_WEIGHTS)))
         return step * weight / float(np.sqrt(12.0))
-    step = _value_step(arr)
+    step = _value_step(arr) if step is _UNMEASURED else step
     return 0.0 if step is None else step / float(np.sqrt(12.0))
 
 
@@ -103,7 +109,7 @@ def stack_rounding_noise(frames: Sequence[np.ndarray]) -> float:
     return max((_quantization_sigma(frame) for frame in frames), default=0.0)
 
 
-def _effective_sigma(sigma_bg: float, image: np.ndarray, floor: float = 0.0) -> float:
+def _effective_sigma(sigma_bg: float, image: np.ndarray, floor: float = 0.0, step: object = _UNMEASURED) -> float:
     """The noise to divide by: never below the rounding noise of the data's own value step, nor below the old code's
     absolute floor.
 
@@ -113,8 +119,9 @@ def _effective_sigma(sigma_bg: float, image: np.ndarray, floor: float = 0.0) -> 
     never below the old code's estimate, this is never below the old code's max(estimate, ABSOLUTE_NOISE_FLOOR).
     `floor` carries a rounding noise from elsewhere: injection recovery adds synthetic stars that move pixels off
     the frame's grid, and passes the frame's own rounding noise so the injected image is measured as the frame was.
+    `step` is handed to `_quantization_sigma`.
     """
-    return max(float(sigma_bg), _quantization_sigma(image), ABSOLUTE_NOISE_FLOOR, float(floor))
+    return max(float(sigma_bg), _quantization_sigma(image, step), ABSOLUTE_NOISE_FLOOR, float(floor))
 
 
 # The pixel noise on a grid. Residuals of integer data from a background that lies between its steps take a few values,
@@ -156,7 +163,37 @@ GRID_PLAIN_FACTOR = 4.0
 def _clipped_spread(values: np.ndarray, step: float = 0.0) -> float:
     """The spread of `values` clipped at CLIP_SIGMAS kept spreads around their median until the kept samples stop
     changing (at most CLIP_PASSES_MAX passes), over CLIPPED_GAUSSIAN_SPREAD so a Gaussian's comes out as its sigma.
-    On a grid of `step` the clip is never closer than CLIP_MIN_STEPS steps."""
+    On a grid of `step` the clip is never closer than CLIP_MIN_STEPS steps.
+
+    Each pass's median is read from one sorted copy of the samples, where a fresh median of every pass took over half
+    the time (field-exact-one, 9 passes on average over a clip frame's 256 px tiles). The kept samples, those within
+    the bound of the centre by the test `|v - c| <= b` in floats, are a run of the sorted copy: v - c rounds
+    monotonically in v, so the distance falls and then rises along it. The run's ends are found by bisection with that
+    very test, its length is the kept count, and its middle is their median, which does not depend on their order
+    but for the sign of a zero (a sort may place -0.0 and 0.0 either way round: on Linux it did where macOS did not),
+    which nothing reads: |v - c| and so the kept samples are the same for either. Each pass's spread is still taken
+    over the kept samples in their own order, so every sum is the sum it was.
+    Samples that are not all finite, or an empty run, take the passes as they were (`_clipped_spread_passes`)."""
+    values = np.asarray(values, dtype=np.float64)
+    if values.size == 0 or not bool(np.isfinite(values).all()):
+        return _clipped_spread_passes(values, step)
+    order = np.sort(values)
+    lo, hi = 0, order.size
+    kept = values
+    for _ in range(CLIP_PASSES_MAX):
+        centre, spread = _run_median(order, lo, hi), float(np.std(kept))
+        bound = max(CLIP_SIGMAS * spread, CLIP_MIN_STEPS * float(step))
+        lo, hi = _run_within(order, centre, bound)
+        if hi <= lo:
+            return _clipped_spread_passes(values, step)
+        if hi - lo == kept.size:
+            break
+        kept = values[np.abs(values - centre) <= bound]
+    return float(np.std(kept)) / CLIPPED_GAUSSIAN_SPREAD
+
+
+def _clipped_spread_passes(values: np.ndarray, step: float = 0.0) -> float:
+    """`_clipped_spread` with a fresh median of every pass, as it was before field-exact-one."""
     values = np.asarray(values, dtype=np.float64)
     kept = values
     for _ in range(CLIP_PASSES_MAX):
@@ -166,6 +203,35 @@ def _clipped_spread(values: np.ndarray, step: float = 0.0) -> float:
             break
         kept = nxt
     return float(np.std(kept)) / CLIPPED_GAUSSIAN_SPREAD
+
+
+def _run_median(order: np.ndarray, lo: int, hi: int) -> float:
+    """The median of the sorted run order[lo:hi] as `np.median` takes it: its middle value, or the mean of its two
+    middle values."""
+    middle = lo + (hi - lo) // 2
+    return float(order[middle]) if (hi - lo) % 2 else float(np.mean(order[middle - 1 : middle + 1]))
+
+
+def _run_within(order: np.ndarray, centre: float, bound: float) -> tuple[int, int]:
+    """The run of the sorted `order` whose values pass `abs(v - centre) <= bound`, as (first, end). Below the centre
+    the test fails and then holds; from it on it holds and then fails; each end is found by bisection."""
+    split = int(np.searchsorted(order, centre, side="left"))
+    a, b = 0, split
+    while a < b:
+        k = (a + b) // 2
+        if abs(float(order[k]) - centre) <= bound:
+            b = k
+        else:
+            a = k + 1
+    first = a
+    a, b = split, order.size
+    while a < b:
+        k = (a + b) // 2
+        if abs(float(order[k]) - centre) <= bound:
+            a = k + 1
+        else:
+            b = k
+    return first, a
 
 
 def _grouped_median_filter(values: np.ndarray, step: float, size: int = 7) -> np.ndarray:
@@ -200,6 +266,32 @@ def _grouped_median_filter(values: np.ndarray, step: float, size: int = 7) -> np
     return middle + float(step) * ((size * size / 2.0 - below) / equal - 0.5)
 
 
+class _LumaMeasures:
+    """What one detection field reads more than once from one luma (field-exact-one): the luma's value step
+    (`_value_step`), which the background, the smooth background and a one-channel image's rounding noise each
+    measured, and the strided luma's plain and grouped 7 x 7 medians, which the background and the smooth background
+    each took of the same strided luma. Each is the value the first step to need it computes, kept for the later ones;
+    a median is handed out only for a strided luma the same to the byte as the one it was taken of."""
+
+    def __init__(self, luma: np.ndarray) -> None:
+        self.luma = luma
+        self._step: object = _UNMEASURED
+        self._medians: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+
+    def step(self) -> float | None:
+        if self._step is _UNMEASURED:
+            self._step = _value_step(self.luma)
+        return self._step  # type: ignore[return-value]
+
+    def median(self, kind: str, small: np.ndarray, make) -> np.ndarray:
+        kept = self._medians.get(kind)
+        if kept is not None and kept[0].shape == small.shape and kept[0].tobytes() == small.tobytes():
+            return kept[1]
+        made = make()
+        self._medians[kind] = (np.array(small, copy=True), made)
+        return made
+
+
 def _estimate_background_and_noise(
     luma: np.ndarray,
     sky_mask: np.ndarray | None = None,
@@ -207,6 +299,7 @@ def _estimate_background_and_noise(
     interquartile_only: bool = False,
     smooth: bool = False,
     grouped: bool = False,
+    measures: _LumaMeasures | None = None,
 ) -> tuple[np.ndarray, float]:
     """Estimate smooth local background via fast strided median filtering and MAD noise floor.
 
@@ -233,7 +326,12 @@ def _estimate_background_and_noise(
     noise is then the clipped spread of the residuals from it (`_clipped_spread`), where that is under GRID_NOISE_STEPS
     steps; a noise of more steps, and a luma on no grid, keep the plain median and its MAD. The plain path is measured
     first, and the grid path is tried only where its noise is under GRID_PLAIN_FACTOR times that bound.
+
+    `measures`, a field's `_LumaMeasures` of this very luma, hands over the value step and the 7 x 7 medians it holds
+    and keeps the ones measured here (field-exact-one).
     """
+    if measures is not None and measures.luma is not luma:
+        measures = None
     h, w = luma.shape
     mask_bool = np.asarray(sky_mask, dtype=bool) if sky_mask is not None else None
     if mask_bool is not None and np.any(mask_bool):
@@ -256,11 +354,14 @@ def _estimate_background_and_noise(
         residual = work_luma - bg
         return bg, (residual[mask_bool] if mask_bool is not None else residual.ravel())
 
-    bg, valid = joined(ndimage.median_filter(small, size=7, mode="nearest"))
+    def median(kind: str, make) -> np.ndarray:
+        return make() if measures is None else measures.median(kind, small, make)
+
+    bg, valid = joined(median("plain", lambda: ndimage.median_filter(small, size=7, mode="nearest")))
     sigma_bg = _plain_noise(valid, interquartile_only)
-    step = _value_step(luma) if grouped else None
+    step = (_value_step(luma) if measures is None else measures.step()) if grouped else None
     if step is not None and sigma_bg < GRID_PLAIN_FACTOR * GRID_NOISE_STEPS * step:
-        grid_bg, grid_valid = joined(_grouped_median_filter(small, step))
+        grid_bg, grid_valid = joined(median("grouped", lambda: _grouped_median_filter(small, step)))
         if grid_valid.size > 1:
             grid_sigma = _clipped_spread(grid_valid, step)
             if grid_sigma < GRID_NOISE_STEPS * step:
@@ -653,6 +754,7 @@ def _detector_noise_map(
     sigma_eff: float,
     tile: int | None = None,
     overlap: int | None = None,
+    clipped: np.ndarray | None = None,
 ) -> np.ndarray:
     """What the detector divides its matched response by: the response's own spread, tile by tile, never under the
     parent detector's divider for the frame, `sigma_eff` itself, the pixel noise it divided by (the kernel's gain on
@@ -667,9 +769,11 @@ def _detector_noise_map(
     black ground are scored as the parent scored them, never against a neighbour's noise or their own wings. Where a
     tile's noise sits at the floor (a flat or quantised sky whose deviations are 0), the divider is the parent's,
     itself never under the data's rounding noise, 0.001 or a caller's `noise_floor` (all in `sigma_eff`). The cost:
-    in a frame whose noise varies, the quieter parts are scored as the parent scored them, no better [tested]."""
+    in a frame whose noise varies, the quieter parts are scored as the parent scored them, no better [tested].
+    `clipped` is `_clipped_flats(luma)` from a caller that has it already (field-exact-one)."""
     return _matched_noise_map(
-        matched, sky_mask, floor=float(sigma_eff), tile=tile, overlap=overlap, clipped=_clipped_flats(luma)
+        matched, sky_mask, floor=float(sigma_eff), tile=tile, overlap=overlap,
+        clipped=_clipped_flats(luma) if clipped is None else clipped,
     )
 
 
@@ -1249,9 +1353,10 @@ def _model_star_footprint(kernel: np.ndarray) -> np.ndarray:
 def _detection_statistic(
     luma: np.ndarray, residual: np.ndarray, sky_mask: np.ndarray | None, sigma_eff: float, threshold: float,
     limits: tuple[str, ...] = (),
+    measures: _LumaMeasures | None = None,
 ) -> DetectionStatistic:
     """The statistic the detector thresholds on this frame, chosen from measured noise (`_use_whitened`), never from
-    what it detects.
+    what it detects. `measures` is the field's `_LumaMeasures` of `luma`, for the smooth background (field-exact-one).
 
     The frame's star is measured (`_star_profile`); without a profile the kernel is used. The kernel reads the residual
     it is given; the whitened filter, built for the measured star, and the patches its covariance is measured on read
@@ -1265,7 +1370,7 @@ def _detection_statistic(
     clipped = _clipped_flats(luma)
     matched = ndimage.convolve(residual, kernel, mode="nearest")
     near_clip = "near_black_clip" in limits
-    matched_map = _detector_noise_map(luma, matched, sky_mask, sigma_eff)
+    matched_map = _detector_noise_map(luma, matched, sky_mask, sigma_eff, clipped=clipped)
     matched_snr = matched / matched_map
     profile_stars = _profile_stars(residual, sigma_eff, clipped)
     profile = _star_profile(residual, sigma_eff, clipped, profile_stars)
@@ -1324,7 +1429,8 @@ def _detection_statistic(
     interior = np.zeros((h, w), dtype=bool)
     interior[EDGE_MARGIN_PX : h - EDGE_MARGIN_PX, EDGE_MARGIN_PX : w - EDGE_MARGIN_PX] = True
     valid &= interior
-    smooth_residual = luma - _estimate_background_and_noise(luma, sky_mask, smooth=True, grouped=True)[0]
+    smooth_residual = luma - _estimate_background_and_noise(
+        luma, sky_mask, smooth=True, grouped=True, measures=measures)[0]
     patches = _noise_patches(smooth_residual, valid, sigma_eff)
     shrunk = _shrunk_covariance(patches)
     if shrunk is None:
@@ -1380,13 +1486,14 @@ def _frame_measures(statistic: DetectionStatistic, limits: tuple[str, ...]) -> F
 
 def _all_limits(
     image: np.ndarray, luma: np.ndarray, bg: np.ndarray, sigma_eff: float, sky_mask: np.ndarray | None,
-    statistic: DetectionStatistic, *, sigma_bg: float,
+    statistic: DetectionStatistic, *, sigma_bg: float, limits: tuple[str, ...] | None = None,
 ) -> tuple[str, ...]:
     """`_noise_limits`; "noise_floor" when a floor set the pixel noise, the measured `sigma_bg` being under it
     (`_effective_sigma`: the data's rounding noise, 0.001, or a caller's floor; FIELD field-8b); and "noise_tail" when
     the used statistic's negative-image count at the threshold is above the stated target over the frame's area
-    (FALSE_TARGET_PER_MP). "noise_floor" is reported only, never fed to the statistic's choice as "near_black_clip" is."""
-    limits = list(_noise_limits(luma, bg, sigma_eff, sky_mask))
+    (FALSE_TARGET_PER_MP). "noise_floor" is reported only, never fed to the statistic's choice as "near_black_clip" is.
+    `limits` is `_noise_limits` of the same values from a caller that has it already (field-exact-one)."""
+    limits = list(_noise_limits(luma, bg, sigma_eff, sky_mask) if limits is None else limits)
     if float(sigma_eff) > float(sigma_bg):
         limits.append("noise_floor")
     estimate = (statistic.negative_whitened if statistic.name == "whitened" else statistic.negative_matched).figure
@@ -1629,22 +1736,26 @@ def _check_threshold(snr_threshold: float) -> None:
 def _measure_field(
     image: np.ndarray, sky_mask: np.ndarray | None, snr_threshold: float, noise_floor: float, key: str
 ) -> DetectionField:
-    """The measures both functions take before any peak, in the order they took them."""
+    """The measures both functions take before any peak, in the order they took them. What they read more than once
+    from the luma is measured once (`_LumaMeasures`, field-exact-one): the value step, the strided luma's 7 x 7
+    medians, the clipped flats and the noise limits, each handed on as the value the first step computed."""
     luma = _to_luma_2d(image)
     h, w = luma.shape
     if h < 12 or w < 12:
         return DetectionField(key, False)
-    bg, sigma_bg = _estimate_background_and_noise(luma, sky_mask, grouped=True)
+    once = _LumaMeasures(luma)
+    bg, sigma_bg = _estimate_background_and_noise(luma, sky_mask, grouped=True, measures=once)
     residual = luma - bg
     max_res = float(np.max(residual))
     if max_res <= 1e-5 or (sigma_bg <= 1e-6 and max_res <= 1e-3):
         return DetectionField(key, False)
-    sigma_eff = _effective_sigma(sigma_bg, image, noise_floor)
+    sigma_eff = _effective_sigma(sigma_bg, image, noise_floor, once.step())
     limits = _noise_limits(luma, bg, sigma_eff, sky_mask)
-    statistic = _detection_statistic(luma, residual, sky_mask, sigma_eff, float(snr_threshold), limits)
+    statistic = _detection_statistic(luma, residual, sky_mask, sigma_eff, float(snr_threshold), limits, measures=once)
     mask_bool = np.asarray(sky_mask, dtype=bool) if sky_mask is not None else None
     cores = tuple(_star_cores(luma, residual, sigma_eff, mask_bool))
-    measures = _frame_measures(statistic, _all_limits(image, luma, bg, sigma_eff, sky_mask, statistic, sigma_bg=sigma_bg))
+    measures = _frame_measures(
+        statistic, _all_limits(image, luma, bg, sigma_eff, sky_mask, statistic, sigma_bg=sigma_bg, limits=limits))
     return DetectionField(key, True, residual, sigma_eff, statistic, cores, measures)
 
 
