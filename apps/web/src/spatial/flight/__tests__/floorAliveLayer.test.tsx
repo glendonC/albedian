@@ -157,8 +157,15 @@ describe('at the floor on its own the camera goes slowly round the star (floor-a
         const [d, floor] = near();
         off = Math.max(off, d / floor);
       });
+      // approach-orbit-one: the orbit has gone on since the hand-over, so by the floor the sky has turned about half a
+      // radian and the matched stars' rings stand off toward the window's left, where the projection moves them faster
+      // than at its middle; the rate itself is the layer's own (data-near's eighth field), 4 percent of the width a second
+      const cam = flightCameraOf(there(), size.w, size.h)!;
+      const pxPerRad = Math.hypot(cam.storedToScreen[0]!, cam.storedToScreen[3]!) / ((cam.wcs.scaleDegPerPx * Math.PI) / 180);
+      const orbit = Number(layer().getAttribute('data-near')!.split(' ')[7]);
+      expect((orbit * pxPerRad) / size.w).toBeCloseTo(FLOOR_ORBIT_WIDTH_PER_S, 9);
       expect(dx / size.w).toBeLessThan(-0.04 * 0.9);
-      expect(dx / size.w).toBeGreaterThan(-0.04 * 1.1);
+      expect(dx / size.w).toBeGreaterThan(-0.04 * 1.4);
       expect(Math.abs(dy)).toBeLessThan(Math.abs(dx) * 0.3);
       expect(far).toBeLessThan(2);
       expect(off).toBeLessThanOrEqual(HOVER_WITHIN_FLOORS);

@@ -22,7 +22,7 @@ import { CONE_ORBIT_START, coneGeometryOf, coneStarView, dragConeOrbit, zoomCone
 import { starViewOfFlight, starViewOfSteer, steerStartOf, type StarView } from './starView.js';
 import { STEER_START_SPEED_PC_S, SteerHands, steeringSpeedLine } from './steering.js';
 import { ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
-import { floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
+import { approachOrbitWeight, floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
 import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, onTheFloor, readoutDistance, startHandover, stepHandover, timeToHoverS, type NearStar } from './nearStar.js';
 import { frameShiftAt, handoverShiftError, restPointPx, screenThrough } from './heldStar.js';
 import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
@@ -591,6 +591,8 @@ export const FlightStarsLayer: React.FC<{
     rise.current = 0;
     settle.current = 0;
     let wasSteering = steeringRef.current;
+    // approach-orbit-one: how long the flight has flown on its own since the hand-over or the steering given back
+    let orbitClock = 0;
     // reduce-motion-floor-one: the view a placement leaves, drawn again and copied in the same task (the star canvas
     // keeps no frame once shown), laid over the layer and dissolved out with the record's own keyframes and tokens.
     // Version two (AUDIT-D's verdict): laid over whole on the placement's frame, its dissolve begun on the frame after and
@@ -702,13 +704,16 @@ export const FlightStarsLayer: React.FC<{
         if (keysRound && star) ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, keys.yawRadPerS * dt, keys.pitchRadPerS * dt));
         const keysTurn = keysRound ? { yawRadPerS: 0, pitchRadPerS: 0 } : keys;
         // floor-alive-one (MOTION's go-there-through-numbers.md number 2; SPATIAL's defaults, DECIDED-BY-LEAD 27 Nov 22:20):
-        // at the floor of a flight resting there on its own (no hand on it, the steering not taken, not under Reduce
-        // Motion) the camera goes slowly round the star, the look held on it, the sky sliding left, by the share the brake
-        // has eased in (last frame's weight)
+        // a flight flying on its own to a star (no hand on it, the steering not taken, not under Reduce Motion) goes slowly
+        // round the star, the look held on it, the sky sliding left; approach-orbit-one (MOTION's numbers, DECIDED-BY-LEAD
+        // 29 Nov 05:32): from the hand-over (and from the steering given back), eased in over APPROACH_ORBIT_EASE_S, then
+        // the floor's one rate through the approach, the brake and the floor
         const own = star !== null && !steeringNow && !taken.current && !reducedRef.current;
-        if (own && floorWeight.current > 0) {
-          const yawRad = floorWeight.current * floorOrbitRadPerS(viewportWidthPx, pxPerRad) * dt;
-          ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, 0));
+        orbitClock = own ? orbitClock + dt : 0;
+        let orbitRadPerS = 0;
+        if (own) {
+          orbitRadPerS = approachOrbitWeight(orbitClock) * floorOrbitRadPerS(viewportWidthPx, pxPerRad);
+          ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, orbitRadPerS * dt, 0));
         }
         // reduce-motion-floor-one: the star known while the flight is drawn: placed at its floor now, the view it leaves
         // dissolving out over the record's dissolve (resolveTransitionTiming under Reduce Motion), not a cut
@@ -721,9 +726,10 @@ export const FlightStarsLayer: React.FC<{
           }
         }
         const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keysTurn : input, dt, star, tau.current);
-        // (floor-turn-key-one: the camera's place last, so a take or a test can measure the way round the star)
+        // (floor-turn-key-one: the camera's place, so a take or a test can measure the way round the star; approach-orbit-one:
+        // last, the rate the flight's own orbit goes round it this frame, radians a second)
         const p = next.positionPc;
-        layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)} ${p[0].toExponential(12)} ${p[1].toExponential(12)} ${p[2].toExponential(12)}`);
+        layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)} ${p[0].toExponential(12)} ${p[1].toExponential(12)} ${p[2].toExponential(12)} ${orbitRadPerS.toExponential(9)}`);
         atFloor.current = star !== null && next.distancePc <= next.floorPc * HOVER_WITHIN_FLOORS;
         // go-there-through-one: while it flies on its own the layer says so, and when it stands at the floor
         if (steeringNow) layerEl.current?.removeAttribute('data-autopilot');
@@ -732,8 +738,8 @@ export const FlightStarsLayer: React.FC<{
         const chase = capLead(followRows(chaseFrom, next.rows, dt, { reduced: reducedRef.current }), next.rows, maxLeadRad(viewportWidthPx, pxPerRad));
         // floor-alive-one with UIUX's F4 (UIUX-flight-READY.md, ruled 19:25 and 19:37): the speed line tells the truth while
         // the camera goes round the star at the floor, so the frame's speed there is the whole way it flew, the orbit's with it
-        // (and while the keys go round it there, floor-turn-key-one)
-        const floorOrbited = ((own && floorWeight.current > 0) || keysRound) && dt > 0;
+        // (and while the keys go round it there, floor-turn-key-one; and through the approach, approach-orbit-one)
+        const floorOrbited = (orbitRadPerS > 0 || keysRound) && dt > 0;
         const flownPcPerS = standing ? 0 : floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
         if (dt > 0) standing = false;
         const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };

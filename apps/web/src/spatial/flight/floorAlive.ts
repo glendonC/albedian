@@ -28,6 +28,19 @@ export function floorAliveWeight(timeToHoverS: number): number {
 }
 
 /**
+ * approach-orbit-one (MOTION's numbers, `.lead/kiro/inbox/done/MOTION-approach-orbit-NOTE.md`, DECIDED-BY-LEAD 29 Nov
+ * 05:32): the floor's orbit begins at the hand-over and eases in from nothing over this long, linearly, as the camera
+ * flight's own motion dies (it carries on 0.5 to 0.55 s past the hand-over in MOTION's four takes), so the sky turns over
+ * smoothly and never stands still.
+ */
+export const APPROACH_ORBIT_EASE_S = 0.5;
+
+/** How much of the orbit's rate plays `clockS` seconds after the hand-over (or after the steering is given back). */
+export function approachOrbitWeight(clockS: number): number {
+  return Math.min(1, Math.max(0, clockS / APPROACH_ORBIT_EASE_S));
+}
+
+/**
  * The orbit's rate across, radians a second, positive toward the view's right (orbit.ts's sense), so the background
  * slides left: the hover after the reference's long journey (fx -0.15 at 20.25 to 21.0 s) (SPATIAL's default, DECIDED-BY-LEAD 22:20).
  * The look held on the star turns by the orbit's own angle, so the sky slides by it at the screen's pixels a radian.
