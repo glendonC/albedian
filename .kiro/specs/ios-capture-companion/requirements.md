@@ -2,8 +2,8 @@
 
 Added after the owner's direction of 2026-11-10 (every photo gets a sky, visible stars or not): a saved photo with no
 visible stars SHALL get the predicted sky drawn over it from the recorded pointing, labelled predicted and
-approximate with its uncertainty, through the pose estimate of spec `predicted-sky-for-every-upload`. This draft is
-not yet confirmed by the owner.
+approximate with its uncertainty, through the pose estimate of spec `predicted-sky-for-every-upload`. The owner
+confirmed these requirements as the scope on 2026-11-11 (task 0 of `tasks.md`).
 
 ## Introduction
 

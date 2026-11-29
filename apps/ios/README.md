@@ -4,6 +4,10 @@ The part of Albedian that happens outside: aim, take the photo exactly as the ca
 pointed beside it, and send both to the laptop's service over the local network. The phone solves nothing and claims
 nothing about the sky. Spec: `.kiro/specs/ios-capture-companion/` (requirements, design, tasks).
 
+The companion was built and tested in the iOS Simulator against the laptop's service; it has not been run on an iPhone.
+The simulator has no camera or motion sensors, so capture and pointing were exercised with stand-ins, while connecting,
+sending, solving and the result ran for real.
+
 Unit mobile-0 holds the project, the tested core and one plain screen. Unit mobile-1 adds the sensors: Core Motion
 and Core Location read into the core, tested on the Mac with stand-in sources. Unit mobile-2 adds the camera, keeps
 each photo and its record on the phone until the laptop has them, and a check screen that shows what the sensors
@@ -96,8 +100,8 @@ bundled inside `AlbedianCapture.app`). Each full screen's layout still waits for
   (`CMMotionManager`, 100 Hz, true north when available and falling back to `.xArbitraryZVertical` on
   `CMErrorTrueNorthNotAvailable` when Location Services are off or denied), `@MainActor` `CoreLocationSource`
   (`CLLocationManager`, when in use only, best accuracy) and `CameraSession` (the back wide-angle camera, HEIC else JPEG,
-  the bytes of `fileDataRepresentation()` as they are, content-aware distortion correction off). All three run only on an
-  iPhone: the simulator has no motion sensors and no camera, and the check screen says so.
+  the bytes of `fileDataRepresentation()` as they are, content-aware distortion correction off). All three need an
+  iPhone, where they have not yet run: the simulator has no motion sensors and no camera, and the check screen says so.
 - `notices/`: `geist/` (`OFL.txt`, `PROVENANCE.json`) and `phosphor/` (`LICENSE`, `PROVENANCE.json`, and the four
   icon `.svg` files byte for byte from `@phosphor-icons/core` 2.1.1), verified in `ApprovedAssetsTests`.
 - `AlbedianCapture.xcodeproj`: the iPhone app target, using the package.
@@ -134,15 +138,24 @@ xcodebuild -project apps/ios/AlbedianCapture.xcodeproj -scheme AlbedianCapture -
 ```
 
 Then open the built `AlbedianCapture.app` in an iPhone simulator (Xcode's Run on a simulator does both). What the
-simulator shows [tested on the iPhone 17 Pro simulator, 24 November]:
+simulator shows [tested on the iPhone 17 Pro simulator, 24 to 29 November]:
 
 - The app opens on its home: the Milky Way, the wordmark, Start and Credits. Credits names the sources the app shows,
   each with its licence.
 - Start asks for the location, then shows "Albedian can't use the camera" with Try again: the simulator has no camera
   and no motion sensors, so there is no preview, no aim overlay and no photo to take.
-- So nothing reaches the laptop from the simulator: taking a photo, sending it, the wait and the result run on an iPhone.
+- With the laptop's service on the same Mac (the simulator reaches it at 127.0.0.1), the rest runs for real once a
+  photo is there: Connect (a typed address, kept only when the laptop's health route answers as Albedian), Send (the
+  upload, its receipt's hash checked against the phone's own), the wait (the laptop's own steps), the result as the
+  laptop reports it, and Open (the reveal in the system's Safari view).
+- The photo can only come from a file on the Mac, through a launch argument of Debug builds, `-AlbedianShotFile <path>`,
+  which opens the screen after the shot as if the camera had written it. With no camera, compass or motion readings
+  there is no pointing record, so the laptop solves that photo blind.
+- Not in the simulator: Scan code (it has no scanner), the Local Network ask (it never shows it), the camera, Hold
+  still, the pointing, the live aim overlay and the home's tilt.
 
-On an iPhone, with the laptop and the phone on the same network:
+Not yet done on any iPhone: the steps below are written from the simulator walks and the design. On an iPhone, with the
+laptop and the phone on the same network:
 
 1. On the laptop, run `pnpm field --lan` (`docs/FIELD_USE.md`); it prints the laptop's address on the network.
 2. Open `apps/ios/AlbedianCapture.xcodeproj` in Xcode, choose your own team under Signing & Capabilities (and a bundle
