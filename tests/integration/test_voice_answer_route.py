@@ -170,7 +170,7 @@ def test_the_photo_as_a_whole_and_the_moon_are_answered_from_the_solution_and_th
     solution = _store_solution(store, "plate_calibrated")
     contents = _ask(client, "what's in this photo?")
     assert (contents["question"], [s["quantity"] for s in contents["statements"]]) == (
-        "photo_contents", ["detected_source_count", "matched_star_count"])
+        "photo_contents", ["matched_star_count"])
     confidence = _ask(client, "how sure are you about that?")
     assert confidence["question"] == "confidence"
     assert [s["quantity"] for s in confidence["statements"]][:2] == ["solution_status", "matched_star_count"]
@@ -227,7 +227,7 @@ def test_the_words_reach_no_log_beside_the_time_or_place(client: TestClient, sto
         ("how bright is Rigel", None, "Rigel shines at magnitude 0.13."),
         ("how bright is that one", "finding-obs-12", "Observed Point Source #12 stands {snr} times above the photo's noise."),
         ("what constellation is it in", "finding-star-rigel", "Rigel is in Orion."),
-        ("what's in this photo?", None, "This photo shows 12 points of light, 9 matched to catalog stars."),
+        ("what's in this photo?", None, "This photo has 9 stars matched to catalog stars."),
         ("how sure are you?", None, "The sky is calibrated, from 9 matched stars."),
     ],
 )

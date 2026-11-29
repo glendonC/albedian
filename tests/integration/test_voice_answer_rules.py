@@ -160,7 +160,7 @@ SPOKEN = {
     "colour_temperature": [["colour_index_bp_rp"], ["spectral_type"]],
     "constellation": [["constellation"]],
     "sky_position": [["altitude", "azimuth"], ["right_ascension"]],
-    "photo_contents": [["detected_source_count", "matched_star_count"]],
+    "photo_contents": [["matched_star_count"], ["detected_source_count"]],
     "confidence": [["solution_status", "matched_star_count"]],
     "moon_phase": [["illuminated_fraction", "moon_phase_name"]],
 }
@@ -321,10 +321,65 @@ def test_one_of_a_thing_is_one_thing() -> None:
     sky = copy.deepcopy(CALIBRATED)
     sky["quality"]["detectedCandidateCount"] = 1
     sky["quality"]["matchedInlierCount"] = 1
-    assert ask("what's in this photo", None, sky)["sentence"] == "This photo shows 1 point of light, 1 matched to catalog stars."
+    assert ask("what's in this photo", None, sky)["sentence"] == "This photo has 1 star matched to catalog stars."
     assert ask("how sure are you", None, sky)["sentence"] == "The sky is calibrated, from 1 matched star."
     sky = with_finding("finding-obs-12", ["sourceDetection", "snr"], 1.2)
     assert ask("how bright is it", "finding-obs-12", sky)["sentence"] == "Observed Point Source #12 stands 1 time above the photo's noise."
+
+
+# ---- star-count-voice-one: no count of measured points is said (UIUX-starcount-READY.md F4, DECIDED-BY-LEAD 29 Nov
+# 16:47). On the owner's photos about one measured point in twelve has a catalog star under it, so a count of points
+# read as a count of stars; the count said is the named stars', and with none named the no-match line, no number ----
+def contents(sample: str, status: str, detected: int | None, matched: int | None, noun: str = "photo") -> dict[str, Any]:
+    sky = copy.deepcopy(SOLUTIONS[sample])
+    sky["status"] = status
+    for key, value in (("detectedCandidateCount", detected), ("matchedInlierCount", matched)):
+        if value is None:
+            sky["quality"].pop(key, None)
+        else:
+            sky["quality"][key] = value
+    answer = answers.answer_question("what's in this photo", sky, None, noun=noun)
+    contract.VOICE_ANSWER.validate_python(answer)
+    assert answer["status"] == "answered", answer
+    return answer
+
+
+@pytest.mark.parametrize("noun", ["photo", "clip"])
+def test_a_calibrated_sky_with_many_points_and_few_named_says_the_named_count_alone(noun: str) -> None:
+    answer = contents("plate_calibrated", "calibrated", 1586, 21, noun)
+    said = answer["sentence"]
+    assert said == f"This {noun} has 21 stars matched to catalog stars."
+    assert "1,586" not in said and "1586" not in said and "point" not in said
+    # Nor does the answer carry the count of points, which the panel would draw as a line under its tag
+    assert [(s["quantity"], s["value"]["amount"], s["evidenceClass"]) for s in answer["statements"]] == [
+        ("matched_star_count", 21, "observed")]
+
+
+@pytest.mark.parametrize(
+    "sample, status, detected, matched, sentence",
+    [
+        # No named star: a calibrated sky's own count of none, or a sky not checked against stars
+        ("plate_calibrated", "calibrated", 1586, 0, "The points of light could not be matched to stars."),
+        ("horizon_approximate", "approximate", 1586, 21, "The points of light could not be matched to stars."),
+        ("horizon_predicted_only", "predicted_only", 1586, 0, "The points of light could not be matched to stars."),
+        # The plate solver's own floor (services/science/solver.py: under 6 detections it tries no match)
+        ("horizon_approximate", "approximate", 5, 0, "Too few points of light to match to stars."),
+        ("horizon_approximate", "approximate", 6, 0, "The points of light could not be matched to stars."),
+        ("horizon_predicted_only", "predicted_only", 0, 0, "Too few points of light to match to stars."),
+        # Where no star search's count is held, the answer is as it was
+        ("horizon_approximate", "approximate", None, 3, "This photo has 3 stars matched to catalog stars."),
+        ("plate_calibrated", "calibrated", None, 9, "This photo has 9 stars matched to catalog stars."),
+    ],
+)
+def test_with_no_named_star_the_no_match_line_is_said_with_no_number(
+    sample: str, status: str, detected: int | None, matched: int | None, sentence: str
+) -> None:
+    answer = contents(sample, status, detected, matched)
+    assert answer["sentence"] == sentence
+    # The one statement the sentence rests on: the detected count under the no-match line, kept with its Observed tag
+    # (the panel draws it with no number), else the matched count
+    rests_on = "matched_star_count" if detected is None else "detected_source_count"
+    assert [(s["quantity"], s["evidenceClass"]) for s in answer["statements"]] == [(rests_on, "observed")]
 
 
 # ---- The exact sentence of each form the reader's mutants changed ----
@@ -460,10 +515,10 @@ def test_every_answer_that_names_the_recording_names_it_by_its_own_noun(noun: st
     sky = copy.deepcopy(CALIBRATED)
     sky["quality"]["detectedCandidateCount"] = 1
     sky["quality"]["matchedInlierCount"] = 1
-    assert said("what's in this photo", None, sky)["sentence"] == f"This {noun} shows 1 point of light, 1 matched to catalog stars."
+    assert said("what's in this photo", None, sky)["sentence"] == f"This {noun} has 1 star matched to catalog stars."
     only_found = copy.deepcopy(sky)
     del only_found["quality"]["matchedInlierCount"]
-    assert said("what's in this photo", None, only_found)["sentence"] == f"This {noun} shows 1 point of light."
+    assert said("what's in this photo", None, only_found)["sentence"] == "Too few points of light to match to stars."
     only_matched = copy.deepcopy(sky)
     del only_matched["quality"]["detectedCandidateCount"]
     assert said("what's in this photo", None, only_matched)["sentence"] == f"This {noun} has 1 star matched to catalog stars."

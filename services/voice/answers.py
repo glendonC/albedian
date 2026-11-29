@@ -109,6 +109,12 @@ SOLUTION_PATHS: dict[str, tuple[tuple[str, ...], ...]] = {
 }
 # A sky not worked out places nothing on it
 UNSOLVED = frozenset({"pending", "unresolved", "ambiguous"})
+# The plate solver's own floor: under 6 detections it tries no match (services/science/solver.py, `if len(detections)
+# < 6`), as the web's no-match line reads it (apps/web/src/services/skyLayerWords.ts SOLVER_MIN_DETECTIONS)
+SOLVER_MIN_DETECTIONS = 6
+# The no-match line in its approved form, with no number (UIUX-starcount-READY.md F2, the web's skyLayerWords.ts)
+NO_MATCH = "The points of light could not be matched to stars."
+NO_MATCH_TOO_FEW = "Too few points of light to match to stars."
 # A distance is given once: the catalog's own, else the one the solution inferred
 _ONE_OF = {"distance"}
 PARSEC_LIGHT_YEARS = 3.261563777  # IAU: one parsec in light years, for the sentence only
@@ -587,8 +593,9 @@ def _plural(count: int, one: str, many: str) -> str:
 
 
 def _sentence(kind: str, statements: list[dict[str, Any]], name: str, finding: dict[str, Any] | None,
-              noun: str = "photo") -> tuple[str, list[str]]:
-    """The sentence a person reads, and the quantities it speaks of, naming the recording by its noun."""
+              noun: str = "photo", status: str | None = None) -> tuple[str, list[str]]:
+    """The sentence a person reads, and the quantities it speaks of, naming the recording by its noun; `status` is the
+    solution's, which says whether its matched stars are named (calibrated)."""
     by = {s["quantity"]: s["value"] for s in statements}
 
     def number(quantity: str) -> float:
@@ -662,13 +669,15 @@ def _sentence(kind: str, statements: list[dict[str, Any]], name: str, finding: d
         around = f"{number('azimuth'):.1f}"
         return fitted(["azimuth"], f"{name} was at azimuth {around} degrees.", f"It was at azimuth {around} degrees.")
     if kind == "photo_contents":
-        if "detected_source_count" in by:
-            found = _plural(int(number("detected_source_count")), "point of light", "points of light")
-            if "matched_star_count" in by:
-                matched = int(number("matched_star_count"))
-                return fitted(["detected_source_count", "matched_star_count"],
-                              f"This {noun} shows {found}, {matched:,} matched to catalog stars.")
-            return fitted(["detected_source_count"], f"This {noun} shows {found}.")
+        # No count of measured points is said (star-count-voice-one; UIUX-starcount-READY.md F4, DECIDED-BY-LEAD 29 Nov
+        # 16:47): on the owner's photos about one measured point in twelve has a catalog star under it, so the count
+        # said is the named stars'. A held detected count is the star search's, which every upload's solve runs
+        # first (services/ingest/jobs.py; predicted_sky.complete_sky keeps its count): with no named star, the
+        # no-match line by the solver's own floor, no number; with none held, the answer as it was
+        named = status == "calibrated" and "matched_star_count" in by and number("matched_star_count") >= 1
+        if "detected_source_count" in by and not named:
+            few = number("detected_source_count") < SOLVER_MIN_DETECTIONS
+            return fitted(["detected_source_count"], NO_MATCH_TOO_FEW if few else NO_MATCH)
         matched_text = _plural(int(number("matched_star_count")), "star", "stars")
         return fitted(["matched_star_count"], f"This {noun} has {matched_text} matched to catalog stars.")
     if kind == "confidence":
@@ -799,7 +808,12 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
     answering = contract.QUESTION_QUANTITIES[kind]
     if not any(s["quantity"] in answering for s in statements):
         return _refused(kind, "not_in_the_data", solution, noun=noun)
-    sentence, spoken = _sentence(kind, statements, name, finding, noun)
+    sentence, spoken = _sentence(kind, statements, name, finding, noun, status=solution.get("status"))
+    if kind == "photo_contents":
+        # The answer carries what its sentence rests on and nothing more, since the panel draws each statement as a
+        # line (DECIDED-BY-LEAD 29 Nov 17:00): a calibrated sky's matched count alone, and with no star named the
+        # detected count the no-match line rests on, which the panel draws with its tag and source and no number
+        statements = [s for s in statements if s["quantity"] in spoken]
     classes = {s["evidenceClass"] for s in statements if s["quantity"] in spoken}
     answer = {"status": "answered", "question": kind, "observationSolutionId": solution["id"],
               "sentence": with_class_words(sentence, classes), "statements": statements[: contract.ANSWER_STATEMENTS_MAX]}
