@@ -18,15 +18,18 @@ final class AfterSendTests: XCTestCase {
         SolveJob.StageProgress(stage: name, unit: unit, done: done, total: total)
     }
 
-    /// The result's second row: the observed then the predicted count, a class with none left out, as the web's
-    /// evidenceCounts filters its legend (revealStatus.ts); the design lane saw "0" beside Predicted on a calibrated result.
-    func testTheResultsSecondRowLeavesOutAClassWithNone() {
+    /// The result's second row: the predicted count alone, left out when there is none, as the web's evidenceCounts
+    /// filters its legend (revealStatus.ts); the design lane saw "0" beside Predicted on a calibrated result.
+    /// UIUX-starcount-READY F1 and F3: the Observed count leaves the row whole, its tag with it, since a count of measured
+    /// points beside the Observed tag reads as stars (on the owner's calibrated photos about one in twelve is a star).
+    func testTheResultsSecondRowShowsNoObservedCountAndLeavesOutAClassWithNone() {
         let row = { (counts: [EvidenceClass: Int]) in ResultCounts.secondRow(counts).map { "\($0.0.rawValue) \($0.1)" } }
-        XCTAssertEqual(row([.catalogMatched: 39, .observed: 3919, .predicted: 0]), ["observed 3919"])
-        XCTAssertEqual(row([.observed: 12, .predicted: 471]), ["observed 12", "predicted 471"])
+        XCTAssertEqual(row([.catalogMatched: 39, .observed: 3919, .predicted: 0]), [])
+        XCTAssertEqual(row([.observed: 12, .predicted: 471]), ["predicted 471"])
         XCTAssertEqual(row([.observed: 0, .predicted: 2]), ["predicted 2"])
+        XCTAssertEqual(row([.observed: 1]), [])
         XCTAssertEqual(row([:]), [])
-        XCTAssertEqual(row([.simulated: 4, .catalogMatched: 9]), [], "only the observed and predicted classes stand in that row")
+        XCTAssertEqual(row([.simulated: 4, .catalogMatched: 9]), [], "only the predicted class stands in that row")
     }
 
     func testTheStepWordsAreTheLaptopsApprovedOnes() {
@@ -108,13 +111,16 @@ final class AfterSendTests: XCTestCase {
 
     private let photo = AssetFacts(isVideo: false, capturedAtUTC: "2031-05-02T03:42:18.120Z", hasPlace: true)
 
-    func testAPhotoWhosePointsOfLightWereNotMatchedSaysHowManyWithAComma() {
-        XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly, detected: 31_371), photo),
-                       "Found 31,371 points of light, but could not match them to stars for sure.")
+    /// UIUX-starcount-READY F2 and F3: with no verified sky nothing tells a star from the glow or a noise peak, so the
+    /// line gives no count of points: the approved form with no number from six points on, "Too few" under six.
+    func testAPhotoWhosePointsOfLightWereNotMatchedSaysSoWithNoCount() {
+        let unmatched = "The points of light could not be matched to stars."
+        for detected in [6, 7, 999, 1_000, 31_371, 1_000_000] {
+            XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly, detected: detected), photo), unmatched, "\(detected) points")
+        }
         XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly, detected: 5), photo), "Too few points of light to match to stars.")
-        XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly, detected: 6), photo),
-                       "Found 6 points of light, but could not match them to stars for sure.")
-        XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly), photo), "The points of light could not be matched to stars.")
+        XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly, detected: 0), photo), "Too few points of light to match to stars.")
+        XCTAssertEqual(OutcomeSentence.sentence(readout(.predictedOnly), photo), unmatched)
     }
 
     func testALinedUpSkySaysWhatItTookToBeSoAndHowFarOffItMayBe() {
@@ -161,14 +167,18 @@ final class AfterSendTests: XCTestCase {
         XCTAssertNil(OutcomeSentence.sentence(readout(.calibrated, detected: 40), photo))
     }
 
-    /// "The counts the result has, each with its tag (observed, predicted)", and no zero count.
-    func testTheResultsCountsAreTheObservedAndPredictedItHas() {
+    /// "The counts the result has, each with its tag", and no zero count; UIUX-starcount-READY F3: the predicted count
+    /// alone, never the observed (a result that is not calibrated has no verified sky to tell its stars by).
+    func testTheResultsCountsAreThePredictedItHasAndNeverTheObserved() {
         let r = SolutionReadout(status: .predictedOnly, counts: [.observed: 31_371, .predicted: 471, .catalogMatched: 0, .simulated: 2], marks: [],
                                 detectedCandidateCount: nil, matchedInlierCount: nil, pose: nil, hasWCS: false, frameTimeSec: 0)
-        XCTAssertEqual(OutcomeSentence.countsShown(r).map(\.0), [.observed, .predicted])
+        XCTAssertEqual(OutcomeSentence.countsShown(r).map { "\($0.0.rawValue) \($0.1)" }, ["predicted 471"])
         let none = SolutionReadout(status: .unresolved, counts: [.observed: 0, .predicted: 3], marks: [], detectedCandidateCount: nil,
                                    matchedInlierCount: nil, pose: nil, hasWCS: false, frameTimeSec: 0)
         XCTAssertEqual(OutcomeSentence.countsShown(none).map(\.0), [.predicted])
+        let observedOnly = SolutionReadout(status: .approximate, counts: [.observed: 1_586], marks: [], detectedCandidateCount: 1_586,
+                                           matchedInlierCount: nil, pose: nil, hasWCS: false, frameTimeSec: 0)
+        XCTAssertEqual(OutcomeSentence.countsShown(observedOnly).map(\.0), [])
     }
 
     func testAnInstantIsReadBackAsTheInstantItNames() throws {

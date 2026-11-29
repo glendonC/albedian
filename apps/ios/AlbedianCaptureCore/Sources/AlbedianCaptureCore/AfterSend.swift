@@ -103,18 +103,21 @@ public struct QueuedRow: Equatable, Sendable {
 
 /// The calibrated result's second row (arrive 6: "the observed and predicted counts with their tags, as the server
 /// reports them"): a class with no findings is left out, as the web's evidenceCounts leaves it out of its legend.
+/// UIUX-starcount-READY F1 and F3: the Observed count leaves the row whole, its tag with it: a count of measured points
+/// beside the Observed tag reads as stars, and most of them are glow and noise. The predicted count stays.
 public enum ResultCounts {
     public static func secondRow(_ counts: [EvidenceClass: Int]) -> [(EvidenceClass, Int)] {
-        [EvidenceClass.observed, .predicted].compactMap { evidence in
+        [EvidenceClass.predicted].compactMap { evidence in
             counts[evidence].flatMap { $0 > 0 ? (evidence, $0) : nil }
         }
     }
 }
 
 /// The sentence of a result that is not calibrated (UIUX-iphone-solve-READY, 2): the web's own line for the outcome
-/// (`skyLayerWords.ts`, `skyLayerSentence` with a star search run, as every solve of a sent photo is), its count with a
-/// thousands comma. For "predicted only" the approved picture shows the first sentence alone, without the web's second
-/// ("You can open the sky predicted ...") [inference: the picture the owner approved].
+/// (`skyLayerWords.ts`, `skyLayerSentence` with a star search run, as every solve of a sent photo is). For "predicted
+/// only" the approved picture shows the first sentence alone, without the web's second ("You can open the sky predicted
+/// ...") [inference: the picture the owner approved]. UIUX-starcount-READY F2: no count of points in it, since with no
+/// verified sky nothing tells a star from the glow or a noise peak.
 public enum OutcomeSentence {
     /// The plate solver's own minimum (`SOLVER_MIN_DETECTIONS`: below 6 it stops before matching).
     static let solverMinDetections = 6
@@ -149,7 +152,7 @@ public enum OutcomeSentence {
         case .predictedOnly:
             guard let detected = readout.detectedCandidateCount else { return "The points of light could not be matched to stars." }
             if detected < solverMinDetections { return "Too few points of light to match to stars." }
-            return "Found \(WaitRow.Count.grouped(detected)) points of light, but could not match them to stars for sure."
+            return "The points of light could not be matched to stars."
         case .unresolved, .ambiguous:
             return noSkyReason(readout, facts, kind: kind)
         }
@@ -172,9 +175,10 @@ public enum OutcomeSentence {
         return "No sky could be worked out for your \(kind)."
     }
 
-    /// The counts the result shows beside the sentence: observed, then predicted, each only when the result has one.
+    /// The counts the result shows beside the sentence: the predicted count when the result has one, never the observed
+    /// (UIUX-starcount-READY F3: a result that is not calibrated has no verified sky to tell its stars by).
     public static func countsShown(_ readout: SolutionReadout) -> [(EvidenceClass, Int)] {
-        [EvidenceClass.observed, .predicted].compactMap { evidence in
+        [EvidenceClass.predicted].compactMap { evidence in
             let n = readout.counts[evidence] ?? 0
             return n > 0 ? (evidence, n) : nil
         }
