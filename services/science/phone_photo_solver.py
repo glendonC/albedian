@@ -1581,9 +1581,11 @@ FEW_PAIR_DISTORTION_MIN_PAIRS = 5
 FEW_PAIR_DISTORTION_REG_WEIGHTS: tuple[float, float] = (50.0, 120.0)
 # The second fit of a refused pose (principal-point-second-fit-one): the principal point is freed only in a fit that
 # fits distortion from at least 16 pairs (two for each of the eight numbers it then fits), within 3 percent of the
-# frame's long side of where the fit started, held toward that start with 0.02 per pixel. On the sixty public photos
-# rp-b-21's right pose, refused at 3.26 to 4.11 px, passed at 2.24 to 2.63 px; the second fits that named a wrong
-# sky had trained on 10 and 11 pairs, and no refused look on 48 random skies reached 16 [tested,
+# frame's long side along each axis of where that fit started, held toward that start with 0.02 per pixel; a look's
+# training fit and its polish each move it, so a kept look's point lies up to 6 percent along each axis from the
+# look's start. On the sixty public photos rp-b-21's right pose, refused at 3.26 to 4.11 px, passed at 2.24 to 2.63
+# px; the second fits that named a wrong sky had trained on 10 and 11 pairs, and no refused look on 48 random skies
+# reached 16 [tested,
 # .lead/kiro/reports/SOLVER/fit-fidelity-zero.md]
 PRINCIPAL_POINT_MIN_PAIRS = 16
 PRINCIPAL_POINT_RANGE_FRACTION = 0.03
@@ -1602,7 +1604,8 @@ def _refine_phone_camera_wcs(
 
     The principal point is the frame's centre, as it always was, unless `free_principal_point`: the fit then keeps
     the start's principal point, and a fit of distortion from `PRINCIPAL_POINT_MIN_PAIRS` pairs also fits it, within
-    `PRINCIPAL_POINT_RANGE_FRACTION` of the long side of the start's (principal-point-second-fit-one)."""
+    `PRINCIPAL_POINT_RANGE_FRACTION` of the long side of the start's along each axis; a look's training fit and its
+    polish each fit it, so a look can move it twice that (principal-point-second-fit-one)."""
     if len(train_pairs) < 3:
         return initial_wcs
 
@@ -2497,155 +2500,6 @@ def _blind_sweep_poses(
     if best_score < BLIND_MIN_SCORE or best_score < BLIND_SWEEP_STANDS_OUT * elsewhere:
         return []
     return [best_wcs]
-
-
-# [proposed] The blind search's catalog: the brightest BLIND_CATALOG_STARS tile stars to V BLIND_CATALOG_V of the whole
-# sky (no region chosen, so a frame anywhere, the southern sky included, holds its share: 7 to 63 of them in the
-# benchmark's solved real frames); each star makes catalog triangles with its BLIND_NEIGHBOURS nearest stars within the
-# frame's reach (solve-search-1)
-BLIND_CATALOG_V = 5.5
-BLIND_CATALOG_STARS = 400
-BLIND_NEIGHBOURS = 8
-# [proposed] How many of the ranked pool's detections the blind search makes triangles from (16 before solve-search-1)
-BLIND_DETECTIONS = 24
-
-
-def _blind_search_catalog(tile_index: "_TileStarIndex", epoch_jyear: float) -> tuple[np.ndarray, np.ndarray]:
-    """The blind search's stars: the whole sky's brightest, at the photo's epoch, in no region's favour."""
-    _, ra, dec, _ = tile_index.query_bright(v_limit=BLIND_CATALOG_V, max_stars=BLIND_CATALOG_STARS, epoch_jyear=epoch_jyear)
-    return ra, dec
-
-
-def _search_blind_icrs_triangles(
-    pool: Sequence[SourceDetection],
-    width: int,
-    height: int,
-    cat_ra: np.ndarray,
-    cat_dec: np.ndarray,
-    fov_models: Sequence[tuple[float, str]],
-    on_candidate: Callable[[int, int], None] | None,
-) -> PhoneCameraWCS | None:
-    """Scale-invariant 3D triangle matcher in ICRS when capture time or observer location is omitted."""
-    det_sub = list(pool[:BLIND_DETECTIONS])
-    if len(det_sub) < 6 or len(cat_ra) < 6:
-        return None
-
-    fov_deg, lens_model = fov_models[0]
-    temp_wcs = PhoneCameraWCS.from_rotation_and_intrinsics(
-        rot_matrix=np.eye(3, dtype=np.float64),
-        fov_diagonal_deg=fov_deg,
-        width=width,
-        height=height,
-        lens_model=lens_model,
-        sky_frame=None,
-    )
-    dx = np.array([d.x_px for d in det_sub], dtype=np.float64)
-    dy = np.array([d.y_px for d in det_sub], dtype=np.float64)
-    xd = (dx - temp_wcs.crpix_x) / temp_wcs.focal_px
-    yd = (dy - temp_wcs.crpix_y) / temp_wcs.focal_px
-    d_rays = _normalize_vecs(np.stack([xd, yd, np.ones_like(xd)], axis=-1))
-
-    # Build catalog triangles from brightest stars in clustered sky patches
-    # Catalog triangles over the whole list (solve-search-1): each star with its BLIND_NEIGHBOURS nearest stars inside
-    # the frame's reach, so the count grows with the list's length, not its cube, and no part of the sky is left out
-    u_all = _radec_to_vec_batch(cat_ra, cat_dec)
-    u_cat = u_all
-    from scipy.spatial import cKDTree
-
-    reach_deg = min(0.85 * fov_deg, 75.0)
-    chord = 2.0 * math.sin(math.radians(reach_deg) / 2.0)
-    neighbours_of = cKDTree(u_all).query(u_all, k=min(BLIND_NEIGHBOURS + 1, len(u_all)), distance_upper_bound=chord)[1]
-    triples: set[tuple[int, int, int]] = set()
-    for star, row in enumerate(neighbours_of):
-        near = [int(n) for n in row[1:] if n < len(u_all)]
-        for n1, n2 in itertools.combinations(near, 2):
-            triples.add(tuple(sorted((star, n1, n2))))
-
-    cat_tris: list[tuple[int, int, int, float, float, float]] = []
-    for i, j, k in sorted(triples):
-        a_ij = math.degrees(math.acos(max(-1.0, min(1.0, float(u_cat[i] @ u_cat[j])))))
-        a_jk = math.degrees(math.acos(max(-1.0, min(1.0, float(u_cat[j] @ u_cat[k])))))
-        a_ik = math.degrees(math.acos(max(-1.0, min(1.0, float(u_cat[i] @ u_cat[k])))))
-        sides = sorted([a_ij, a_jk, a_ik])
-        if sides[0] < 2.5 or sides[2] > reach_deg:
-            continue
-        pairs = [((i, j), a_ij), ((j, k), a_jk), ((i, k), a_ik)]
-        pairs.sort(key=lambda p: p[1], reverse=True)
-        lset, sset = set(pairs[0][0]), set(pairs[1][0])
-        v0 = (lset & sset).pop()
-        v1 = (lset - {v0}).pop()
-        v2 = ({i, j, k} - {v0, v1}).pop()
-        cat_tris.append((v0, v1, v2, pairs[1][1] / pairs[0][1], pairs[2][1] / pairs[0][1], pairs[0][1]))
-
-    if not cat_tris:
-        return None
-    cat_v0 = np.array([t[0] for t in cat_tris], dtype=np.int64)
-    cat_v1 = np.array([t[1] for t in cat_tris], dtype=np.int64)
-    cat_v2 = np.array([t[2] for t in cat_tris], dtype=np.int64)
-    cat_r1 = np.array([t[3] for t in cat_tris], dtype=np.float64)
-    cat_r2 = np.array([t[4] for t in cat_tris], dtype=np.float64)
-    cat_long = np.array([t[5] for t in cat_tris], dtype=np.float64)
-    F_cat = _triad_basis_batch(u_cat[cat_v0], u_cat[cat_v1])
-
-    triplets = list(itertools.combinations(range(len(det_sub)), 3))
-    total = len(triplets)
-    if on_candidate is not None:
-        on_candidate(0, max(1, total))
-
-    best_score = 0
-    best_wcs: PhoneCameraWCS | None = None
-    cos_gate_tri = math.cos(math.radians(0.65))
-    cos_gate_inlier = math.cos(math.radians(0.42))
-
-    for evaluated, (a, b, c) in enumerate(triplets, start=1):
-        d_ab = math.degrees(math.acos(max(-1.0, min(1.0, float(d_rays[a] @ d_rays[b])))))
-        d_bc = math.degrees(math.acos(max(-1.0, min(1.0, float(d_rays[b] @ d_rays[c])))))
-        d_ac = math.degrees(math.acos(max(-1.0, min(1.0, float(d_rays[a] @ d_rays[c])))))
-        dpairs = [((a, b), d_ab), ((b, c), d_bc), ((a, c), d_ac)]
-        dpairs.sort(key=lambda p: p[1], reverse=True)
-        if dpairs[2][1] < 2.0:
-            if on_candidate is not None:
-                on_candidate(evaluated, total)
-            continue
-        lset, sset = set(dpairs[0][0]), set(dpairs[1][0])
-        u0 = (lset & sset).pop()
-        u1 = (lset - {u0}).pop()
-        u2 = ({a, b, c} - {u0, u1}).pop()
-        dr1 = dpairs[1][1] / dpairs[0][1]
-        dr2 = dpairs[2][1] / dpairs[0][1]
-        d_long = dpairs[0][1]
-
-        hits = np.flatnonzero(
-            (np.abs(cat_r1 - dr1) <= 0.03)
-            & (np.abs(cat_r2 - dr2) <= 0.03)
-            & (np.abs(cat_long - d_long) <= 4.5)
-        )
-        if hits.size > 0:
-            E = _triad_basis_batch(d_rays[[u0]], d_rays[[u1]])[0]
-            for h_idx in hits:
-                v2 = int(cat_v2[h_idx])
-                R = E @ F_cat[h_idx].T
-                if float(d_rays[u2] @ (R @ u_cat[v2])) < cos_gate_tri:
-                    continue
-                proj = u_all @ R.T
-                sim = d_rays @ proj.T
-                inliers = int(np.count_nonzero(np.max(sim, axis=1) >= cos_gate_inlier))
-                if inliers > best_score:
-                    best_score = inliers
-                    best_wcs = PhoneCameraWCS.from_rotation_and_intrinsics(
-                        rot_matrix=R,
-                        fov_diagonal_deg=fov_deg,
-                        width=width,
-                        height=height,
-                        lens_model=lens_model,
-                        sky_frame=None,
-                    )
-        if on_candidate is not None:
-            on_candidate(evaluated, total)
-        if best_score >= max(10, len(det_sub) - 3):
-            break
-
-    return best_wcs if best_score >= 7 else None
 
 
 def _build_unresolved(
