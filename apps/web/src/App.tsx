@@ -260,8 +260,14 @@ export const App: React.FC = () => {
     if (opened === null || !opened.session.sourceAsset) return;
     // Item 4: the address names the sample, so a reload reopens its reveal; a sample never takes ?upload=
     window.history.replaceState(window.history.state, '', `?sample=${opened.night.id}`);
+    // sample-press-line-one (UIUX-first-use-wow-READY.md, RULED at the lead's line stamped 16:45 on 29 Nov): the press is
+    // answered in its own frame: the home leaves at once into open-direct's black with the logo, and with it the
+    // element that asks for its panorama, so the sample's photo has the line alone (EXPORT's third walk: on slow 4G the
+    // two shared it for nearly a minute); once the photo is decoded the sample enters at step 3, as on a reload
+    setOpening(true);
     await storedPhotoDecoded(opened.session.sourceAsset.uri, opened.session.sourceAsset.mediaKind);
     latestChoiceRef.current = null;
+    setOpening(false);
     setSampleNight(opened.night);
     setSession(opened.session);
     setUploadedMediaUrl(opened.session.sourceAsset.uri);

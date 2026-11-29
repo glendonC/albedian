@@ -564,6 +564,64 @@ describe('sample-pill-one: Try a sample night on the home', () => {
   });
 });
 
+// sample-press-line-one (UIUX-first-use-wow-READY.md, the foot: RULED at the lead's line stamped 16:45 on 29 Nov; with
+// EXPORT's third walk, first-time-walk-three.md): at the pill's press the home leaves at once into open-direct's black
+// with the logo, its panorama's request dropped with it so the sample's photo has the line alone, and the sample enters
+// at step 3 as on a reload, once its photo is decoded. No word or look of its own: the home is the home until the press.
+// [open] the panorama's request: Chrome lets it go only when the reveal arrives, not when the home leaves (measured
+// 11 s after the press with the photo held 10 s), so stopping it at the press waits for the lead's word on how.
+describe('sample-press-line-one: the press answered in one frame', () => {
+  const pill = () => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Try a sample night');
+  /** The photo's decode, held until the test lets it go (jsdom's Image has no decode of its own). */
+  const holdDecode = () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: () => held });
+    return () => act(async () => release());
+  };
+  afterEach(() => {
+    delete (HTMLImageElement.prototype as unknown as Record<string, unknown>).decode;
+  });
+
+  it('leaves the home and its backdrop at the press for the black with the logo, then enters the sample once its photo is decoded', async () => {
+    const release = holdDecode();
+    await openAppAt('/');
+    await waitUntil(() => expect(pill()).not.toBeUndefined());
+    expect(q('.home-sky')!.style.backgroundImage).toContain('/textures/eso_milkyway_panorama.jpg');
+    act(() => pill()!.click());
+    // The same frame: no home, no element asking for the panorama, the app's black with the logo, no reveal yet
+    expect(q(HOME_SCREEN)).toBeNull();
+    expect(q('.home-sky')).toBeNull();
+    expect(container.querySelector('[style*="eso_milkyway_panorama"]')).toBeNull();
+    const wait = q('[data-testid="open-wait"]')!;
+    expect(wait.className).toBe('open-wait is-black');
+    expect(wait.querySelector('.open-wait__word')).not.toBeNull();
+    expect(q('[data-testid="reveal-marks"]')).toBeNull();
+    expect(window.location.search).toBe(`?sample=${ID}`);
+    await settle();
+    expect(q(HOME_SCREEN)).toBeNull();
+    expect(q('[data-testid="open-wait"]')!.className).toBe('open-wait is-black');
+    await release();
+    await waitUntil(() => expect(q('[data-testid="reveal-marks"]')).not.toBeNull());
+    expect(q(HOME_SCREEN)).toBeNull();
+    expect(q('[data-testid="open-wait"]')?.className ?? 'gone').not.toBe('open-wait is-black');
+    expect([...container.querySelectorAll('.reveal-nav .look-views__item')].map((b) => b.textContent)[0]).toBe('Sample photo');
+  });
+
+  it('does the same when the photo is already decoded (the panorama long loaded): the home never comes back', async () => {
+    await openAppAt('/');
+    await waitUntil(() => expect(pill()).not.toBeUndefined());
+    const homeSeen: boolean[] = [];
+    const watch = new MutationObserver(() => homeSeen.push(container.querySelector(HOME_SCREEN) !== null));
+    act(() => pill()!.click());
+    watch.observe(container, { childList: true, subtree: true });
+    expect(q(HOME_SCREEN)).toBeNull();
+    await waitUntil(() => expect(q('[data-testid="reveal-marks"]')).not.toBeNull());
+    watch.disconnect();
+    expect(homeSeen.every((shown) => !shown)).toBe(true);
+  });
+});
+
 // sample-fetch-after-paint-one (DECIDED-BY-LEAD 27 Nov, from AUDIT-C's O29 on sample-reveal-one: every app start fetched
 // the sample's kept solve, about 12.5 MB, and read it with the solution schema twice): the home asks for the sample only
 // in the frame after its first is painted, and the kept solve is read with the solution schema once; the opened sample
