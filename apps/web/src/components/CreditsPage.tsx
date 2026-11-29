@@ -175,9 +175,33 @@ export const CreditsPage: React.FC<{
               <span className="credits-label">{row.name}</span>
               {row.blocks.map((block) => (
                 <div key={block.key} className="credits-block">
+                  {/* A block of several own pages (UIUX-creditlinks-READY.md L2): its credit once, then one line per page,
+                      the titles of its sources, with that page's own link at the line's right, the icon centred on its
+                      line as the built one is on its block; then its other lines as built */}
+                  {block.pages.length > 0 && (
+                    <>
+                      <p className="credits-lines">
+                        {block.credits.flatMap((line, index) => (index === 0 ? [line] : [<br key={`br:${index}`} />, line]))}
+                      </p>
+                      {block.pages.map((page) => (
+                        <p key={`p:${page.href}`} className="credits-lines" style={{ position: 'relative' }}>
+                          {page.titles.join(', ')}
+                          <a
+                            className="credits-link"
+                            href={page.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${page.titles.join(', ')}: the source`}
+                          >
+                            <LookIcon name="arrow-square-out" />
+                          </a>
+                        </p>
+                      ))}
+                    </>
+                  )}
                   <p className="credits-lines">
                     {[
-                      ...block.credits.map((line) => <React.Fragment key={`c:${line}`}>{line}</React.Fragment>),
+                      ...(block.pages.length > 0 ? [] : block.credits.map((line) => <React.Fragment key={`c:${line}`}>{line}</React.Fragment>)),
                       ...block.licences.map((licence) => (
                         <a key={`l:${licence.name}`} className="credits-licence" href={licence.href} target="_blank" rel="noopener noreferrer">
                           {licence.name}

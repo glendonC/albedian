@@ -50,6 +50,7 @@ describe('credits-change-lines-one: the JPL Horizons values of the landing scene
         citations: [`${HORIZONS_REFERENCE} 2026-Nov-04.`],
         changes: [],
         href: 'https://ssd.jpl.nasa.gov/horizons/',
+        pages: [],
       },
     ]);
     expect(landingMoment.horizons.service).toBe('NASA/JPL Horizons API');

@@ -190,6 +190,12 @@ export interface CreditLicence {
   href: string;
 }
 
+/** One own page of a block of several (UIUX-creditlinks-READY.md L2): the titles of the sources whose page it is. */
+export interface CreditPage {
+  titles: string[];
+  href: string;
+}
+
 /** One credit on a row: its lines as one block, and a link to the source's own page where its records hold one. */
 export interface CreditBlock {
   key: string;
@@ -200,7 +206,10 @@ export interface CreditBlock {
   acknowledgements: string[];
   citations: string[];
   changes: string[];
+  /** The block's one own page (L1), or null when it has none or several. */
   href: string | null;
+  /** Where its sources have more than one own page (L2): one line each, in the sources' order; else empty. */
+  pages: CreditPage[];
 }
 
 export interface CreditRow {
@@ -239,6 +248,7 @@ function soundBlock(audio: readonly AudioCredit[], heard: readonly string[]): Cr
     citations: [],
     changes: [],
     href: null,
+    pages: [],
   };
 }
 
@@ -276,6 +286,7 @@ function horizonsBlock(): CreditBlock | null {
     citations: [`${HORIZONS_REFERENCE} ${day}.`],
     changes: [],
     href: HORIZONS_PAGE,
+    pages: [],
   };
 }
 
@@ -291,6 +302,8 @@ export function creditRows(
 ): CreditRow[] {
   const blocksByRow = new Map<CreditRowName, CreditBlock[]>();
   const seen = new Set<string>();
+  // Each block's sources as they come: the page and licence page each names, by its title (L2, L3)
+  const named = new Map<CreditBlock, Array<{ title: string; page: string | null; licence: CreditLicence }>>();
   const notices = servedNotices(loaded);
   for (const source of loaded.flatMap((r) => r.record.sources)) {
     if (seen.has(source.id)) continue;
@@ -310,18 +323,32 @@ export function creditRows(
         citations: [],
         changes: [],
         href: null,
+        pages: [],
       };
       blocks.push(block);
     }
-    // A licence once by its name: sources that share it may each link its own page; the first is shown
-    pushOnce(block.licences, { name: source.license.name, href: source.license.url }, (a, b) => a.name === b.name);
+    named.set(block, [...(named.get(block) ?? []), { title: source.title, page: pageOf(source.url), licence: { name: source.license.name, href: source.license.url } }]);
     for (const href of notices.get(source.id) ?? []) pushOnce(block.notices, { name: 'Notice', href }, (a, b) => a.href === b.href);
     // An acknowledgement that is the credit word for word is already shown as the credit's line
     if (source.acknowledgement && !block.credits.includes(source.acknowledgement)) pushOnce(block.acknowledgements, source.acknowledgement);
     if (source.citation && ASKS_TO_CITE.test(source.license.conditions ?? '')) pushOnce(block.citations, source.citation);
     for (const line of CHANGES[source.id]?.() ?? []) pushOnce(block.changes, line);
     for (const line of recordChangeLines(loaded, source.id)) pushOnce(block.changes, line);
-    block.href ??= pageOf(source.url);
+  }
+  for (const [block, sources] of named) {
+    // A licence once by its name where its sources give it one page; where they give it several, once per page, with
+    // the titles of the sources whose page it is in brackets, as same-named notices are told apart (L3)
+    for (const { licence } of sources) {
+      const pages = [...new Set(sources.filter((s) => s.licence.name === licence.name).map((s) => s.licence.href))];
+      const titles = sources.filter((s) => s.licence.name === licence.name && s.licence.href === licence.href).map((s) => s.title);
+      const shown = pages.length > 1 ? { name: `${licence.name} (${titles.join(', ')})`, href: licence.href } : licence;
+      pushOnce(block.licences, shown, (a, b) => a.name === b.name && a.href === b.href);
+    }
+    // One own page between its sources: the block's one link (L1). Several: one line each, in the order the sources
+    // come, sources sharing a page on one line (L2)
+    const pages = [...new Set(sources.map((s) => s.page).filter((page): page is string => page !== null))];
+    if (pages.length === 1) block.href = pages[0]!;
+    if (pages.length > 1) block.pages = pages.map((href) => ({ titles: sources.filter((s) => s.page === href).map((s) => s.title), href }));
   }
   for (const blocks of blocksByRow.values()) {
     for (const block of blocks) {

@@ -92,13 +92,15 @@ describe('creditRows: rows by what a person sees, every source credited from the
     }
   });
 
-  it("links every licence a credit's sources name, under the licence's own name, once per name", () => {
+  it("links every licence a credit's sources name to the source's own page for it, under the licence's own name (credits-links-one L3)", () => {
     for (const source of sources) {
       const block = rowNamed(SOURCE_ROW[source.id]!)?.blocks.find((b) => b.credits[0] === source.credit);
-      const licence = block?.licences.find((l) => l.name === source.license.name);
+      // Once by its name where its sources give it one page; where they give it several, once per page with the titles
+      // of the sources whose page it is in brackets (UIUX-creditlinks-READY.md L3)
+      const licence = block?.licences.find(
+        (l) => l.href === source.license.url && (l.name === source.license.name || (l.name.startsWith(`${source.license.name} (`) && l.name.includes(source.title)))
+      );
       expect(licence, source.id).toBeDefined();
-      // The page linked is one this licence's sources give
-      expect(sources.some((s) => s.credit === source.credit && s.license.name === licence?.name && s.license.url === licence?.href), source.id).toBe(true);
     }
   });
 
@@ -114,10 +116,18 @@ describe('creditRows: rows by what a person sees, every source credited from the
       ];
       expect(lines.length, block.key).toBe(new Set(lines).size);
     }
-    // The eclipses' two sources share a credit, a licence by name and an acknowledgement that is the credit itself
+    // The eclipses' two sources share a credit and an acknowledgement that is the credit itself; their one licence name
+    // has a page for each catalogue, so it stands once per page with its catalogue's title (credits-links-one L3)
     const eclipses = rowNamed('Eclipses')?.blocks;
     expect(eclipses?.map((b) => [b.credits, b.licences.map((l) => l.name), b.acknowledgements])).toEqual([
-      [["Eclipse Predictions by Fred Espenak and Jean Meeus (NASA's GSFC)"], ['NASA Eclipse Web Site Reproduction Permission'], []],
+      [
+        ["Eclipse Predictions by Fred Espenak and Jean Meeus (NASA's GSFC)"],
+        [
+          'NASA Eclipse Web Site Reproduction Permission (Five Millennium Catalog of Solar Eclipses: -1999 to +3000)',
+          'NASA Eclipse Web Site Reproduction Permission (Five Millennium Catalog of Lunar Eclipses: -1999 to +3000)',
+        ],
+        [],
+      ],
     ]);
   });
 
@@ -181,7 +191,7 @@ describe('creditRows: rows by what a person sees, every source credited from the
   });
 
   it("links each source's own page, never a query of a thousand characters", () => {
-    const hrefs = rows.flatMap((r) => r.blocks.map((b) => b.href)).filter((h): h is string => h !== null);
+    const hrefs = rows.flatMap((r) => r.blocks.flatMap((b) => [b.href, ...b.pages.map((page) => page.href)])).filter((h): h is string => h !== null);
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
       expect(href.includes('?'), href).toBe(false);
@@ -387,10 +397,13 @@ describe('CreditsPage: the approved layout, and every failure named', () => {
     expect(notice?.textContent).toBe('Notice');
     expect(notice?.getAttribute('target')).toBe('_blank');
     expect(notice?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(constellations?.querySelector('.credits-lines')?.innerHTML.split('<br>').map((l) => l.replace(/<[^>]+>/g, ''))).toEqual([
-      'd3-celestial, Olaf Frohn (github.com/ofrohn/d3-celestial)',
-      'BSD 3-Clause License',
-      'Notice',
+    // Its two files have their own pages: the credit once, each file's title on its own line with its own link, then
+    // the licence and the notice (credits-links-one L2)
+    expect([...(constellations?.querySelectorAll('.credits-lines') ?? [])].map((p) => p.innerHTML.split('<br>').map((l) => l.replace(/<[^>]+>/g, '')))).toEqual([
+      ['d3-celestial, Olaf Frohn (github.com/ofrohn/d3-celestial)'],
+      ['d3-celestial data/constellations.lines.json'],
+      ['d3-celestial data/constellations.bounds.json'],
+      ['BSD 3-Clause License', 'Notice'],
     ]);
   });
 
