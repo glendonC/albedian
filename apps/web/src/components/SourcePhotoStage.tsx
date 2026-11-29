@@ -69,6 +69,17 @@ export interface SourcePhotoStageProps {
  * The notice for a file the browser cannot draw (C18, decided by the lead 12:47): the kind's plain name, never a media
  * type: HEIC photos, HEVC clips, or this kind of file where there is no plain name.
  */
+/**
+ * The address a clip is drawn from on the working screen (clip-first-frame-one, AUDIT-C's O31): iPhone Safari loads only
+ * the metadata of a clip made with no gesture, and a seek alone loads no frame, so the clip stayed hidden waiting for a
+ * first frame until it played. The media fragment #t=0.001 asks for the clip's own first frame, which Safari then loads
+ * with no play or pause event (probed on iOS 26.5; Chrome draws it either way). An address with a fragment of its own is
+ * kept as it is.
+ */
+export function firstFrameAddress(uri: string): string {
+  return uri.includes('#') ? uri : `${uri}#t=0.001`;
+}
+
 /** Plays a clip element; a browser that refuses (it is muted, so none should) leaves it where it stands. */
 function playAgain(video: HTMLVideoElement): void {
   const started = video.play();
@@ -239,7 +250,7 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
             videoRef.current = el;
             onVideo?.(el);
           }}
-          src={asset.uri}
+          src={frameInOnLoad ? firstFrameAddress(asset.uri) : asset.uri}
           muted
           playsInline
           preload="auto"
