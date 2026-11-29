@@ -16,9 +16,11 @@ from __future__ import annotations
 import asyncio
 import gzip
 import io
+import itertools
 import json
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.applications import Starlette
@@ -231,6 +233,20 @@ def test_the_level_is_the_one_measured_on_the_sample_solve() -> None:
     # (EXPORT's .units/jsongz/levels.txt, 28 Nov)
     assert JSON_GZIP_LEVEL == 6
     assert JSON_GZIP_MIN_BYTES == 1024
+
+
+def test_one_answer_goes_out_in_the_same_bytes_whatever_the_clock_says(apps, monkeypatch) -> None:
+    # AUDIT-C's K9: a gzip header carries a time (RFC 1952: bytes 4 to 7) and the layer writes 0 there, so one answer
+    # has one set of bytes on every request. Asked for no time, gzip.compress writes the clock's on Python 3.12 (CI's
+    # py312-distro) and 0 on 3.14, so the clock gzip reads moves a day between the two requests here
+    ticks = itertools.count(1_700_000_000, 86_400)
+    monkeypatch.setattr(gzip, "time", SimpleNamespace(time=lambda: float(next(ticks))))
+    wrapped, _ = apps
+    _, _, first = call(wrapped, "/big", asking("gzip"))
+    _, _, second = call(wrapped, "/big", asking("gzip"))
+    assert first[:2] == b"\x1f\x8b"
+    assert first[4:8] == bytes(4)
+    assert first == second
 
 
 def test_the_app_compresses_its_own_json_answers_and_keeps_cors_on_them() -> None:
