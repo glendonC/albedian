@@ -190,6 +190,13 @@ export const RESTORE_STEP_WORDS: Readonly<Record<(typeof RESTORE_STEPS)[number],
   verify: 'Checking',
 };
 
+/**
+ * A still's own order (photo-rows-order-one, DECIDED-BY-LEAD 17:46 on 29 Nov; UIUX's line at the foot of the restoration
+ * record): its job checks the restored picture read back before it saves it, and sends each step's end as it ends
+ * (photo-steps-one), so its rows stand Opened, Measured, Restoring, Encoding, Checking, Saving.
+ */
+export const STILL_RESTORE_STEPS = ['decode', 'measure', 'restore', 'encode', 'verify', 'write'] as const;
+
 export interface RestoreRow {
   stage: (typeof RESTORE_STEPS)[number];
   word: string;
@@ -268,6 +275,21 @@ export function restorationRows(job: UploadJob): RestoreRow[] {
   // says nothing about an earlier one (FIELD's walk of 22 Nov; the lead's ruling 04:27)
   if (!still && job.stages.some((entry) => entry.unit === 'frames' && entry.total !== null && entry.total > 1)) {
     return countedRows(entries, succeeded, stopped, working);
+  }
+  // A still's rows (photo-rows-order-one): in its own order, each ticked only when the job says that step ended; the row
+  // at work is the first not ended. A stopped still stopped there, except a refusal, which is Checking's own verdict
+  if (still) {
+    const ended = (name: string) => succeeded || (entries.has(name) && full(entries.get(name)!));
+    const open = STILL_RESTORE_STEPS.findIndex((name) => !ended(name));
+    const refused = job.state === 'rejected' && ended('verify');
+    const atStill = succeeded ? -1 : stopped ? (refused ? STILL_RESTORE_STEPS.indexOf('verify') : open >= 0 ? open : STILL_RESTORE_STEPS.length - 1) : working ? open : -1;
+    return STILL_RESTORE_STEPS.map((name, index): RestoreRow => ({
+      stage: name,
+      word: RESTORE_STEP_WORDS[name],
+      state: index === atStill ? (stopped ? 'failed' : 'now') : ended(name) ? 'done' : 'next',
+      value: null,
+      fraction: null,
+    }));
   }
   let at = -1;
   if (!succeeded && (stopped || working)) {
