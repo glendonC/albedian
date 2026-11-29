@@ -45,8 +45,17 @@ export const NAME_MAGNITUDE_LIMIT = 3.2;
 /** The gap from a mark's centre to its name: 19 px at 13 px type, 25 px for the picked star's 15 px. */
 export const NAME_GAP_PX = 19;
 const PICKED_NAME_GAP_PX = 25;
-/** A name's width for its letters: 0.56 of its type size each, as the design lane's pages measure it. */
+/**
+ * A name's width for its letters: 0.56 of its type size each, as the design lane's pages measure it; the reveal's
+ * estimate only where a name's drawn width is not measured (names-drawn-width-one).
+ */
 const NAME_EM_PER_CHAR = 0.56;
+
+/**
+ * A name's width as the reveal draws it, in CSS px, for the picked star's name (15 px medium) or any other (13 px, 11 at
+ * phone width): null where it cannot be measured, the estimate standing in (useNameWidth.ts measures it laid out).
+ */
+export type NameWidth = (name: string, picked: boolean) => number | null;
 /** The room a mark keeps around its centre (its ring, gap and ticks, and 2 px), and a name's margin at each end. */
 const MARK_ROOM_PX = 14;
 const NAME_MARGIN_PX = 3;
@@ -76,10 +85,14 @@ const LAPTOP_NAMES: NameSpec = { size: 13, gap: NAME_GAP_PX, limit: NAME_MAGNITU
 /** At phone width (reveal, approved, iPhone 1; #rbp-photo): names at 11 px, 16 px from the mark, only brighter than magnitude 2 (the design lane's phone pages, limitMag 2.0). */
 const PHONE_NAMES: NameSpec = { size: 11, gap: 16, limit: 2 };
 
+/** A name's width: as drawn where it is measured, else the estimate at its type size. */
+function widthOf(name: string, picked: boolean, spec: NameSpec, drawn: NameWidth | undefined): number {
+  return drawn?.(name, picked) ?? name.length * (picked ? 15 : spec.size) * NAME_EM_PER_CHAR;
+}
+
 /** The box a name takes beside its mark, on the right or the left: from 0.8 of its size above the centre to 0.5 below. */
-function nameBox(xPx: number, yPx: number, name: string, picked: boolean, left: boolean, spec: NameSpec = LAPTOP_NAMES): Box {
+function nameBox(xPx: number, yPx: number, width: number, picked: boolean, left: boolean, spec: NameSpec = LAPTOP_NAMES): Box {
   const size = picked ? 15 : spec.size;
-  const width = name.length * size * NAME_EM_PER_CHAR;
   const start = left ? xPx - (picked ? PICKED_NAME_GAP_PX : spec.gap) : xPx + (picked ? PICKED_NAME_GAP_PX : spec.gap);
   return {
     x0: (left ? start - width : start) - NAME_MARGIN_PX,
@@ -144,6 +157,7 @@ export function revealMarks(
     clear = [],
     scrollTopPx,
     pickedShiftPx = null,
+    nameWidthPx,
   }: {
     phone?: boolean;
     deepSky?: DeepSkyTable | null;
@@ -161,6 +175,11 @@ export function revealMarks(
      * its resting place; its name takes its side there by the same rule, and its leader follows.
      */
     pickedShiftPx?: readonly [number, number] | null;
+    /**
+     * names-drawn-width-one (DECIDED-BY-LEAD at the line stamped 06:05 on 29 Nov): each name's width as drawn, for N1
+     * and N2 and the deep-sky names in place of the estimate, which stands in where it gives none.
+     */
+    nameWidthPx?: NameWidth;
   } = {}
 ): RevealMark[] {
   const spec = phone ? PHONE_NAMES : LAPTOP_NAMES;
@@ -264,7 +283,8 @@ export function revealMarks(
   for (const { index, picked } of nameOrder) {
     const { finding, position, kind } = placed[index]!;
     const candidate = finding.title;
-    const boxOn = (onLeft: boolean) => nameBox(position.xPx, position.yPx, candidate, picked, onLeft, spec);
+    const width = widthOf(candidate, picked, spec, nameWidthPx);
+    const boxOn = (onLeft: boolean) => nameBox(position.xPx, position.yPx, width, picked, onLeft, spec);
     const meetsRing = (box: Box) => rooms.some((room) => room.id !== finding.id && overlap(box, room.box));
     const meetsPlace = (box: Box) => places.some((place) => overlap(box, nameClearOf(place)));
     const leaves = (box: Box) => box.x1 > right || box.x0 < left;
@@ -321,7 +341,7 @@ export function revealMarks(
     const mark = marks[index]!;
     if (!hasCommonName(mark.finding.title)) continue;
     const name = deepSkyName(mark.finding.title);
-    const width = name.length * size * NAME_EM_PER_CHAR;
+    const width = widthOf(name, false, spec, nameWidthPx);
     const reach = DEEP_SKY_RADIUS_PX + DEEP_SKY_NAME_GAP_PX;
     for (const onLeft of [false, true]) {
       const box: Box = onLeft

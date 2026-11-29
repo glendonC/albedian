@@ -10,7 +10,7 @@ import type { CelestialFinding, ObservationSession, ObservationSolution } from '
 import { pixelToWorldWCS } from '@albedian/camera-rig';
 import { poseSession, sample } from '../../components/__tests__/poseSessions.js';
 import { DEEP_SKY_CATALOG_URL, forgetDeepSkyTable } from '../deepSky.js';
-import { HINT_GAP_PX, MARK_TARGET_PX, hintBoxAt, hintPlace, isPredictedMark, markAtPress, overlapArea, type Box } from '../markPress.js';
+import { HINT_GAP_PX, MARK_TARGET_PX, hintBoxAt, hintPlace, isPredictedMark, markAtPress, overlapArea, pressedMark, type Box } from '../markPress.js';
 import { phoneSlotIn } from '../phoneSlot.js';
 import { REVEAL_ARRIVAL_MS, RevealPhoto } from '../RevealPhoto.js';
 
@@ -127,6 +127,30 @@ const glyphBox = (m: { xPx: number; yPx: number; predicted: boolean; deepSky: bo
   return { x0: m.xPx - r, y0: m.yPx - r, x1: m.xPx + r, y1: m.yPx + r };
 };
 const labelBox = (m: { label: [number, number, number, number] | null }): Box[] => (m.label ? [{ x0: m.label[0], y0: m.label[1], x1: m.label[2], y1: m.label[3] }] : []);
+
+describe('a pointer\'s press: on a drawn name its mark, else the nearest (pressedMark, version two, AUDIT-C\'s D4)', () => {
+  const near = { id: 'near', xPx: 100, yPx: 100, kind: 'catalog' };
+  const named = { id: 'named', xPx: 160, yPx: 100, kind: 'catalog' };
+  const names: Record<string, Box | null> = { near: null, named: { x0: 90, y0: 94, x1: 120, y1: 107 } };
+  const boxOf = (mark: { id: string }) => names[mark.id] ?? null;
+
+  it('opens the mark whose drawn name holds the press, even where another mark is nearer, its edge included', () => {
+    expect(pressedMark([near, named], { xPx: 101, yPx: 100 }, boxOf)?.id).toBe('named');
+    expect(pressedMark([near, named], { xPx: 90, yPx: 107 }, boxOf)?.id).toBe('named');
+    expect(pressedMark([near, named], { xPx: 120, yPx: 94 }, boxOf)?.id).toBe('named');
+  });
+
+  it('opens the nearest whose target holds the press off every name, none off every target', () => {
+    expect(pressedMark([near, named], { xPx: 89.9, yPx: 100 }, boxOf)?.id).toBe('near');
+    expect(pressedMark([near, named], { xPx: 105, yPx: 107.1 }, boxOf)?.id).toBe('near');
+    expect(pressedMark([near, named], { xPx: 200, yPx: 200 }, boxOf)).toBeNull();
+  });
+
+  it('takes no name laid out with no width', () => {
+    const flat: Record<string, Box | null> = { ...names, named: { x0: 101, y0: 94, x1: 101, y1: 107 } };
+    expect(pressedMark([near, named], { xPx: 101, yPx: 100 }, (m) => flat[m.id] ?? null)?.id).toBe('near');
+  });
+});
 
 describe('hint-place-one: the first hint stands at the first clear place of its record, else where it covers least', () => {
   it('keeps the 14 px reach, and centres the hint under and over its ring', () => {

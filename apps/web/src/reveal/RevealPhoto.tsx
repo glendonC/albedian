@@ -39,7 +39,8 @@ import { readoutDistance } from '../spatial/flight/nearStar.js';
 import { placeFinding } from '../spatial/flight/flightFrame.js';
 import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
-import { hintPlace, markAtPress, type Box, type DrawnRing, type HintPlace } from './markPress.js';
+import { hintPlace, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
+import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
 
 /** How long Real sky takes to dissolve in or out: the motion record's view change (reveal.css .real-sky). */
@@ -589,7 +590,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // arrival-star-1 (look gap two): There, the view's move toward the star's resting place, which the picked star's mark,
   // its name and leader, and the panorama follow as the flight's stars do
   const arrivalMove = there && !originalPixels ? arrivalShiftOf(session, viewW, viewH, phone) : null;
-  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null }).filter((mark) => !there || mark.picked);
+  // names-drawn-width-one: the name rules run on each name's width as drawn here, measured in the reveal's own type
+  const names = useNameWidth(phone);
+  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth }).filter((mark) => !there || mark.picked);
   // The order the marks arrive in: brightest first (the motion record)
   // A deep-sky mark is not a matched mark: it takes no place in their arrival and appears without movement (D23)
   const arrivingMarks = marks.filter((mark) => mark.deepSky === null || mark.picked);
@@ -1423,6 +1426,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       data-card-above-predicted={cardAbovePredicted || cardHadAbovePredicted.current ? 'true' : undefined}
       onScroll={onRevealScroll}
     >
+      {/* names-drawn-width-one: where a name is laid out to measure it, never seen */}
+      {names.measurable && <span ref={names.hostRef} aria-hidden="true" style={NAME_MEASURE_STYLE} />}
       {/* The room to scroll to Restore, 16 px under Ask out loud (D38 item 1) */}
       {phoneRestoreOffered && <div className="reveal-phone-room" aria-hidden="true" />}
       {skyMounted && !originalPixels && !earthOnly && <RealSkyLayer session={framed} rect={frame} viewportWidthPx={viewW} viewportHeightPx={viewH} leaving={!skyShown} onDrawn={setSkyDrawn} onGlowDrawn={setGlowDrawn} onGlowFailed={setGlowFailed} onPointsShown={setPointsShown} flightStarsDrawn={there && flightStarsDrawn} phone={phone} there={there} readoutTopPx={phone && there ? readoutTopPx : null} shift={arrivalMove} />}
@@ -1620,18 +1625,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                 const layerEl = event.currentTarget.parentElement;
                 const layer = layerEl?.getBoundingClientRect();
                 const pressable = drawnMarks.filter((m) => !coveredByPhoneCardAt(m.xPx, m.yPx));
-                const named =
-                  event.detail > 0
-                    ? pressable.find((m) => {
-                        const n = layerEl?.querySelector(`[data-testid="reveal-mark-${m.finding.id}"] .reveal-mark__name`)?.getBoundingClientRect();
-                        return n !== undefined && n.width > 0 && event.clientX >= n.left && event.clientX <= n.right && event.clientY >= n.top && event.clientY <= n.bottom;
-                      })
-                    : undefined;
-                const nearest =
-                  event.detail > 0 && !named && layer
-                    ? markAtPress(pressable, { xPx: event.clientX - layer.left, yPx: event.clientY - layer.top })
-                    : null;
-                const chosen = named ?? nearest ?? mark;
+                const nameBoxOf = (m: RevealMark) => {
+                  const n = layerEl?.querySelector(`[data-testid="reveal-mark-${m.finding.id}"] .reveal-mark__name`)?.getBoundingClientRect();
+                  return n && layer ? { x0: n.left - layer.left, y0: n.top - layer.top, x1: n.right - layer.left, y1: n.bottom - layer.top } : null;
+                };
+                const pressed =
+                  event.detail > 0 && layer ? pressedMark(pressable, { xPx: event.clientX - layer.left, yPx: event.clientY - layer.top }, nameBoxOf) : null;
+                const chosen = pressed ?? mark;
                 onSelectFinding(chosen.finding.id, { xPx: chosen.xPx, yPx: chosen.yPx });
               }}
             >

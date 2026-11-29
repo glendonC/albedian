@@ -238,6 +238,17 @@ describe('a deep-sky name: a common name only, 6 px beside its symbol, where it 
     expect(byTitle(sessionOf([deep('NGC5139', 'Omega Centauri', 950, 200)]))['Omega Centauri']!.nameOnLeft).toBe(true);
   });
 
+  it('takes its drawn width where it is measured (names-drawn-width-one): one the estimate runs past the edge stands right when drawn narrower', () => {
+    // At 899 of 960 the mark is at 1349.25: the estimate's 101.9 px from 12 px right ends at 1463, past the photo's 1440;
+    // drawn 60 px wide it ends at 1421
+    const session = sessionOf([deep('NGC5139', 'Omega Centauri', 899, 200)]);
+    const at = (nameWidthPx?: (name: string, picked: boolean) => number | null) =>
+      revealMarks(session, VIEW.w, VIEW.h, { deepSky: TABLE, nameWidthPx }).find((m) => m.finding.title === 'Omega Centauri')!.nameOnLeft;
+    expect(at()).toBe(true);
+    expect(at(() => 60)).toBe(false);
+    expect(at(() => null)).toBe(true);
+  });
+
   it('gives way to a star mark on the right, and to one on each side altogether', () => {
     // A star 40 photo px (60 on screen) right of the symbol sits in the name's way
     const right = byTitle(sessionOf([deep('NGC5139', 'Omega Centauri', 300, 200), matched('Blocker', 340, 200)]));

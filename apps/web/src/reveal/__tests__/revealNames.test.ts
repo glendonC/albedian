@@ -269,3 +269,52 @@ describe('There: the picked star moved to its resting place (arrival-star-1, loo
     expect(revealMarks(session, VIEW.w, VIEW.h, { pickedShiftPx: null })).toEqual(revealMarks(session, VIEW.w, VIEW.h));
   });
 });
+
+describe("N1 and N2 on each name's drawn width (names-drawn-width-one)", () => {
+  // Screen x is (photo x + 0.5) * 1.5. Altair's name drawn 30.67 px wide (its estimate 43.68) from 19 px right of its
+  // centre at 450.75; Tarazed 39 px right of it. On the estimate Tarazed's right side runs 10.7 px into Altair's name, so
+  // N1 refuses it and its name goes left over Altair's ring; on the drawn widths the two are apart. A faint star on
+  // Altair's left puts a ring under each of its sides, so it keeps its first (N2), as on the sample night.
+  const DRAWN: Record<string, number> = { Altair: 30.67, Tarazed: 45.44 };
+  const pair = () => sessionOf([at('Altair', 300, 100, 0.8), at('Tarazed', 326, 104, 2.7), at('Faint', 273, 100, 5)]);
+  const sides = (session: ObservationSession, nameWidthPx?: (name: string, picked: boolean) => number | null) =>
+    Object.fromEntries(revealMarks(session, VIEW.w, VIEW.h, { nameWidthPx }).map((mark) => [mark.finding.title, mark.name === null ? null : mark.nameOnLeft ? 'left' : 'right']));
+
+  it('lets a name stand on its first side where its drawn width leaves the brighter name clear and the estimate does not', () => {
+    expect(sides(pair())).toEqual({ Altair: 'right', Tarazed: 'left', Faint: null });
+    expect(sides(pair(), (name) => DRAWN[name] ?? null)).toEqual({ Altair: 'right', Tarazed: 'right', Faint: null });
+  });
+
+  it('takes the estimate for a name that is not measured', () => {
+    expect(sides(pair(), () => null)).toEqual({ Altair: 'right', Tarazed: 'left', Faint: null });
+    expect(sides(pair(), (name) => (name === 'Tarazed' ? DRAWN[name]! : null))).toEqual({ Altair: 'right', Tarazed: 'left', Faint: null });
+  });
+
+  it('asks the picked star\'s name at its picked type, which other names give way to', () => {
+    // Picked, Altair's name is 200 px wide at 15 px medium and 20 at 13 px: Tarazed 110 px right of it runs into it on
+    // both sides at the picked width and into nothing at the other
+    const session = sessionOf([at('Altair', 300, 100, 0.8), at('Tarazed', 373, 100, 2.7)], 'finding-altair');
+    const asked: [string, boolean][] = [];
+    const width = (name: string, picked: boolean) => {
+      asked.push([name, picked]);
+      return picked ? 200 : 20;
+    };
+    expect(sides(session, width)).toEqual({ Altair: 'right', Tarazed: null });
+    expect(asked).toContainEqual(['Altair', true]);
+    expect(asked).toContainEqual(['Tarazed', false]);
+  });
+
+  it('takes the picked star\'s estimate at its 15 px type where its name is not measured', () => {
+    // Picked, Altair's estimate is 50.4 px from 25 px right of 450.75: Tarazed at 504.75 runs 8.4 px into it on its right
+    // (1.7 px at 13 px type) and 16 px on its left, so it gives way on both sides
+    const session = sessionOf([at('Altair', 300, 100, 0.8), at('Tarazed', 336, 100, 2.7)], 'finding-altair');
+    expect(sides(session, () => null)).toEqual({ Altair: 'right', Tarazed: null });
+    expect(sides(session)).toEqual({ Altair: 'right', Tarazed: null });
+  });
+
+  it('measures a name at phone width as the phone draws it, its own 11 px type left to the measure', () => {
+    const asked: string[] = [];
+    revealMarks(sessionOf([at('Altair', 300, 100, 0.8)]), 390, 844, { phone: true, scrollTopPx: 0, nameWidthPx: (name) => (asked.push(name), 20) });
+    expect(asked).toEqual(['Altair']);
+  });
+});

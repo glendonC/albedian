@@ -31,6 +31,23 @@ export function markAtPress<T extends { xPx: number; yPx: number; kind: string }
   return best;
 }
 
+/**
+ * The mark a pointer's press opens (version two, AUDIT-C's D4): the first mark whose drawn name holds the press (its
+ * edge included), as a name is its mark's own even where another mark's square is drawn over it; else the nearest mark
+ * whose target holds it (markAtPress). `nameBoxOf` gives a mark's name as laid out, none where it has no name drawn.
+ */
+export function pressedMark<T extends { xPx: number; yPx: number; kind: string }>(
+  marks: readonly T[],
+  press: { xPx: number; yPx: number },
+  nameBoxOf: (mark: T) => Box | null
+): T | null {
+  const named = marks.find((mark) => {
+    const name = nameBoxOf(mark);
+    return name !== null && name.x1 > name.x0 && press.xPx >= name.x0 && press.xPx <= name.x1 && press.yPx >= name.y0 && press.yPx <= name.y1;
+  });
+  return named ?? markAtPress(marks, press);
+}
+
 /** Whether a reveal mark is a predicted one (its kind), the last at an equal distance. */
 export function isPredictedMark(mark: { kind: string }): boolean {
   return mark.kind === 'predicted';
