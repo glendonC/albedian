@@ -471,7 +471,8 @@ final class LargerTextLayoutTests: XCTestCase {
         XCTAssertTrue(screens.contains("structTopBar<Content:View>:View{@ViewBuilderletcontent:Contentvarbody:someView{HStack(spacing:0){contentSpacer(minLength:0)}.padding(.leading,CGFloat(Arrive.edge)).padding(.top,CGFloat(Arrive.topControls))}}"),
                       "the button at its own place in the bar")
         let bar = ".scrollEdgeEffectStyle(.automatic,for:.top).safeAreaBar(edge:.top){TopBar{IconButton(icon:"
-        XCTAssertTrue(screens.contains(bar + ".back,label:,action:model.back)}}"), "Connect's back button in the bar")
+        XCTAssertTrue(screens.contains(bar + ".back,label:,action:model.back)}.overlay(alignment:.topTrailing){ifCodeScannerGate.shows{scanPill"),
+                      "Connect's back button in the bar, and Scan code beside it where the scanner runs (scan-code-m)")
         XCTAssertTrue(screens.contains(bar + ".again,label:,action:model.takeAgain)}}"), "Take again in the bar")
         XCTAssertTrue(after.contains(bar + ".close,label:,action:model.close)}}"), "the refusal's close in the bar")
         XCTAssertEqual((screens + after).components(separatedBy: ".padding(.top,CGFloat(UnreachableFrame.top-Arrive.topBarFoot))").count - 1, 4,

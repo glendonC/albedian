@@ -646,7 +646,18 @@ struct ConnectScreen: View {
                 // largertext-scroll-edge-m (UIUX-scroll-under-controls-READY): the column scrolls on under the fixed top controls
                 // with the system's scroll edge effect, automatic, so the controls stay distinct
                 .scrollEdgeEffectStyle(.automatic, for: .top)
-                .safeAreaBar(edge: .top) { TopBar { IconButton(icon: .back, label: "Back", action: model.back) } }
+                // scan-code-m (UIUX-phone-code-READY Q4): Scan code in the same bar opposite Back, at its own size and place
+                .safeAreaBar(edge: .top) {
+                    TopBar { IconButton(icon: .back, label: "Back", action: model.back) }
+                        .overlay(alignment: .topTrailing) {
+                            if CodeScannerGate.shows {
+                                // its own height, not squeezed by the bar's 44 pt, its centre on Back's centre line as
+                                // at the default size (the record's Q4 as added 29 Nov 05:45)
+                                scanPill.fixedSize(horizontal: false, vertical: true).frame(height: CGFloat(ControlStyle.iconButtonSide))
+                                    .padding(.top, CGFloat(Arrive.topControls)).padding(.trailing, CGFloat(Arrive.edge))
+                            }
+                        }
+                }
             } else {
                 Lines(lines: ["Connect to your", "laptop"], font: AlbedianFont.light(Arrive.titleSize), size: Arrive.titleSize, lineHeight: 1.05, tracking: Arrive.titleTracking).title().atTop(Arrive.titleTop, alignment: .leading).padding(.leading, CGFloat(Arrive.side))
                 // firstuse-connect-one (UIUX-iphone-firstuse-READY item 1): Expo Go's empty state in the app's type and
@@ -669,10 +680,25 @@ struct ConnectScreen: View {
             if !dynamicTypeSize.isAccessibilitySize {
                 IconButton(icon: .back, label: "Back", action: model.back)
                     .atTop(Arrive.topControls, alignment: .leading).padding(.leading, CGFloat(Arrive.edge))
+                // scan-code-m (UIUX-phone-code-READY Q4): top right opposite Back, at Aim's Connect laptop pill's place
+                if CodeScannerGate.shows {
+                    scanPill.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, CGFloat(Arrive.topControls)).padding(.trailing, CGFloat(Arrive.edge))
+                }
             }
         }
         .ignoresSafeArea(.container)
         .onAppear { focused = true }
+        // scan-code-m (Q5): Apple's scanner full screen, presented as the system presents a screen
+        .fullScreenCover(isPresented: $model.scanning) { CodeScannerScreen(model: model) }
+    }
+
+    /// "Scan code" in Aim's "Connect laptop" pill's form (UIUX-phone-code-READY Q4): 36 pt high in Geist 15, a 44 pt touch
+    /// area, held at the first accessibility size with the large content viewer.
+    private var scanPill: some View {
+        OutlinePill(title: ScanCode.pill, height: 36, fontSize: 15, action: model.scanCode)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilityShowsLargeContentViewer()
     }
 
     private var addressLabel: some View {

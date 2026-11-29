@@ -67,6 +67,10 @@ allowed_links=(
   /System/Library/Frameworks/_LocationEssentials.framework/_LocationEssentials
   # The system's Safari view for the reveal and the two credit pages only (mobile-4b; SafariViewGate in the core)
   /System/Library/Frameworks/SafariServices.framework/SafariServices
+  # Apple's QR scanner on Connect (scan-code-m, UIUX-phone-code-READY Q5); its code's text goes only to the field.
+  # VisionKit's Swift interface links Vision (its barcode symbologies) and the Accelerate overlay with it
+  /System/Library/Frameworks/VisionKit.framework/VisionKit
+  /System/Library/Frameworks/Vision.framework/Vision /usr/lib/swift/libswiftAccelerate.dylib
   /usr/lib/libSystem.B.dylib /usr/lib/libobjc.A.dylib
   /usr/lib/swift/libswiftCore.dylib /usr/lib/swift/libswiftCoreFoundation.dylib /usr/lib/swift/libswiftCoreImage.dylib
   /usr/lib/swift/libswiftDispatch.dylib /usr/lib/swift/libswiftMetal.dylib /usr/lib/swift/libswiftOSLog.dylib

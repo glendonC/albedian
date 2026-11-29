@@ -432,6 +432,25 @@ final class CompanionModel {
 
     func changeAddress() { screen = .pairing }
 
+    /// scan-code-m (UIUX-phone-code-READY Q5): Apple's scanner over Connect, from "Scan code" until a code makes a
+    /// pairing address or Back.
+    var scanning = false
+
+    func scanCode() { scanning = true }
+
+    /// The codes the scanner read: the first whose text makes a pairing address closes the scanner, goes whole into the
+    /// field and connects as Connect's press does (the bound, the health answer before anything is kept, the refused line
+    /// with the address left in the field); any other code does nothing and the scanner goes on.
+    func scanned(_ payloads: [String?]) {
+        guard scanning, let text = ScanCode.firstFieldText(in: payloads) else { return }
+        scanning = false
+        typedAddress = text
+        useTypedAddress()
+    }
+
+    /// Back over the scanner: Connect as it was.
+    func closeScanner() { scanning = false }
+
     /// firstuse-connect-one: "Connect laptop" on Aim opens Connect.
     func connectFromAim() {
         connectingFromAim = true
@@ -750,6 +769,14 @@ final class CompanionModel {
             exposureSec = 1.1
             exposureBegan = Date()
             standInElapsedSec = 0.6
+            return
+        }
+        // `-AlbedianScannedCode <text>`: Connect from Aim with the scanner open, handed that text as the scanner hands a
+        // code's text over (scan-code-m), since the simulator has no scanner. A stand-in, never a reading
+        if let index = args.firstIndex(of: "-AlbedianScannedCode"), args.indices.contains(index + 1) {
+            connectFromAim()
+            scanning = true
+            scanned([args[index + 1]])
             return
         }
         if let index = args.firstIndex(of: "-AlbedianOpen"), args.indices.contains(index + 1) {
