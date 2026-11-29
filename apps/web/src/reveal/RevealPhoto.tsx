@@ -46,6 +46,8 @@ import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
 
 /** How long Real sky takes to dissolve in or out: the motion record's view change (reveal.css .real-sky). */
 export const REAL_SKY_FADE_MS = MOTION_TOKENS.viewMs;
+/** reduce-motion-start-one: the flight's sky comes in over the photo on the record's one dissolve (270 ms ease-in-out). */
+const REDUCED_START_DISSOLVE = 'opacity var(--look-mo-dur-dissolve) var(--look-mo-ease-dissolve)';
 /** The star card's lines, top to foot (motion.css staggers them): top, name, sub, numbers, source, actions, notes. */
 const STAR_CARD_LINES = 7;
 // How long the reveal is arriving: its marks' span, then the status, In this photo and Ask out loud, 20 ms apart (the
@@ -542,6 +544,18 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // realsky-points-one: whether Real sky draws the glow with the catalog's stars, and whether the flight's own stars have drawn
   const [pointsShown, setPointsShown] = useState(false);
   const [flightStarsDrawn, setFlightStarsDrawn] = useState(false);
+  // reduce-motion-start-one (DECIDED-BY-LEAD 29 Nov 16:45 and 17:00; MOTION-READY-web.md lines 28 and 95, REQ-DSA-2.1):
+  // under Reduce Motion Go there is one dissolve from the photo to the sky. The flight's stars' canvas is opaque from its
+  // mount and the dome draws with no fade of its own (the photo cut to black, then the sky cut in), so the flight's
+  // layers stand clear over the photo until their sky first draws, the dome or the stars, then come in on the record's
+  // dissolve; once in they stay in while they stand, and they start clear again whenever they mount again
+  const reducedStart = session.reducedMotion === true;
+  const flightLayersOn = there && !originalPixels;
+  const [flightSkyIn, setFlightSkyIn] = useState(false);
+  useEffect(() => {
+    if (!flightLayersOn) setFlightSkyIn(false);
+    else if (domeDrawn || flightStarsDrawn) setFlightSkyIn(true);
+  }, [flightLayersOn, domeDrawn, flightStarsDrawn]);
   // flight-sky-line-state-one (DECIDED-BY-LEAD 21:56): in flight, the line of whichever sky is drawn
   const flightSkyKind = flightSkyLineOf({ steering: steering || approaching, glowDrawn, domeDrawn, photographDrawn: skyDrawn, glowFailed });
   const flightResidual = flightSkyKind === 'photograph' && session.observationSolution ? realSkyResidualArcmin(session.observationSolution) : null;
@@ -1463,7 +1477,16 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {skyMounted && !originalPixels && !earthOnly && <RealSkyLayer session={framed} rect={frame} viewportWidthPx={viewW} viewportHeightPx={viewH} leaving={!skyShown} onDrawn={setSkyDrawn} onGlowDrawn={setGlowDrawn} onGlowFailed={setGlowFailed} onPointsShown={setPointsShown} flightStarsDrawn={there && flightStarsDrawn} phone={phone} there={there} readoutTopPx={phone && there ? readoutTopPx : null} shift={arrivalMove} />}
       {/* go-there-through-one F2 (FIELD's break at the laptop, 27 Nov): a drag takes the steering on the laptop as on the
           phone, the flight flying on its own (onTakeSteering) or resting with no star ahead (onDragSky) */}
-      {there && !originalPixels && <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />}
+      {/* reduce-motion-start-one: the flight's layers in one box, which only Reduce Motion fades */}
+      {flightLayersOn && (
+        <div
+          data-testid="flight-layers"
+          {...(reducedStart ? { 'data-sky-in': flightSkyIn ? 'true' : 'false' } : {})}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : {}) }}
+        >
+          <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />
+        </div>
+      )}
       {rect && <PhotoCorners rect={rect} />}
 
       {leader.mounted && leaderShape && !earthOnly && (
