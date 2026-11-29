@@ -1,34 +1,72 @@
 # Albedian and Kiro
 
-This page records what Kiro did on Albedian, and what was done before Kiro led, so neither is presented as the
-other. Every claim names its file, commit or verdict. Paths under `.lead/` and `.claude/` are the lead's local
-working files: git ignores them, so they are named here in code spans and are not in the repository.
+Albedian's first version was committed from Kiro's agent on 31 October, in a session of 601 messages and 107 model
+requests; a ledger of that day credits the first drafts of the steering, five of the specs and four of the hooks to
+another agent writing in Kiro's format, and a Kiro session with tightening them. The twelve specs in `.kiro/`, eight
+of them from the first version, hold the build's tasks; its steering and hooks are the project's rules; Kiro's custom
+auditor agent set the checks the later audits followed; and from 10 November 07:40 to 11 November 07:58 Kiro led the
+whole build. This page says what Kiro did, from which record, and what other tools did, so neither is presented as
+the other.
 
-Everything under `.kiro/` is tracked: `.gitignore` names no path there, as the Kiroween rules ask, so a settings
-file Kiro writes there (such as `.kiro/settings/mcp.json`) must hold no key, token or password when it is committed.
+Records this page cites: git (every commit named here is on `main`); `.kiro/`, tracked whole (`.gitignore` names no
+path there, as the Kiroween rules ask, so a settings file Kiro writes there must hold no key, token or password when
+it is committed); Kiro's own agent logs on the build machine
+(`~/Library/Application Support/Kiro/logs/<window>/window1/exthost/kiro.kiroAgent/`), counted by event and day and
+never read for a chat's words; and the lead's local work files under `.lead/`. The agent logs and `.lead/` are not in
+the repository (git ignores `.lead/`), so they are named here in code spans.
 
-## Before Kiro led (to 2026-11-09)
+## Kiro and the first version (31 October and 2 November)
+- Kiro's agent log of the window opened at 12:13 on 31 October shows it working in this repository that afternoon:
+  601 messages, 107 model requests, 58 terminal commands, the steering loaded as many times as it made requests, and
+  10 hook runs (the camera property tests twice, the science fixtures once, the docs links seven times). Its terminal
+  ran `git commit` 6 times between 14:00 and 15:00, once between 15:00 and 16:00 and 4 times between 17:00 and
+  18:00; `main`'s 11 commits of that day fall 6, 1 and 4 in those same hours.
+- Those commits are the first version: `d22a79097` (the monorepo: contracts, packages, services and the web app),
+  `693196695` (`.kiro/`: eight specs with requirements, design and tasks; five steering files; five hooks;
+  `.kiro/agents/organization.json`), then the tests, the docs and the first engines.
+- A ledger written that day (`docs/internal/kiro-contributions.md`, a folder the same afternoon's commit `f1c9eaf1e`
+  put outside git, so a judge cannot open it) credits the first drafts of the steering, five of the specs and four of
+  the hooks to the Antigravity agent, writing in Kiro's schema, and records one Kiro IDE session that tightened two
+  specs and two steering files, added properties and property tests, and added the fifth hook,
+  `pre-release-audit.kiro.hook`. No record names the tool that wrote the code of `d22a79097`.
+- On 2 November the same log shows 37 messages and 7 model requests between 10:00 and 11:00, with 3 `git commit`:
+  that morning's three commits (`4fc94ec51`, `2a1d0980a`, `cd6f7733b`, the spatial observatory).
 
-- The `.kiro/` folder (8 specs with requirements, design and tasks; 5 steering files; 5 hooks in the
-  `.kiro.hook` format; `.kiro/agents/organization.json`) was added in commit `69319669` on 2026-10-31 and edited
-  by lane commits `36decdc8`, `42388821` and `b622d83e` on 2026-11-06. This page does not claim which tool
-  wrote those files.
-- From 2026-11-04 to 2026-11-09 the code was written by Claude Code sessions: one lead and lanes (solver, render,
-  audio, language, integrity, platform, data, experience, hud, and an auditor lane), each in its own git
-  worktree, landing one audited unit per commit on `main`. Main was `a3f27a38` when Kiro took over.
+## The specs: the record to the end
+- `.kiro/specs/` holds 12 specs in Kiro's form: requirements in SHALL form, a design, and tasks linked back to the
+  requirements. Eight came in the first version on 31 October. Kiro wrote `predicted-sky-for-every-upload` and the
+  requirements of `ios-capture-companion` on 10 and 11 November (committed in `dcdbd65d`); the Claude Code sessions
+  added that spec's design and tasks (`ff8f2630`, that evening) and the specs `upload-jobs` and
+  `restoration-for-every-upload` the same day (`4a12e6f6`, `b59ae181`).
+- A unit with a task ticks it in its own commit. On `main` at `943fa2458`, counting every box in the 12 `tasks.md`
+  files, 111 tasks are ticked and 7 open, 6 of them in `ios-capture-companion`, and 111 commits touch a `tasks.md`:
+  30 ticks came in the first version, 1 on 10 and 11 November, and 80 since 12 November, in the Claude Code lanes'
+  unit commits. `pnpm verify:docs`, one of CI's gates, fails if any spec lacks its requirements, design or tasks.
+- The specs name their properties, and the tests carry them: on `main` at `943fa2458`, 96 TypeScript files use
+  fast-check and 111 Python files use Hypothesis.
 
-## What Kiro did (2026-11-10)
+## Steering and hooks, still in force
+- Five steering files: two always included (`product-vision.md`; `scientific-integrity.md`, the four evidence classes
+  and the rule that nothing predicted or simulated is ever called observed) and three by file match
+  (`architecture-contracts.md` for `packages/**`, `design-motion.md` for `apps/web/**`, `testing-pbt.md` for tests).
+  Kiro's logs show the steering loaded 4,285 times, as many as its model requests.
+- Five hooks in Kiro's `.kiro.hook` form: four on file edits (the contract and evidence tests; the camera and
+  navigation property tests; the science fixtures; the docs and spec links) and one by hand before a release. In
+  Kiro they ran 28 times: 10 on 31 October, 3 on 10 November and 15 on 11 November. The hook named "Verify Domain
+  Contracts & Schema Parity" runs only the TypeScript contract and evidence tests on an edit to their `.ts` files, so
+  the check of both languages against one shared fixture is run by hand.
 
-Kiro ran as the lead in the Kiro IDE on a Claude model, from the handoff prompt `.lead/prompts/kiro-lead.md`. It
-finished the seven units the Claude Code lanes had left committed but not landed.
-
-### Custom agent: the independent auditor
-- `.kiro/agents/albedian-auditor.md`, made with Kiro's custom agent creator. It audits one lane commit with no
-  stake in it: patch checksum and patch-id, tests first, mutants, property seeds, evidence labels, fabrication,
-  trip privacy, dashes and conventions, contract parity and security, then writes a PASS or FAIL verdict.
-- It wrote 21 verdicts, several at once, each in its own detached audit worktree (`.lead/kiro/verdicts/`).
-  Twice it refused to start because the lead's request named a commit hash that did not exist; the lead had
-  typed the hash instead of copying it from git output.
+## The custom agent: the independent auditor
+- `.kiro/agents/albedian-auditor.md`, made with Kiro's custom agent creator (`db972af7`). It audits one lane commit
+  with no stake in it: patch checksum and patch-id, tests first, mutants, property seeds, evidence labels,
+  fabrication, trip privacy, dashes and conventions, contract parity and security, then writes a PASS or FAIL verdict.
+- In Kiro it wrote 21 verdicts on 10 November on 7 pieces of work, 14 of them fails, several at once, each in its own
+  detached audit worktree, and 7 more on 11 November before the hand-over (`.lead/kiro/verdicts/`); Kiro's logs
+  show 2,213 and 1,694 custom agent tool choices those two days. Twice it refused to start because the lead's
+  request named a commit hash that did not exist; the lead had typed the hash instead of copying it from git output.
+- The later audits were made by Claude Code audit lanes from that file: the audit lane's brief of 13 November begins
+  "`.kiro/agents/albedian-auditor.md`: your role, the ten checks, the shell rules and the verdict format. Follow it."
+  (`.lead/briefs/AUDIT.md`), and 60 of the 902 verdict files on 29 November name it.
 
 | Unit | Verdicts | What the auditor caught |
 |---|---|---|
@@ -40,12 +78,18 @@ finished the seven units the Claude Code lanes had left committed but not landed
 | solver 10l | FAIL x4, PASS | The noise floor fell on stacked and colour images (real clip detections 129 to 1,214); a zero MAD fallback below the old one; injected test stars scaled to one noise and found against another (an SNR 18 star read 5,102 sigma) |
 | audio 15 | FAIL x4, PASS | A star note played with Music set to Off; then while the music was unavailable; then a note in a silence was cut at full level; then the doc misstated the output route's level |
 
+## The days Kiro led (10 November 07:40 to 11 November 07:58)
+
+Kiro ran as the lead in the Kiro IDE on a Claude model, from the handoff prompt `.lead/prompts/kiro-lead.md`: 2,435
+model requests and 1,667 commands on the 10th, 1,734 and 1,224 on the 11th. It finished the seven units the Claude
+Code lanes had left committed but not landed, then wrote a new spec and built its first parts.
+
 ### Fixes
 - Kiro general task agents, one per lane worktree and run in parallel, wrote the first fixes from the shared
   brief `.lead/kiro/FIX_BRIEF.md` and the failing verdict: render 14b v2, hud 5b v4, language 6b v2 and v3,
   solver 10l v2 and v3, audio 15 v2 and v3.
 - The lead wrote experience 9m v2 and v3, solver 10l v4 and v5, and audio 15 v4 and v5, each tests first.
-- A fresh auditor checked every fix; the lead never audited its own.
+- A fresh auditor checked every fix, until all 7 passed; the lead never audited its own.
 
 ### Landed on main by Kiro, all pushed
 | Commit | Unit | Written by | Kiro's part |
@@ -58,21 +102,20 @@ finished the seven units the Claude Code lanes had left committed but not landed
 | `51bcc3df` | language 6b | language lane, then Kiro fix agents | audits, two fixes, gates, landed |
 | `000c4b3b` | solver 10l | solver lane, then Kiro fix agents and the lead | audits, four fixes, gates, landed |
 | `2d49b447` | audio 15 | audio lane, then Kiro fix agents and the lead | audits, four fixes, gates, landed |
+| `db972af7` | this write-up and the auditor agent | the Kiro lead | written, docs and contract checks, landed |
+| `eeab4d15` | sky-2 (below) | a Kiro builder agent | audit, gates, landed |
+| `cd10d044` | sky-1 (below) | a Kiro builder, then a Kiro fix agent | audits, fix, gates, landed |
+| `dcdbd65d` | the predicted-sky and iOS companion specs, and this record | the Kiro lead | written, landed |
 
-Every landing ran all six gates on the lane commit through `.lead/locked_gates.zsh`, then the combined commits on
-a scratch worktree (`.lead/kiro/land_batch.zsh`), and landed only when main's tree equalled the scratch tree.
-
-### Spec
-- `.kiro/specs/ios-capture-companion/requirements.md` (a draft, committed 2026-11-11, still waiting for the owner's
-  yes): a native iOS app for aiming and capture that records where the phone pointed as a solver hint, never as
-  evidence, with property tests derived from the requirements.
-
-## What Kiro did (2026-11-10 evening to 2026-11-11)
-
-After the owner decided that every photo or clip must get a sky, visible stars or not, Kiro wrote a spec and built
-it with sub-agents, each unit in its own worktree, tests first, audited by a fresh `albedian-auditor`.
+Every lane unit's landing ran all six gates on the lane commit through `.lead/locked_gates.zsh`, then the combined
+commits on a scratch worktree (`.lead/kiro/land_batch.zsh`), and landed only when main's tree equalled the scratch
+tree.
 
 ### Spec: `.kiro/specs/predicted-sky-for-every-upload/`
+After the owner decided that every photo or clip must get a sky, visible stars or not, Kiro wrote a spec and built
+its first parts with sub-agents, each unit in its own worktree, tests first, audited by a fresh `albedian-auditor`;
+its agents wrote the first version of every unit below; Kiro landed two, three more were finished after
+the hand-over, and one is still open.
 - `requirements.md` (REQ-SKY-1 to 7, with properties P-SKY-1 to 9 derived from them), `design.md` and `tasks.md`,
   written by the Kiro lead from three Kiro `context-gatherer` analyses of the upload path, the horizon solver and the
   solution contract, and the web display.
@@ -80,25 +123,47 @@ it with sub-agents, each unit in its own worktree, tests first, audited by a fre
   the photo from an approximate pose with its uncertainty (`predicted`, solution `approximate`); exact
   `catalog_matched` only through the unchanged held-out verification.
 
-### Units
-| Unit | Written by | Audits | State |
+| Unit | Written by | Audits in Kiro's session | State |
 |---|---|---|---|
 | sky-2, predicted sky for every upload with a recorded time and place | Kiro builder agent | PASS | landed `eeab4d15` |
 | sky-1, the pose estimate contract (TS and Python) | Kiro builder, then a Kiro fix agent | FAIL, PASS | landed `cd10d044` |
-| sky-3, the head-worn Moon pose | Kiro builder, amended three times on the lead's decisions | not yet | branch `kiro/sky` |
-| sky-5, the web display of the layers | Kiro builder, then Kiro fix agents | FAIL | branch `kiro/sky-web`, fixed, re-audit next |
-| solver-10k, tile catalog in the triangle search | Kiro builder, then Kiro fix agents | FAIL, FAIL | split: the tile pass kept for 10k-b |
-| solver-10k-a, the pinned search made fast | Kiro fix agent | FAIL (non-finite input crash, a timing flake) | fixed on branch `claude/lane-solver-bf963f`, re-audit next |
+| sky-3, the head-worn Moon pose | Kiro builder, amended three times on the lead's decisions, then Claude Code fix agents | not yet | landed `0a65da83` on 2026-11-11, after later audits (below) |
+| sky-5, the web display of the layers | Kiro builder, then Kiro fix agents, then Claude Code fix agents | FAIL | landed `9b0778c7` on 2026-11-11, after later audits (below) |
+| solver-10k, tile catalog in the triangle search | Kiro builder, then Kiro fix agents | FAIL, FAIL | split: the tile pass kept for 10k-b, still open (`docs/science/PHONE_PHOTO_BENCHMARK.md`) |
+| solver-10k-a, the pinned search made fast | Kiro fix agent, then Claude Code fix agents | FAIL (non-finite input crash, a timing flake) | landed `f5da344c` on 2026-11-11, after later audits (below) |
 
-- What the auditors caught: a calibrated tile-pass solution naming stars 62 to 80 deg outside the field, through
+- After Kiro's record of these units was written (`dcdbd65d`, 2026-11-11 07:56), a Claude Code lead took over from
+  the Kiro lead's checkpoint (08:56). Three units were then audited again, and their last versions (sky-3's fifth,
+  sky-5's fourth, solver-10k-a's third and fourth) were written by that lead's Claude Code fix agents; then they
+  landed: sky-3 after a FAIL and a PASS on its fifth version, sky-5 after a FAIL and a PASS, solver-10k-a after two
+  FAILs and a PASS. Those verdicts (`.lead/kiro/verdicts/`) name Claude Code sub-agents and audit lanes as their
+  auditors, so this page does not count those audits or fixes as Kiro's. The spec's `tasks.md` records each landing.
+- What Kiro's auditors caught: a calibrated tile-pass solution naming stars 62 to 80 deg outside the field, through
   radial terms that folded over (solver-10k); then wrong stars inside the field from fits pushed to the distortion
   bound (solver-10k v3); a catalog-backed predicted finding with a pixel detection that no test would have refused
   (sky-1); a clip gate keyed on a clock the stage never followed, and "too few stars" said of photos with many
   (sky-5); a NaN detection that crashed the fast search where main returned a solution (solver-10k-a).
 - The real case, the owner's newest head-worn clip, counts only: before, `unresolved` with 146 pixel-only
-  detections; with sky-2 on main, `predicted_only` with 65 predicted findings; with sky-3 (not yet landed),
-  `approximate`, lined up from the Moon 3.30 s into the clip, within about 9 degrees near the Moon.
+  detections; with sky-2 on main, `predicted_only` with 65 predicted findings; with sky-3 (then on its branch, landed
+  later that day as `0a65da83`), `approximate`, lined up from the Moon 3.30 s into the clip, within about 9 degrees
+  near the Moon.
 
-### Not done yet
+### Spec: `.kiro/specs/ios-capture-companion/`
+- `requirements.md` (committed 2026-11-11 as a draft; the owner confirmed it as the scope later that day, task 0 of
+  the spec's `tasks.md`): a native iOS app for aiming and capture that records where the phone pointed as a solver
+  hint, never as evidence, with property tests derived from the requirements.
+
+### Not done in these sessions
 - Steering that carries the owner's rules (no trip data, no dashes, commit conventions), hooks for the checks
-  run by hand (dash, trip, contract parity, a unit ready report), MCP for CI runs, and the Kiro CLI.
+  run by hand (dash, trip, contract parity, a unit ready report), MCP for CI runs, and the Kiro CLI. None of the
+  first three is in `.kiro/` on main at `943fa2458`: it holds the same five steering files and five hooks, by name,
+  as on 2026-10-31, and no MCP settings.
+
+## The rest of the build
+On 3 November the records show Kiro idle (its agent logs show no request from 3 November until 10 November) and do
+not establish which tool made that day's 23 commits. From 4 to 9 November, and again from 11 November 08:56 to the
+freeze, the code was written by Claude Code sessions, a lead and lanes, a unit with a task ticking it in these specs;
+from 13 November the owner's Google Antigravity agent also worked on the repository at times (`.lead/STATE.md`, 13
+and 18 November). The iOS companion was built from 13 November in `apps/ios` by a Claude Code lane and has been built
+and tested only in the iOS Simulator and in tests on the Mac, never on an iPhone (`apps/ios/README.md`: "builds are
+for the simulator only").
