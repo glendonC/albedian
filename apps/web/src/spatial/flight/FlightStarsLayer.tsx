@@ -695,6 +695,12 @@ export const FlightStarsLayer: React.FC<{
           const { yawRad, pitchRad } = orbitAngles(drag, dt, viewportWidthPx, viewportHeightPx);
           ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, pitchRad));
         }
+        // floor-turn-key-one (MOTION's stack-measure.md item 2, DECIDED-BY-LEAD 29 Nov; UIUX F6): standing at the floor
+        // (as the last frame found it) the keys go round the star as the drag does there, at their own steady rate, the
+        // look and the distance held; away from the floor they turn as before
+        const keysRound = star !== null && atFloor.current && (keys.yawRadPerS !== 0 || keys.pitchRadPerS !== 0);
+        if (keysRound && star) ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, keys.yawRadPerS * dt, keys.pitchRadPerS * dt));
+        const keysTurn = keysRound ? { yawRadPerS: 0, pitchRadPerS: 0 } : keys;
         // floor-alive-one (MOTION's go-there-through-numbers.md number 2; SPATIAL's defaults, DECIDED-BY-LEAD 27 Nov 22:20):
         // at the floor of a flight resting there on its own (no hand on it, the steering not taken, not under Reduce
         // Motion) the camera goes slowly round the star, the look held on it, the sky sliding left, by the share the brake
@@ -714,8 +720,10 @@ export const FlightStarsLayer: React.FC<{
             standing = true;
           }
         }
-        const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keys : input, dt, star, tau.current);
-        layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)}`);
+        const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keysTurn : input, dt, star, tau.current);
+        // (floor-turn-key-one: the camera's place last, so a take or a test can measure the way round the star)
+        const p = next.positionPc;
+        layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)} ${p[0].toExponential(12)} ${p[1].toExponential(12)} ${p[2].toExponential(12)}`);
         atFloor.current = star !== null && next.distancePc <= next.floorPc * HOVER_WITHIN_FLOORS;
         // go-there-through-one: while it flies on its own the layer says so, and when it stands at the floor
         if (steeringNow) layerEl.current?.removeAttribute('data-autopilot');
@@ -724,7 +732,8 @@ export const FlightStarsLayer: React.FC<{
         const chase = capLead(followRows(chaseFrom, next.rows, dt, { reduced: reducedRef.current }), next.rows, maxLeadRad(viewportWidthPx, pxPerRad));
         // floor-alive-one with UIUX's F4 (UIUX-flight-READY.md, ruled 19:25 and 19:37): the speed line tells the truth while
         // the camera goes round the star at the floor, so the frame's speed there is the whole way it flew, the orbit's with it
-        const floorOrbited = own && floorWeight.current > 0 && dt > 0;
+        // (and while the keys go round it there, floor-turn-key-one)
+        const floorOrbited = ((own && floorWeight.current > 0) || keysRound) && dt > 0;
         const flownPcPerS = standing ? 0 : floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
         if (dt > 0) standing = false;
         const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };

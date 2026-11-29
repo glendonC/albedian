@@ -2208,6 +2208,18 @@ describe('the second hint: drag to look around', () => {
     expect(q(HINT)!.textContent).toBe('Drag to look around.');
   });
 
+  // floor-turn-key-one (UIUX-flight-READY.md F6, ruled 05:32 on 29 Nov): at the floor a key goes round the star as the
+  // drag does, so the laptop's lines join in S3's words; away from it S3's five lines stand
+  it('joins the laptop\'s lines at the floor as Drag or arrow keys: orbit and the star\'s name, S3\'s five away from it (F6)', () => {
+    showAtFloor({ flight });
+    const sky = q('[data-testid="flight-sky"]')!;
+    act(() => {
+      sky.dispatchEvent(new MouseEvent('pointerdown', { clientX: 400, clientY: 300 }));
+      sky.dispatchEvent(new MouseEvent('pointerup', { clientX: 400, clientY: 300 }));
+    });
+    expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toEqual(['W and S: faster and slower', 'Drag or arrow keys: orbit Rigel', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
+  });
+
   it('changes the steering lines and the hint in the frame Fly on your own changes the drag (S4)', () => {
     showAtFloor({ flight });
     const sky = q('[data-testid="flight-sky"]')!;
@@ -2215,7 +2227,8 @@ describe('the second hint: drag to look around', () => {
       sky.dispatchEvent(new MouseEvent('pointerdown', { clientX: 400, clientY: 300 }));
       sky.dispatchEvent(new MouseEvent('pointerup', { clientX: 400, clientY: 300 }));
     });
-    expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toContain('Drag: orbit Rigel');
+    // (at the floor the drag's line is F6's joined one, floor-turn-key-one)
+    expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toContain('Drag or arrow keys: orbit Rigel');
     expect(q(HINT)!.textContent).toBe('Drag to orbit Rigel.');
     show(atRest(), { flight, freeFlight: true });
     expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toEqual(['W and S: faster and slower', 'Drag or arrow keys: turn', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
@@ -2272,7 +2285,8 @@ describe('the second hint: drag to look around', () => {
     expect(autopilotOf()).toBe(seconds === null ? 'floor' : seconds === 0 ? null : 'approach');
     expect(steerLines()).toEqual([]);
     mouseDrag();
-    expect(steerLines()).toContain('Drag: orbit Rigel');
+    // (at the floor the drag's line is F6's joined one, floor-turn-key-one)
+    expect(steerLines()).toContain(seconds === null ? 'Drag or arrow keys: orbit Rigel' : 'Drag: orbit Rigel');
     expect(q('[data-testid="flight-sky"]')!.getAttribute('data-steering')).toBe('true');
   });
 

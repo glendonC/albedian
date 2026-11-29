@@ -11,7 +11,13 @@ import { readoutDistance, readoutFigures } from './nearStar.js';
 
 /** Where steering starts: one light year a second [proposed: the record names no starting speed]. */
 export const STEER_START_SPEED_PC_S = 1 / 3.261563777;
-/** The arrow keys' turn rate, radians per second [proposed]. */
+/**
+ * The arrow keys' turn rate, radians per second, and at the floor their rate round the star (floor-turn-key-one).
+ * [verified] by MOTION's measure (`.lead/kiro/inbox/done/MOTION-key-turn-NOTE.md`, 29 Nov; the lead kept the number at
+ * 16:30): on the laptop on rp-b-01 it sweeps 0.518 of the window's width a second, a little above the owner's
+ * reference's fastest sustained second (0.445); the reference's faster moves are swings of under half a second at a
+ * brake, which a held key never is.
+ */
 export const STEER_KEY_TURN_RAD_S = 0.6;
 /** How far a drag turns, radians per CSS pixel [proposed]. */
 export const STEER_DRAG_RAD_PER_PX = 0.003;
@@ -49,10 +55,13 @@ export const STEER_LINES = ['W and S: faster and slower', 'Drag or arrow keys: t
 /**
  * phone-orbit-one's words (UIUX-flight-READY.md S1 to S7, DECIDED-BY-LEAD 11:58 and 12:09 on 27 Nov): in a flight to a
  * star a drag goes round the star, so the laptop's drag and keys get a line each, the drag's naming the star (S3).
- * `starName` is the readout's own name in a flight to a star, null in free flight.
+ * `starName` is the readout's own name in a flight to a star, null in free flight. floor-turn-key-one (F6, ruled 05:32 on
+ * 29 Nov): `atFloor`, the flight standing at the star's floor, where the keys go round the star as the drag does, so the
+ * two lines join in S3's words as S4 joins them; away from the floor S3's five lines stand.
  */
-export function steerLines(starName: string | null): readonly string[] {
+export function steerLines(starName: string | null, atFloor = false): readonly string[] {
   if (starName === null) return STEER_LINES;
+  if (atFloor) return ['W and S: faster and slower', `Drag or arrow keys: orbit ${starName}`, 'Press the sky: autopilot again', 'Esc: Back to Moment'];
   return ['W and S: faster and slower', `Drag: orbit ${starName}`, 'Arrow keys: turn', 'Press the sky: autopilot again', 'Esc: Back to Moment'];
 }
 

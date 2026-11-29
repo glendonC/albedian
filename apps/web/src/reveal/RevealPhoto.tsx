@@ -1279,7 +1279,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               )}
               {/* While steering, D26 item 6's plain lines at 13 px, ink 66 percent */}
               {steering &&
-                steerLines(flownStarName).map((line) => (
+                steerLines(flownStarName, steered?.atFloor === true).map((line) => (
                   <p key={line} className="reveal-status__line" data-testid="steer-line" style={{ fontSize: 13, color: 'rgba(244, 243, 239, 0.66)' }}>
                     {line}
                   </p>
