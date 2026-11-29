@@ -12,9 +12,6 @@ It answers browser pages only from the web app's own origins: those in `ALBEDIAN
 http://127.0.0.1:5173. A preflight from any other origin is refused, and a POST, PUT, PATCH or DELETE that
 carries any other Origin is answered 403 before a route runs. A request with no Origin header passes.
 
-Discover scans only the folders the app is built with (`create_app(media_folders=...)`, by default
-data/uploads, apps/web/public and data/artifacts in this repository), and returns paths relative to them.
-
 Every route has a body limit in `BODY_LIMITS`, and a body over it is answered 413 with one plain sentence before
 more than the limit reaches the route: a Content-Length over the limit is refused before any byte is read, and
 the bytes are counted as they arrive, so a body with no Content-Length, a false one or chunked transfer is refused
@@ -59,7 +56,6 @@ from services.media.playback_jobs import PLAYBACK_COPY_KIND
 from services.ingest.runner import register_default_kind, runner_for
 from services.ingest.router import get_ingest_store
 from services.ingest.router import router as ingest_router
-from services.media.router import DEFAULT_MEDIA_FOLDERS, MediaFolders
 from services.media.router import router as media_router
 from services.science.catalog import (
     ALL_SKY_CATALOG_STARS,
@@ -211,7 +207,6 @@ BODY_LIMITS: dict[str, int | None] = {
     "/api/science/solve-horizon": 4 * MIB,
     # Largest measured body 130 bytes
     "/api/science/ephemeris": BODY_LIMIT_FLOOR,
-    "/api/media/discover": 0,
     # A RestoreRequest: its kind and an exposure, under 64 bytes of JSON (services/contracts/media.py)
     "/api/media/{sha256}/restore": BODY_LIMIT_FLOOR,
     "/api/media/{sha256}/variants": 0,
@@ -507,14 +502,13 @@ def get_health(request: Request) -> dict[str, Any]:
 def create_app(
     cors_origins: Sequence[str] | None = None,
     trusted_hosts: Sequence[str] | None = None,
-    media_folders: MediaFolders | None = None,
 ) -> FastAPI:
     """Build the API: the Host check first, then CORS, then the foreign-origin guard, then the body limits, then
     JSON compression, then the health, science, media, voice and ingest routes.
 
     `cors_origins` replaces ALBEDIAN_CORS_ORIGINS and `trusted_hosts` replaces ALBEDIAN_TRUSTED_HOSTS, each over
-    its default; a wildcard or a malformed entry raises ValueError. `media_folders` replaces the folders discover
-    scans. A route with no row in BODY_LIMITS, or a row with no route, raises ValueError.
+    its default; a wildcard or a malformed entry raises ValueError. A route with no row in BODY_LIMITS, or a row
+    with no route, raises ValueError.
     """
     origins = allowed_origins(cors_origins)
     hosts = allowed_hosts(trusted_hosts)
@@ -553,8 +547,6 @@ def create_app(
         version="0.2.0",
         description="Deterministic scientific astrometry, astronomy-aware media restoration, and voice action validation.",
     )
-
-    app.state.media_folders = media_folders or DEFAULT_MEDIA_FOLDERS
 
     for domain_router in (health_router, science_router, media_router, voice_router, ingest_router, samples_router):
         app.include_router(domain_router)

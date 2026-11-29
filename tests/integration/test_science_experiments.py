@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 import hashlib
+import json
 import math
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from hypothesis import given, settings, strategies as st
@@ -26,6 +28,7 @@ import pytest
 from scipy import ndimage
 
 from services.api import app
+from services.media.discovery import discover_uploaded_media_report
 from services.science.catalog import (
     ALL_SKY_CATALOG_STARS,
     CONSTELLATION_EDGES,
@@ -699,13 +702,21 @@ def test_fastapi_endpoints() -> None:
         assert len(vc_data.get("scientificExplanation", "")) > 20
 
 
+def owner_media_discovered() -> dict:
+    """Discovery's report over the owner's clips in data/uploads, which are not in git, as JSON: what
+    GET /api/media/discover served until discover-route-away-one took it away."""
+    root = Path(__file__).resolve().parents[2]
+    items, skipped = discover_uploaded_media_report(
+        uploads_dir=root / "data" / "uploads", public_dir=root / "apps" / "web" / "public", artifacts_dir=root / "data" / "artifacts"
+    )
+    body = {"count": len(items), "items": [item.to_contract_dict() for item in items], "skipped": skipped}
+    return json.loads(json.dumps(body, allow_nan=False))
+
+
 @pytest.mark.owner_media
 def test_media_discovery_reads_the_owners_clips_without_hardcoded_filenames() -> None:
-    """GET /api/media/discover over the owner's clips in data/uploads, which are not in git."""
-    client = TestClient(app)
-    r_disc = client.get("/api/media/discover")
-    assert r_disc.status_code == 200
-    disc_data = r_disc.json()
+    """Discovery over the owner's clips in data/uploads, which are not in git."""
+    disc_data = owner_media_discovered()
     assert disc_data["count"] >= 3
     # Flags with fixed messages where a failing assert would print a clip's item, place or ephemerides
     listed, count = len(disc_data["items"]), disc_data["count"]

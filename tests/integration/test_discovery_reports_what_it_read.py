@@ -25,13 +25,10 @@ from pathlib import Path
 import re
 import subprocess
 
-from fastapi.testclient import TestClient
 import numpy as np
 from PIL import Image
 import pytest
 
-from services.api import app, create_app
-from services.media.router import MediaFolders
 from services.media import discovery
 from services.media.discovery import normalize_creation_utc
 from services.science.ephemeris import compute_solar_system_ephemerides
@@ -41,12 +38,21 @@ ROOT = Path(__file__).resolve().parents[2]
 SYNTHETIC_TAGS = {"location": "+30.0000-040.0000/", "com.apple.quicktime.creationdate": "2031-08-30T03:01:00Z"}
 
 
+def _listed(root: Path, public: Path, artifacts: Path) -> dict:
+    """Discovery's report over the uploads in `root`, as JSON: the count, each item's contract form and the files left
+    out with their reasons (what GET /api/media/discover served until discover-route-away-one took it away)."""
+    items, skipped = discovery.discover_uploaded_media_report(uploads_dir=root, public_dir=public, artifacts_dir=artifacts)
+    body = {"count": len(items), "items": [item.to_contract_dict() for item in items], "skipped": skipped}
+    return json.loads(json.dumps(body, allow_nan=False))
+
+
 def _discover(tmp_path: Path) -> dict:
-    # The scan folders are the app's; a request cannot name them (platform-6b)
-    folders = MediaFolders(uploads=tmp_path / "uploads", public=tmp_path / "public", artifacts=tmp_path / "artifacts")
-    response = TestClient(create_app(media_folders=folders)).get("/api/media/discover")
-    assert response.status_code == 200
-    return response.json()
+    return _listed(tmp_path / "uploads", tmp_path / "public", tmp_path / "artifacts")
+
+
+def _discover_owner_media() -> dict:
+    """The owner's clips in data/uploads, with the web app's renders and the experiment reports beside them."""
+    return _listed(ROOT / "data" / "uploads", ROOT / "apps" / "web" / "public", ROOT / "data" / "artifacts")
 
 
 def test_a_file_ffprobe_cannot_read_is_skipped_with_its_reason(tmp_path: Path) -> None:
@@ -146,7 +152,7 @@ def test_a_recorded_creationdate_is_the_capture_moment(tmp_path: Path, monkeypat
 
 @pytest.mark.owner_media("data/uploads")
 def test_real_clips_report_what_ffprobe_reads() -> None:
-    items = TestClient(app).get("/api/media/discover").json()["items"]
+    items = _discover_owner_media()["items"]
     # Each check below is a flag with a fixed message: a failing assert on an item or the list would print the
     # clips' names, places and capture times
     count = len(items)
@@ -395,7 +401,7 @@ def test_each_real_clip_solution_names_its_frames_time_and_moment(monkeypatch) -
         return real_solve(image, *args, **kwargs)
 
     monkeypatch.setattr(discovery, "solve_horizon_and_beacon_pose", spy_solve)
-    items = TestClient(app).get("/api/media/discover").json()["items"]
+    items = _discover_owner_media()["items"]
     # Flags with fixed messages: a failing assert on an item would print the clips' names, places and capture times
     solved = [item for item in items if item["observationSolution"] is not None]
     count = len(solved)

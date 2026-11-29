@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -23,6 +24,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -309,6 +311,15 @@ def beacon_clip(path: Path, creationdate: str) -> None:
     )
 
 
+@dataclass(frozen=True)
+class Folders:
+    """The three folders discovery reads: the uploads, the web app's public folder and the experiment artifacts."""
+
+    uploads: Path
+    public: Path
+    artifacts: Path
+
+
 REAL_POPEN = subprocess.Popen
 
 
@@ -320,16 +331,16 @@ def stop_own_child(child: subprocess.Popen) -> None:
 
 
 def discover_within_bound(folders: Any, after: threading.Event | None = None) -> Any:
-    """GET /api/media/discover, waited for within CHILD_BOUND_SEC by a thread of its own: a route that never answers
-    fails the test by an assertion instead of holding it, and leaves nothing running. With `after`, the wait counts
-    from when that event is set (within STANDIN_READY_SEC), so what the route was to start is known to have started.
+    """Discovery's report over `folders` as JSON (what GET /api/media/discover served until discover-route-away-one),
+    waited for within CHILD_BOUND_SEC by a thread of its own: discovery that never answers fails the test by an
+    assertion instead of holding it, and leaves nothing running. With `after`, the wait counts from when that event is
+    set (within STANDIN_READY_SEC), so what discovery was to start is known to have started.
 
     When the wait runs out, the helper refuses any further child (subprocess.Popen, which subprocess.run also uses, is
-    wrapped while the route runs), tells every guard discovery has running to end its group
+    wrapped while discovery runs), tells every guard discovery has running to end its group
     (discovery.abandon_running_children, which closes the pipe each guard watches, so no id is signalled), waits up to
     CHILD_BOUND_SEC more for the thread to end, and fails. The thread is a daemon, so even one that never ends does not
     hold the process at its exit."""
-    from services.api import create_app
     from services.media import discovery
 
     lock = threading.Lock()
@@ -340,14 +351,18 @@ def discover_within_bound(folders: Any, after: threading.Event | None = None) ->
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             with lock:
                 if gave_up.is_set():
-                    raise RuntimeError("the test stopped waiting for the route: no child is started")
+                    raise RuntimeError("the test stopped waiting for discovery: no child is started")
                 super().__init__(*args, **kwargs)
 
     outcome: dict[str, Any] = {}
 
     def ask() -> None:
         try:
-            outcome["response"] = TestClient(create_app(media_folders=folders)).get("/api/media/discover")
+            items, skipped = discovery.discover_uploaded_media_report(
+                uploads_dir=folders.uploads, public_dir=folders.public, artifacts_dir=folders.artifacts
+            )
+            body = {"count": len(items), "items": [item.to_contract_dict() for item in items], "skipped": skipped}
+            outcome["body"] = json.loads(json.dumps(body, allow_nan=False))
         except BaseException as exc:  # noqa: BLE001  handed to the test's own thread below
             outcome["error"] = exc
 
@@ -356,7 +371,7 @@ def discover_within_bound(folders: Any, after: threading.Event | None = None) ->
     try:
         worker.start()
         if after is not None:
-            assert after.wait(STANDIN_READY_SEC), f"what the route was to start had not started {STANDIN_READY_SEC:g} s on"
+            assert after.wait(STANDIN_READY_SEC), f"what discovery was to start had not started {STANDIN_READY_SEC:g} s on"
         worker.join(CHILD_BOUND_SEC)
         if worker.is_alive():
             with lock:
@@ -364,29 +379,26 @@ def discover_within_bound(folders: Any, after: threading.Event | None = None) ->
             ended_calls = discovery.abandon_running_children()
             worker.join(CHILD_BOUND_SEC)
             ended = "" if not worker.is_alive() else f"; its thread had not ended {CHILD_BOUND_SEC} s after that"
-            pytest.fail(f"GET /api/media/discover did not answer within {CHILD_BOUND_SEC} s; the test ended the "
+            pytest.fail(f"discovery did not answer within {CHILD_BOUND_SEC} s; the test ended the "
                         f"{ended_calls} call(s) discovery had running{ended}")
     finally:
         subprocess.Popen = real_popen  # type: ignore[misc]
     if "error" in outcome:
         raise outcome["error"]
-    return outcome["response"]
+    return outcome["body"]
 
 
-def test_the_discover_route_lists_clips_from_both_ends_of_the_calendar(tmp_path: Path) -> None:
+def test_discovery_lists_clips_from_both_ends_of_the_calendar(tmp_path: Path) -> None:
     """The frame discovery decodes lies a second after the start, so a clip recorded in the calendar's last second has
     no frame moment the calendar holds, and none is computed for a start outside 1800 to 2050; one recorded in 2050's
-    last second has a frame past the ephemeris, which the item says. Every clip is listed and the route answers."""
-    from services.media.router import MediaFolders
-
+    last second has a frame past the ephemeris, which the item says. Every clip is listed and discovery answers."""
     uploads = tmp_path / "uploads"
     uploads.mkdir()
     for index, (local, zone, _, _) in enumerate(DISCOVERY_EDGES):
         beacon_clip(uploads / f"clip{index}.mov", local + zone)
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
-    response = discover_within_bound(folders)
-    assert response.status_code == 200, response.text
-    items = {item["filename"]: item for item in response.json()["items"]}
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    body = discover_within_bound(folders)
+    items = {item["filename"]: item for item in body["items"]}
     assert len(items) == len(DISCOVERY_EDGES)
     for index, (_, _, utc, error) in enumerate(DISCOVERY_EDGES):
         item = items[f"clip{index}.mov"]
@@ -440,8 +452,6 @@ def test_each_call_site_starts_its_child_through_the_one_seam_with_the_time_limi
     one clip: a site with no limit, a limit of its own, or a child started some other way fails here at once, by an
     assertion that names the site. Afterwards discovery holds no child as running."""
     from services.media import discovery
-    from services.media.router import MediaFolders
-
     monkeypatch.setattr(discovery, "CHILD_TIME_LIMIT_SEC", ODD_LIMIT_SEC)
     monkeypatch.setattr(discovery, "_DISCOVERY_CACHE", {})
     real_seam = discovery._run_child
@@ -455,7 +465,7 @@ def test_each_call_site_starts_its_child_through_the_one_seam_with_the_time_limi
     uploads = tmp_path / "uploads"
     uploads.mkdir()
     beacon_clip(uploads / "one.mov", "2030-06-01T12:00:00Z")
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     try:
         answered: Any = discover_within_bound(folders)
     except Exception as exc:  # noqa: BLE001  each site is judged first, by name
@@ -465,8 +475,7 @@ def test_each_call_site_starts_its_child_through_the_one_seam_with_the_time_limi
         assert limits == [ODD_LIMIT_SEC], f"{site} started its child with {limits or 'no call through the seam'}"
     assert sorted(where for where, _ in seen) == sorted(CALL_SITES)
     assert not isinstance(answered, Exception), repr(answered)
-    assert answered.status_code == 200, answered.text
-    [item] = answered.json()["items"]
+    [item] = answered["items"]
     assert item["filename"] == "one.mov" and "decodeError" not in item
     assert discovery._RUNNING == {}
     assert subprocess.Popen is REAL_POPEN  # the helper put back what it wrapped
@@ -672,7 +681,7 @@ STANDIN_CASES = [*((site, 0.0, 0.0) for site in sorted(CALL_SITES)), ("the probe
 
 
 @pytest.mark.parametrize(("site", "start_delay", "plain_delay"), STANDIN_CASES)
-def test_a_child_of_discovery_that_never_answers_is_ended_with_its_group_and_the_route_answers(
+def test_a_child_of_discovery_that_never_answers_is_ended_with_its_group_and_discovery_answers(
         site: str, start_delay: float, plain_delay: float, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Discovery waits on each ffprobe and ffmpeg call no longer than its bound (here 2 s), then has the call's guard
     end the whole group, so the tool's own child is gone too; it lists the file with a plain reason that it could not
@@ -681,8 +690,6 @@ def test_a_child_of_discovery_that_never_answers_is_ended_with_its_group_and_the
     the call and started its child (discovery-standin-load-one): a stand-in that takes longer than the bound to start,
     as on a machine past a load of 45, is met all the same."""
     from services.media import discovery, guarded_call
-    from services.media.router import MediaFolders
-
     tool, when = CALL_SITES[site]
     calls = tmp_path / "calls.txt"
     standins = tmp_path / "standins"
@@ -694,11 +701,9 @@ def test_a_child_of_discovery_that_never_answers_is_ended_with_its_group_and_the
     beacon_clip(uploads / "plain.mov", "2030-06-01T12:00:01Z")
     monkeypatch.setenv("PATH", f"{standins}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(discovery, "CHILD_TIME_LIMIT_SEC", 2.0)
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     for attempt in (1, 2):
-        response = discover_within_bound(folders)
-        assert response.status_code == 200, response.text
-        body = response.json()
+        body = discover_within_bound(folders)
         items = {item["filename"]: item for item in body["items"]}
         assert items["plain.mov"]["capturedAtUTC"] == "2030-06-01T12:00:01Z" and "decodeError" not in items["plain.mov"]
         if site == "the probe":
@@ -727,8 +732,6 @@ def test_a_child_of_discovery_that_fails_leaves_nothing_of_its_group_running(
     tool's own child does not outlive the call. A failed decode is kept (ffmpeg gave its answer for this file: the
     next discovery does not ask again); a failed probe is not kept (each discovery probes again)."""
     from services.media import discovery
-    from services.media.router import MediaFolders
-
     tool, when = CALL_SITES[site]
     calls = tmp_path / "calls.txt"
     standins = tmp_path / "standins"
@@ -739,11 +742,9 @@ def test_a_child_of_discovery_that_fails_leaves_nothing_of_its_group_running(
     beacon_clip(uploads / "plain.mov", "2030-06-01T12:00:01Z")
     monkeypatch.setenv("PATH", f"{standins}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(discovery, "_DISCOVERY_CACHE", {})
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     for attempt in (1, 2):
-        response = discover_within_bound(folders)
-        assert response.status_code == 200, response.text
-        body = response.json()
+        body = discover_within_bound(folders)
         items = {item["filename"]: item for item in body["items"]}
         assert items["plain.mov"]["capturedAtUTC"] == "2030-06-01T12:00:01Z" and "decodeError" not in items["plain.mov"]
         if site == "the probe":
@@ -805,8 +806,6 @@ def test_a_tool_ended_by_a_signal_is_not_kept_as_its_answer_and_the_reason_says_
     ended by a signal, never that the file could not be read or decoded; nothing of it is kept, so the second discovery
     asks again and reads the clip whole."""
     from services.media import discovery
-    from services.media.router import MediaFolders
-
     tool, when = CALL_SITES[site]
     calls = tmp_path / "calls.txt"
     standins = tmp_path / "standins"
@@ -817,16 +816,16 @@ def test_a_tool_ended_by_a_signal_is_not_kept_as_its_answer_and_the_reason_says_
     beacon_clip(uploads / "plain.mov", "2030-06-01T12:00:01Z")
     monkeypatch.setenv("PATH", f"{standins}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(discovery, "_DISCOVERY_CACHE", {})
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     reason = f"{tool} was ended by SIGKILL before it answered"
-    body = discover_within_bound(folders).json()
+    body = discover_within_bound(folders)
     items = {item["filename"]: item for item in body["items"]}
     assert items["plain.mov"]["capturedAtUTC"] == "2030-06-01T12:00:01Z" and "decodeError" not in items["plain.mov"]
     if site == "the probe":
         assert "hang.mov" not in items and body["skipped"] == [{"filename": "hang.mov", "reason": reason}]
     else:
         assert items["hang.mov"]["decodeError"] == reason
-    body = discover_within_bound(folders).json()
+    body = discover_within_bound(folders)
     items = {item["filename"]: item for item in body["items"]}
     assert items["hang.mov"]["capturedAtUTC"] == "2030-06-01T12:00:00Z" and "decodeError" not in items["hang.mov"]
     assert body["skipped"] == []
@@ -839,19 +838,17 @@ def test_a_guard_that_cannot_run_is_an_internal_error_and_is_not_kept(tmp_path: 
     """The guard's file gone: no tool is blamed and the file is not said to be unreadable; the reason is an internal
     error, nothing is kept, and once the guard is back the next discovery reads each clip whole."""
     from services.media import discovery, guarded_call
-    from services.media.router import MediaFolders
-
     uploads = tmp_path / "uploads"
     uploads.mkdir()
     beacon_clip(uploads / "one.mov", "2030-06-01T12:00:00Z")
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     monkeypatch.setattr(discovery, "_DISCOVERY_CACHE", {})
     with monkeypatch.context() as patch:
         patch.setattr(guarded_call, "GUARD", tmp_path / "no-such-guard.py")
-        body = discover_within_bound(folders).json()
+        body = discover_within_bound(folders)
     assert body["items"] == []
     assert body["skipped"] == [{"filename": "one.mov", "reason": "an internal error stopped the ffprobe call before it ran"}]
-    [item] = discover_within_bound(folders).json()["items"]
+    [item] = discover_within_bound(folders)["items"]
     assert item["capturedAtUTC"] == "2030-06-01T12:00:00Z" and "decodeError" not in item
     assert discovery._RUNNING == {}
 
@@ -866,35 +863,31 @@ def tools_only(folder: Path, *tools: str) -> str:
 
 def test_a_tool_that_is_not_installed_leaves_each_clip_its_row_with_a_plain_reason(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """ffprobe or ffmpeg not on the path: the route still answers, each clip keeps its row, and the reason names the
+    """ffprobe or ffmpeg not on the path: discovery still answers, each clip keeps its row, and the reason names the
     tool as not found [proposed: the sentence a person reads is for the UIUX work]. Nothing of it is kept: once the
     tool is there, the next discovery reads each clip whole."""
     from services.media import discovery
-    from services.media.router import MediaFolders
-
     uploads = tmp_path / "uploads"
     uploads.mkdir()
     beacon_clip(uploads / "one.mov", "2030-06-01T12:00:00Z")
     beacon_clip(uploads / "two.mov", "2030-06-01T12:00:01Z")
-    folders = MediaFolders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
+    folders = Folders(uploads=uploads, public=tmp_path / "public", artifacts=tmp_path / "artifacts")
     monkeypatch.setattr(discovery, "_DISCOVERY_CACHE", {})
     with monkeypatch.context() as patch:
         patch.setenv("PATH", tools_only(tmp_path / "no-ffprobe", "ffmpeg"))
-        response = discover_within_bound(folders)
-    assert response.status_code == 200, response.text
-    assert response.json()["items"] == []
-    assert sorted(response.json()["skipped"], key=lambda row: row["filename"]) == [
+        body = discover_within_bound(folders)
+    assert body["items"] == []
+    assert sorted(body["skipped"], key=lambda row: row["filename"]) == [
         {"filename": name, "reason": "ffprobe was not found on this machine"} for name in ("one.mov", "two.mov")]
     with monkeypatch.context() as patch:
         patch.setenv("PATH", tools_only(tmp_path / "no-ffmpeg", "ffprobe"))
-        response = discover_within_bound(folders)
-    assert response.status_code == 200, response.text
-    items = {item["filename"]: item for item in response.json()["items"]}
+        body = discover_within_bound(folders)
+    items = {item["filename"]: item for item in body["items"]}
     assert sorted(items) == ["one.mov", "two.mov"]
     for item in items.values():
         assert item["decodeError"] == "ffmpeg was not found on this machine"
         assert item["capturedAtUTC"] is not None  # the probe read the clip
-    items = {item["filename"]: item for item in discover_within_bound(folders).json()["items"]}
+    items = {item["filename"]: item for item in discover_within_bound(folders)["items"]}
     assert sorted(items) == ["one.mov", "two.mov"] and all("decodeError" not in item for item in items.values())
 
 
@@ -920,7 +913,6 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import tests.integration.test_capture_time_outside_the_calendar as unit
 from services.media import discovery, guarded_call
-from services.media.router import MediaFolders
 
 work, case = Path(sys.argv[2]), sys.argv[3]
 # In this interpreter only: discovery's time limit taken away, or its probe stuck in its own code, and the helper's
@@ -934,8 +926,8 @@ else:
     discovery._probe_media_metadata = lambda path: time.sleep(10 ** 6)
 unit.CHILD_BOUND_SEC = 3
 try:
-    unit.discover_within_bound(MediaFolders(uploads=work / "uploads", public=work / "public", artifacts=work / "artifacts"), after)
-    print("the route answered", flush=True)
+    unit.discover_within_bound(unit.Folders(uploads=work / "uploads", public=work / "public", artifacts=work / "artifacts"), after)
+    print("discovery answered", flush=True)
 except BaseException as exc:
     print(type(exc).__name__ + ": " + str(exc), flush=True)
 print("script end reached", flush=True)
@@ -973,19 +965,19 @@ def run_interpreter(script: Path, *args: str, env: dict[str, str]) -> tuple[list
     return [line for _, line in lines], ended - end[-1]
 
 
-GAVE_UP = "Failed: GET /api/media/discover did not answer within 3 s; the test ended the "
+GAVE_UP = "Failed: discovery did not answer within 3 s; the test ended the "
 GIVE_UP_CASES = {
-    # Two hung files: once the helper gives up, the route starts no child for the second
+    # Two hung files: once the helper gives up, discovery starts no child for the second
     "a child that never answers": (["hang1.mov", "hang2.mov"], GAVE_UP + "1 call(s) discovery had running"),
     # The same with a stand-in slower to start than the helper's 3 s: it is met all the same
     "a child slow to start that never answers": (["hang1.mov", "hang2.mov"], GAVE_UP + "1 call(s) discovery had running"),
     # No call to end, and a thread that does not end: a daemon, so the process ends all the same
-    "the route's own code": (["hang1.mov"], GAVE_UP + "0 call(s) discovery had running; its thread had not ended 3 s after that"),
+    "discovery's own code": (["hang1.mov"], GAVE_UP + "0 call(s) discovery had running; its thread had not ended 3 s after that"),
 }
 
 
 @pytest.mark.parametrize("case", sorted(GIVE_UP_CASES))
-def test_a_test_that_gives_up_on_the_route_ends_what_it_started_and_its_process_ends(case: str, tmp_path: Path) -> None:
+def test_a_test_that_gives_up_on_discovery_ends_what_it_started_and_its_process_ends(case: str, tmp_path: Path) -> None:
     """discover_within_bound in a child interpreter of this test's own, where discovery's time limit is taken away and
     ffprobe never answers (and has a child of its own), or its probe is stuck in its own code: the helper fails by its
     assertion after its 3 s wait, having had each running call's guard end its group and refused any other child; the

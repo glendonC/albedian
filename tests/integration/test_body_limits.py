@@ -378,7 +378,7 @@ def test_a_solve_start_with_a_body_that_is_not_an_alignment_is_refused_before_a_
     assert not (tmp_path / "ingest").exists() or not any((tmp_path / "ingest").rglob("job*.json"))
 
 
-@pytest.mark.parametrize("path", ["/api/health", "/api/media/discover", "/api/ingest/" + "0" * 64])
+@pytest.mark.parametrize("path", ["/api/health", "/api/samples", "/api/ingest/" + "0" * 64])
 def test_a_get_with_a_body_is_refused(app: FastAPI, path: str) -> None:
     exchange = drive(app, "GET", path, [b"a", b"b"], [("transfer-encoding", "chunked")])
     assert exchange.status == 413

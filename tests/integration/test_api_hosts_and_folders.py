@@ -1,9 +1,9 @@
-"""The API answers only a Host that names this machine, and discover scans only the app's own folders (platform-6b).
+"""The API answers only a Host that names this machine (platform-6b), and no route lists the uploads.
 
 A page that rebinds its own name to 127.0.0.1 still sends that name as the Host, so the API refuses every Host but
 localhost, 127.0.0.1 and [::1]; ALBEDIAN_TRUSTED_HOSTS replaces them, and the test run adds TestClient's testserver.
-Discover reads the folders the app was built with, never folders a request names, and every path it returns is
-relative to its folder.
+No route serves discovery's list of the files in data/uploads (discover-route-away-one), whatever a request names,
+and every path discovery returns is relative to its folder.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from PIL import Image
 import pytest
 
 from services.api import DEFAULT_TRUSTED_HOSTS, TRUSTED_HOSTS_ENV, create_app
-from services.media.router import DEFAULT_MEDIA_FOLDERS, MediaFolders
+from services.media.discovery import discover_uploaded_media_report
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,7 +35,7 @@ def picture(path: Path) -> None:
 
 
 @pytest.fixture
-def folders(tmp_path: Path) -> MediaFolders:
+def folders(tmp_path: Path) -> dict[str, Path]:
     """Scratch folders outside the repository: one picture in a subfolder, a web variant and an experiment report."""
     picture(tmp_path / "media" / "uploads" / "nested" / "still.png")
     picture(tmp_path / "media" / "public" / "renders" / "still_v1.png")
@@ -43,7 +43,7 @@ def folders(tmp_path: Path) -> MediaFolders:
     report.parent.mkdir(parents=True)
     report.write_text("{}")
     root = tmp_path / "media"
-    return MediaFolders(uploads=root / "uploads", public=root / "public", artifacts=root / "artifacts")
+    return {"uploads_dir": root / "uploads", "public_dir": root / "public", "artifacts_dir": root / "artifacts"}
 
 
 def strings_in(value: object) -> Iterator[str]:
@@ -67,7 +67,7 @@ def test_the_default_hosts_name_this_machine_only() -> None:
     assert DEFAULT_TRUSTED_HOSTS == ("localhost", "127.0.0.1", "[::1]")
 
 
-@pytest.mark.parametrize("path", ["/api/health", "/api/media/discover"])
+@pytest.mark.parametrize("path", ["/api/health", "/api/samples"])
 @pytest.mark.parametrize("host", ["evil.example", "localhost.evil.example", "127.0.0.1.nip.io", "testserver"])
 def test_a_host_that_does_not_name_this_machine_is_refused(client: TestClient, host: str, path: str) -> None:
     response = client.get(path, headers={"Host": host})
@@ -133,27 +133,21 @@ def test_pbt_only_a_listed_host_is_answered(client: TestClient, host: str) -> No
 # =============================================================================================
 
 
-def test_the_default_folders_are_in_the_repository_whatever_the_working_directory() -> None:
-    assert DEFAULT_MEDIA_FOLDERS == MediaFolders(
-        uploads=REPO_ROOT / "data" / "uploads",
-        public=REPO_ROOT / "apps" / "web" / "public",
-        artifacts=REPO_ROOT / "data" / "artifacts",
-    )
+@pytest.mark.parametrize(
+    "path", ["/api/media/discover", "/api/media/discover?uploads_dir=/tmp", "/api/media/discover/", "/api/media/discover/x"]
+)
+def test_no_route_lists_the_uploads(path: str) -> None:
+    # discover-route-away-one: the list of every upload's name, hash, capture time and place is served to no one
+    client = TestClient(create_app(), base_url="http://localhost")
+    response = client.get(path)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+    assert not [route.path for route in client.app.routes if "discover" in getattr(route, "path", "")]
 
 
-def test_discover_scans_the_apps_folders_and_ignores_folders_a_request_names(tmp_path: Path, folders: MediaFolders) -> None:
-    elsewhere = tmp_path / "elsewhere"
-    picture(elsewhere / "other.png")
-    client = TestClient(create_app(media_folders=folders), base_url="http://localhost")
-    query = {"uploads_dir": str(elsewhere), "public_dir": str(elsewhere), "artifacts_dir": str(elsewhere)}
-    body = client.get("/api/media/discover", params=query).json()
-    assert [item["filename"] for item in body["items"]] == ["still.png"]
-    assert "uploadsDir" not in body
-
-
-def test_discover_paths_are_relative_to_their_folders_and_never_absolute(tmp_path: Path, folders: MediaFolders) -> None:
-    client = TestClient(create_app(media_folders=folders), base_url="http://localhost")
-    body = client.get("/api/media/discover").json()
+def test_discover_paths_are_relative_to_their_folders_and_never_absolute(tmp_path: Path, folders: dict[str, Path]) -> None:
+    items, skipped = discover_uploaded_media_report(**folders)
+    body = {"items": [item.to_contract_dict() for item in items], "skipped": skipped}
     item = body["items"][0]
     assert item["relativePath"] == "nested/still.png"
     assert item["artifactReportPath"] == "still-run/experiment_report.json"

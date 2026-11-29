@@ -6,12 +6,16 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 import numpy as np
 import pytest
 from scipy import ndimage
 
 from services.api import app
+from services.media.discovery import discover_uploaded_media_report
 from services.science.coherent_stack import (
     integrate_wcs_coherent_star_trajectories,
     subtract_lunar_scattering_veil,
@@ -90,13 +94,21 @@ def test_frontier_optical_flow_beacon_lock_and_silhouette_flow() -> None:
     assert "35th percentile" in veil_doc and "0.65" in veil_doc
 
 
+def owner_media_discovered() -> dict:
+    """Discovery's report over the owner's clips in data/uploads, which are not in git, as JSON: what
+    GET /api/media/discover served until discover-route-away-one took it away."""
+    root = Path(__file__).resolve().parents[2]
+    items, skipped = discover_uploaded_media_report(
+        uploads_dir=root / "data" / "uploads", public_dir=root / "apps" / "web" / "public", artifacts_dir=root / "data" / "artifacts"
+    )
+    body = {"count": len(items), "items": [item.to_contract_dict() for item in items], "skipped": skipped}
+    return json.loads(json.dumps(body, allow_nan=False))
+
+
 @pytest.mark.owner_media
 def test_frontier_discovery_gives_each_clip_a_pose_trajectory_radiometry_and_deep_sky() -> None:
-    """GET /api/media/discover over the owner's clips in data/uploads, which are not in git."""
-    client = TestClient(app)
-    resp = client.get("/api/media/discover")
-    assert resp.status_code == 200
-    items = resp.json()["items"]
+    """Discovery over the owner's clips in data/uploads, which are not in git."""
+    items = owner_media_discovered()["items"]
     # Flags with fixed messages where a failing assert would print the clips' names, places or capture times
     count = len(items)
     assert count >= 3, "fewer than three real clips were discovered"

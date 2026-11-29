@@ -233,27 +233,6 @@
           }
         }
       },
-      "/api/media/discover": {
-        "get": {
-          "summary": "Get Media Discover",
-          "description": "Discover the image and video files in the app's uploads folder: probe their container metadata with\n`ffprobe`, hash their content, link rendered variants, and return each item's `ObservationSolution` and\nephemerides. Every path in the answer is relative to its folder.",
-          "operationId": "get_media_discover_api_media_discover_get",
-          "responses": {
-            "200": {
-              "description": "Successful Response",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "additionalProperties": true,
-                    "type": "object",
-                    "title": "Response Get Media Discover Api Media Discover Get"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "/api/media/{sha256}/restore": {
         "post": {
           "summary": "Start Restoration Job",
@@ -1897,15 +1876,6 @@
       "includeInSchema": true
     },
     {
-      "path": "/api/media/discover",
-      "methods": [
-        "GET"
-      ],
-      "name": "get_media_discover",
-      "responseModel": "dict[str, typing.Any]",
-      "includeInSchema": true
-    },
-    {
       "path": "/api/media/{sha256}/restore",
       "methods": [
         "POST"
@@ -2196,7 +2166,6 @@
           "/api/science/solve": 17825792,
           "/api/science/solve-horizon": 4194304,
           "/api/science/ephemeris": 65536,
-          "/api/media/discover": 0,
           "/api/media/{sha256}/restore": 65536,
           "/api/media/{sha256}/variants": 0,
           "/api/media/{sha256}/variants/{variant_id}": 0,
