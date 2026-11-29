@@ -4,13 +4,14 @@
 
 Every `CelestialFinding` in Albedian carries one of four mutually exclusive evidence classes:
 
-| Class | Requirement | Visual Marker Grammar | Forbidden Claim |
+| Class | Requirement | Tag (glyph, colour and word) | Forbidden Claim |
 |---|---|---|---|
-| `observed` | Point or streak extracted from immutable `SourceAsset` pixels. A point the detector finds has `snr` at or above the threshold it was run with, `DETECTION_THRESHOLD` (4.75) unless a caller gives another: the frame's statistic over its own noise, measured tile by tile on the same pixels (section 1.1). A clipped core is reported as one point flagged saturated, its `snr` and flux capped by the clipping; a block of at most 4 pixels at the top code with nothing lit round it is a hot-pixel impulse, kept out of the solver's pool | Solid center dot (`#D1E9EF`) with hairline tick at measured `(xPx, yPx)` | Naming the star from pixel brightness alone, or giving it a sky position, without verified WCS |
-| `catalog_matched` | `observed` detection linked to a pinned catalog entry via verified WCS (`heldOutInliers >= 6`, `medianResidualPx <= 3.0`) | Concentric precision ring (`#81C5CC`) around observed centroid + elbow-connected label | Claiming zero distance uncertainty or phone-measured depth |
-| `predicted` | Computed from observer UTC timestamp, GPS coordinates, and ephemeris/catalog | Dashed open circle (`#D9AE75`) + `Predicted` badge | Rendering as synthetic camera pixels or claiming sensor detection |
-| `simulated` | 3D catalog-geometry rendering, modeled bodies and scenes, alternate viewpoint, or non-observation epoch (`simulationEpoch != observationUTC`) | Bracketed reticle (`#ABB0D6`) + `Simulated` badge and `"Drawn or computed by the app; not measured in the source recording."` disclosure, with each layer naming its own source and limits | Presenting artistic star surfaces or unmarked non-Euclidean warps |
+| `observed` | Point or streak extracted from immutable `SourceAsset` pixels. A point the detector finds has `snr` at or above the threshold it was run with, `DETECTION_THRESHOLD` (4.75) unless a caller gives another: the frame's statistic over its own noise, measured tile by tile on the same pixels (section 1.1). A clipped core is reported as one point flagged saturated, its `snr` and flux capped by the clipping; a block of at most 4 pixels at the top code with nothing lit round it is a hot-pixel impulse, kept out of the solver's pool | A ring with a filled centre dot (`#f4f3ef`) and the word `Observed` | Naming the star from pixel brightness alone, or giving it a sky position, without verified WCS |
+| `catalog_matched` | `observed` detection linked to a pinned catalog entry via verified WCS (`heldOutInliers >= 6`, `medianResidualPx <= 3.0`) | A ring with four ticks (`#c9daff`) and the words `Catalog matched` | Claiming zero distance uncertainty or phone-measured depth |
+| `predicted` | Computed from observer UTC timestamp, GPS coordinates, and ephemeris/catalog | A dashed ring (`#f5b83d`) and the word `Predicted` | Rendering as synthetic camera pixels or claiming sensor detection |
+| `simulated` | 3D catalog-geometry rendering, modeled bodies and scenes, alternate viewpoint, or non-observation epoch (`simulationEpoch != observationUTC`) | Four corner brackets (`#a78bfa`), the word `Simulated` and the `"Drawn or computed by the app; not measured in the source recording."` disclosure, with each layer naming its own source and limits | Presenting artistic star surfaces or unmarked non-Euclidean warps |
 
+The glyphs and colours are the design system's `LOOK_GLYPHS` and `LOOK_EVIDENCE` (`packages/design-system/src/look.ts`), drawn by the web's `EvidenceTag` and the iPhone's `EvidenceTag.swift` (its colours in `ControlStyle.swift`).
 
 ### 1.1 What an `observed` point's `snr` counts (realsky-3, realsky-4)
 
@@ -32,13 +33,13 @@ A point is kept when the frame's statistic reaches `DETECTION_THRESHOLD` (4.75) 
   - It assumes the noise is the same on both sides of the background. Near the black clip the dark side is cut off and it reads 0 while the false detections are 1 to 22 per 1.5 MP [tested], so it is not used there.
   - On a real photo it also counts real dark structure and misses what lies near stars, so it is not a false count there. It is used only to compare the two filters on the same frame and for the "noise_tail" flag.
 - **The rule of choice** (`_use_whitened`). The whitened filter is used where four things hold on the frame's own measured stars (`_star_rating`); otherwise the kernel:
-  - its median SNR gain over the kernel on those stars is at least 1.10 (`CHOICE_GAIN_MARGIN`): under 10 % is the size of what the background's own error gives it on white-like noise, so such a frame keeps the kernel for that reason;
+  - its median SNR gain over the kernel on those stars is at least 1.10 (1 + `CHOICE_GAIN_MARGIN`, 0.10): under 10 % is the size of what the background's own error gives it on white-like noise, so such a frame keeps the kernel for that reason;
   - that gain times the stars its peak and 3 x 3 gates keep is at least 1.10 times the stars the kernel's gates keep, and its gates keep at least one star;
   - its negative-image count is not above the kernel's by more than chance allows at 0.05 (`CHOICE_TEST_LEVEL`), by the exact test for two Poisson counts, conditional on their sum with each count's share of the area;
   - the frame is not flagged "near_black_clip".
 - **The flags**, each from the frame's own pixels:
   - "near_black_clip": the background's median under 1.25 noises above the frame's lowest value. Beyond their counting spread, star-free skies left twice the target up to a measured 0.92 (floats), 1.14 (8-bit) and 1.24 (colour), and not from 1.30.
-  - "noise_tail": the used statistic's negative-image peaks above the target for the frame's area. It is recorded with the result only: it fired on 22 of the public corpus's 26 photos.
+  - "noise_tail": the used statistic's negative-image peaks above the target for the frame's area. It is recorded with the result only: in realsky-4's run it fired on 22 of the 26 public photos the benchmark's check had solved then (the check solves 27 of the sixty now); not measured since.
 
   "near_black_clip" reaches the solution's warnings in plain words; "noise_tail" reaches no warning. Integer data with little noise is no flag since realsky-4b (on integer data, above).
 - **What it costs, measured** [tested, realsky-4-v2 report]:
@@ -59,9 +60,10 @@ A point is kept when the frame's statistic reaches `DETECTION_THRESHOLD` (4.75) 
 ## 2. Four Explicit Coordinate Systems
 
 1. **Image Pixel Coordinates:** $p = (u, v) \in [0, W) \times [0, H)$ at canonical frame timestamp $t_{\text{media}}$.
-2. **Undistorted Camera Ray:** Unit vector $\hat{r}_{\text{cam}}(u, v) \in S^2$ after inverting focal scale and radial polynomial lens distortion ($k_1$, $k_2$; the camera model has no SIP terms):
+2. **Undistorted Camera Ray:** Unit vector $\hat{r}_{\text{cam}}(u, v) \in S^2$ after inverting focal scale and radial polynomial lens distortion ($k_1$, $k_2$; the camera model has no SIP terms). The phone camera has two lens models (`lens_model` in `services/science/phone_photo_solver.py`). Brown-Conrady, on every candidate:
    $$x_n = \frac{u - c_x}{f}, \quad y_n = \frac{v - c_y}{f}, \quad r^2 = x_n^2 + y_n^2$$
    $$x_d = x_n(1 + k_1 r^2 + k_2 r^4), \quad y_d = y_n(1 + k_1 r^2 + k_2 r^4)$$
+   Kannala-Brandt, a fisheye model, tried beside it where a field of view is given, on a camera `PUBLISHED_CAMERA_FOV_DEG` lists with both (the iPhone's ultrawide) and at 120 degrees when neither the field nor the camera is known (`_candidate_fovs_and_models`): with $\theta$ the ray's angle from the optical axis, $\theta_d = \theta(1 + k_1 \theta^2 + k_2 \theta^4)$ and the image radius is $f \theta_d$. $(c_x, c_y)$ starts at the frame's centre; since solve revision 37 the second fit of a refused pose may free it, only where it fits distortion from at least 16 pairs, within 3 percent of the frame's long side of that start (`PRINCIPAL_POINT_RANGE_FRACTION`).
 3. **Celestial Direction (ICRS / J2000 / Epoch $T$):** Right ascension $\alpha$ and declination $\delta$ mapped via gnomonic (TAN) projection and tangent-plane CD matrix around reference point $(\alpha_0, \delta_0)$:
    $$\hat{r}_{\text{sky}}(\alpha, \delta) = \begin{bmatrix} \cos\delta \cos\alpha \\ \cos\delta \sin\alpha \\ \sin\delta \end{bmatrix}$$
 4. **Cartesian Scientific Space (Parsecs, Floating Origin):**

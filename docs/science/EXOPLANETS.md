@@ -4,7 +4,7 @@
 
 Albedian ships a validated, self-contained JSON bake of the NASA Exoplanet Archive's Planetary Systems Composite Parameters (`PSCompPars`) table in `apps/web/public/catalog/exoplanets/pscomppars.json`, paired with `apps/web/public/catalog/exoplanets/PROVENANCE.json` and produced deterministically by `scripts/bake_exoplanets.py`.
 
-Every entry in `pscomppars.json` carries the contract envelope field `evidenceKind: "catalog-derived"` (`packages/contracts/src/exoplanets.ts` and `services/contracts/exoplanets.py`). This distinguishes the static baked catalog table (`catalog-derived`) from `catalog_matched` scientific evidence, which is reserved for findings in a user's source recording after an independently verified WCS calibration and held-out residual check. Because `PSCompPars` is a composite table assembled from multiple literature sources and archive calculations rather than a single homogeneous orbital solution, every numerical value cell also carries its own per-value `basis` (`"measured"`, `"calculated"`, or `"modelled"`) and an integer index into the table's deduplicated `references` array.
+The envelope of `pscomppars.json` carries the contract field `evidenceKind: "catalog-derived"` once, for every row (`packages/contracts/src/exoplanets.ts` and `services/contracts/exoplanets.py`). This distinguishes the static baked catalog table (`catalog-derived`) from `catalog_matched` scientific evidence, which is reserved for findings in a user's source recording after an independently verified WCS calibration and held-out residual check. Because `PSCompPars` is a composite table assembled from multiple literature sources and archive calculations rather than a single homogeneous orbital solution, every numerical value cell also carries its own per-value `basis` (`"measured"`, `"calculated"`, or `"modelled"`) and an integer index into the table's deduplicated `references` array.
 
 ## Upstream Snapshot and Provenance
 
@@ -28,7 +28,7 @@ Primary citations:
 
 ## Schema and Column Mapping
 
-`pscomppars.json` validates against `exoplanetTableSchema` (`packages/contracts/src/exoplanets.ts`) and `ExoplanetTable` (`services/contracts/exoplanets.py`). Each row is a 21-element tuple in the exact order of `EXOPLANET_COLUMNS`:
+`pscomppars.json` validates against `ExoplanetTableSchema` (`packages/contracts/src/exoplanets.ts`) and `ExoplanetTable` (`services/contracts/exoplanets.py`). Each row is a 21-element tuple in the exact order of `EXOPLANET_COLUMNS`:
 
 ### Identity Columns (Columns 0 to 7)
 
@@ -90,4 +90,4 @@ The contract distinguishes three value bases:
 
 - **`measured`**: Values citing a literature paper (`refstr != "CALCULATED_VALUE"`).
 - **`calculated`**: Values citing `CALCULATED_VALUE` in columns other than radius and mass (`orbitalPeriodDays`, `semiMajorAxisAu`, `equilibriumTemperatureK`, `hostRadiusSolar`, etc.), computed from standard astrophysical equations. For `equilibriumTemperatureK`, the archive computes $T_{\mathrm{eq}} = T_{\mathrm{eff}} \sqrt{R_\star / (2a)}$ assuming zero Bond albedo ($A_B = 0$) and full heat redistribution across the planet; 863 of the 1,090 `Calculated Value` `pl_eqt` (`Teq`) cells in `pscomppars.csv` carry non-null uncertainties (`err1`, `err2`) despite `pscp_calc.html` stating that calculated values do not report uncertainties, while literature-measured `equilibriumTemperatureK` cells reflect whatever albedo and redistribution assumptions the cited authors adopted. This distinction and uncertainty caveat are carried in `notes.equilibriumTemperatureK` and `PROVENANCE.json`.
-- **`modelled`**: Planetary radii (`radiusEarth`) and masses (`massEarth`) citing `CALCULATED_VALUE`, which the archive estimates from the empirical probabilistic mass-radius relation of Chen and Kipping (2017, ApJ 834, 17, *Forecasting the Masses of Worlds*). Every row whose `massEarth` has `basis == "modelled"` carries `massProvenance == "M-R relationship"`, and every row whose `massEarth` has `basis == "measured"` carries `"Mass"`, `"Msini"`, or `"Msin(i)/sin(i)"` (67 rows in the snapshot have a non-null `massProvenance` while `massEarth` itself is `null`).
+- **`modelled`**: Planetary radii (`radiusEarth`) and masses (`massEarth`) citing `CALCULATED_VALUE`, which the archive estimates from the empirical probabilistic mass-radius relation of Chen and Kipping (2017, ApJ 834, 17, *Forecasting the Masses of Worlds*). Every row whose `massEarth` has `basis == "modelled"` carries `massProvenance == "M-R relationship"`, and every row whose `massEarth` has `basis == "measured"` carries `"Mass"`, `"Msini"`, or `"Msin(i)/sin(i)"` (30 rows in the snapshot, all `"Msini"`, have a non-null `massProvenance` while `massEarth` itself is `null`).

@@ -171,7 +171,8 @@ Added by FIELD field-6 (2026-11-19). Before it no upload had a deep-sky finding:
   object (a "C nnn" identifier, 105 rows), or one whose magnitude (V, else B) is at most the star list's own depth of
   4.5; never a row OpenNGC types as a single star, a double star or a nova, which the star list already gives. The
   Magellanic Clouds, the Carina Nebula, Omega Centauri, 47 Tucanae and the Jewel Box are among them. [tested]
-- Each is `predicted`, titled by its first common name (else its NGC or IC designation), placed from its J2000
+- Each is `predicted`, titled by its first common name in English (`display_name`; `NOT_ENGLISH` holds the one first
+  name that is not, NGC 6705's French one), else its NGC or IC designation, placed from its J2000
   catalog centre for the moment and place by the same apparent place as the stars, with OpenNGC's printed precision
   (0.15 arcsec) plus the time term as its uncertainty, and limitations that say it was not measured in the recording,
   that an extended object is marked at its centre with no outline, and that a large object's centre is a convention.

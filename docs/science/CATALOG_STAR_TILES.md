@@ -106,7 +106,8 @@ archive value: use the archive for science.
 `CatalogStarTileLoader` validates the manifest, then for each view asks for every layer whose
 faint edge the limiting magnitude reaches, and inside it only the tiles that overlap the view
 cone, brightest layer first and nearest the view center first. It keeps at most 1.5 million
-stars resident and evicts the farthest tiles beyond that. `CatalogStarField` draws them in
+stars resident and beyond that evicts tiles the view no longer wants, the faintest layer first and then the
+farthest from the view centre. `CatalogStarField` draws them in
 Three.js at their catalog directions (ICRS north is scene +Y, RA 0h faces -Z, east to the
 left), sizes and brightness following catalog flux, fading over the last 0.3 mag before the
 limit. `SparkPortalRenderer.setLimitingMagnitude()` is the Unveil axis (default 6.5, catalog
@@ -173,8 +174,8 @@ from an early position up to 40 arcsec away) and reads every tile back before wr
    name it.
 3. Bake into `apps/web/public/catalog/stars/gaia-dr4/` next to `gaia-dr3/` and review the
    manifest, merge log and names.
-4. Point `PINNED_STAR_CATALOG_RELEASE` in `apps/web/src/spatial/catalogStars/CatalogStarField.ts`
-   at `gaia-dr4`, then remove `gaia-dr3/` once nothing references it.
+4. Point `PINNED_STAR_CATALOG_RELEASE` in `apps/web/src/spatial/catalogStars/field/fieldTypes.ts` (which
+   `CatalogStarField.ts` re-exports) at `gaia-dr4`, then remove `gaia-dr3/` once nothing references it.
 
 ## Known limits
 

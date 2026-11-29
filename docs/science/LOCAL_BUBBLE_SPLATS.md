@@ -52,8 +52,10 @@ across it, as the shell is thicker than the grid is fine; opacity 0.0008 to 0.75
 - The colour is simulated. The table has no emission measure; a layer must disclose the grey as drawn by the app.
 - The shell is the first extinction peak at the A'_0.5 threshold, as the paper defines it; the paper also gives
   a table at A'_0.9 and uncertainties from twelve map draws, which are not used here.
-- Positions use the mesh's frame and scale. `LOCAL_BUBBLE_POSITION_SCALE` and the cavity offset in the web app were set
-  for the legacy positions and are the render lane's to re-check.
+- Positions use the mesh's frame and scale. The web app reads this file nowhere since its loader was cut with the
+  Betelgeuse scene; its one reader is the WebGPU spike's port of that loader
+  (`apps/webgpu-spike/src/data/localBubble.ts`), whose `LOCAL_BUBBLE_LOADER_CONSTANTS.positionScale` (1.24) and
+  stride and cavity rules were set for the legacy positions and are the render lane's to re-check.
 
 ## Checks
 

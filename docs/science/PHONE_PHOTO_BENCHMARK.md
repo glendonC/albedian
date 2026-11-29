@@ -272,7 +272,7 @@ stars confirmed, held out 21 of 28, median 1.84 px); 0 wrong, 0 false solves, 0 
 28.5 s and worst 192.9 s per photo, at a load of 6 to 11. Of the 9 photos with no place, 1 calibrates (none did before).
 Simulated: the Crux frames `pos-003` and `pos-073` now solve blind (`tests/science/test_blind_search_catalog.py`). Why the
 other 8 photos with no place still fail is [open]: solve-search-1 found few true stars among their searched detections.
-On main at `3d9b8f0fc` (29 Nov, run `submission-count-principal-point-again`) 18 of the 60 calibrate: 13 correct, 2 imprecise, 3 unchecked, 0 wrong, 0 false solves; of the 497 matched stars the check judges, it finds no star under 7, in `rp-b-15` and `rp-b-05`, where AUDIT's own measure finds each named star the right one ([REAL_PHOTO_BENCHMARK.md](REAL_PHOTO_BENCHMARK.md)) [tested].
+On main at `3d9b8f0fc` (29 Nov, run `submission-count-principal-point-again`) 18 of the 60 calibrate: 13 correct, 2 imprecise, 3 unchecked, 0 wrong, 0 false solves; of the 497 matched stars the check judges, it finds no star under 7, in `rp-b-15` and `rp-b-05`, where AUDIT's own measure finds each named star the right one ([REAL_PHOTO_BENCHMARK.md](REAL_PHOTO_BENCHMARK.md)) [tested]. Solve revisions 39 and 40 landed since; AUDIT's run of the sixty on revision 40 gave every status the same and moved no catalog_matched name [verified: AUDIT's verdict, 29 November].
 
 ## Real clips (no ground truth)
 
