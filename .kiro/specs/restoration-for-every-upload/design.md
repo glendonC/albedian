@@ -960,7 +960,11 @@ would. A unit that cannot show an improvement there says "unsolved on real data"
   gets the store root, the hash and the request, sends progress events, and returns records. Pixels never reach
   the API process; for a clip they pass only between the child and its pool of workers (section 10).
 - States: `queued`, `running`, `succeeded` (the attempt is `ready`), `rejected` (it ran to the end and a check
-  said no), `failed`, and the runner's `canceled` (REQ-JOB-4) and `interrupted` (REQ-JOB-3.2).
+  said no), `failed`, and the runner's `canceled` (REQ-JOB-4) and `interrupted` (REQ-JOB-3.2). A still's child, as a
+  clip's, never ends without an attempt that says why [decided 2026-11-29 by the lead, photo-child-attempt-one]: any
+  error no step names, a record the contract refuses among them, keeps a failed attempt with the internal error's
+  sentence, until the variant, which names its attempt as ready, is being published; an error after that is the
+  runner's.
 - Stages and their counts (REQ-RST-8.1): `decode` frames of the counted video packets; `measure` frames of the
   sampled frames; `restore` frames; `encode` frames; `write` bytes with a null total until the file is closed;
   `verify` frames. The job record is written when a stage completes and, for a clip, at most once a second while

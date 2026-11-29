@@ -247,7 +247,8 @@ def display_copy_in_child(store_root: str, folder: str, original: str, sha256: s
 def restoration_in_child(store_root: str, folder: str, original: str, sha256: str, job_id: str, request: dict,
                          orientation: Optional[dict], progress: Callable[..., None], *,
                          now: Optional[Callable[[], datetime]] = None) -> dict:
-    """Restore the stored still, store its variant when the gate passes, keep the attempt either way."""
+    """Restore the stored still, store its variant when the gate passes, keep the attempt either way: a failed one for
+    any error before the variant is published (photo-child-attempt-one)."""
     clock = now or (lambda: datetime.now().astimezone())
     started = format_utc(clock())
     wall, cpu = time.monotonic(), time.process_time()
@@ -268,55 +269,72 @@ def restoration_in_child(store_root: str, folder: str, original: str, sha256: st
         variants.keep_attempt(source_folder, record)
         return {"status": "failed", "attemptId": record["id"], "failureReason": sentence}
 
-    if _sha256(original_path) != sha256:
-        return failed(CHANGED)
-    progress("decode", "frames", 0, 1)
-    try:
-        still = decode.decode_still(original_path)
-    except decode.DecodeRefusal as refusal:
-        return failed(refusal.sentence)
-    # The record names the profile the stored file holds; one that cannot be rebuilt leaves no true description, so
-    # the attempt is refused before any restoring, in its own words (restore-8d; review row C20, restore-8e)
-    colour = photo.stored_colour(still.colour, still.icc_profile)
-    if colour is None:
-        return failed(photo.PROFILE_NOT_CARRIED)
-    progress("decode", "frames", 1, 1)
-    progress("measure", "frames", 0, 1)
-    try:
-        # Each step the still runs is sent as it ends, Checking with the last verdict, before Saving (photo-steps-one)
-        result = photo.restore_still(still, request.get("exposureEv"), progress=progress)
-    except photo.PhotoRefusal as refusal:
-        return failed(refusal.sentence)
-    except photo.PhotoError:
-        return failed(decode.INTERNAL_ERROR)
-    graph = {"id": graph_ref, "sourceSha256": sha256, "kind": "restoration", "pipelineVersion": variants.PIPELINE_VERSION,
-             "request": request, "steps": result.steps}
-    ProcessingGraph.model_validate(graph)
-    if _sha256(original_path) != sha256:
-        return failed(CHANGED)
-    if result.status != "ready":
-        record = attempt("rejected", measured=result.measured, gate=result.gate, rejection=result.rejection)
+    # Set once the variant, which names this attempt as ready, is being published
+    published = False
+
+    def run() -> dict:
+        nonlocal published
+        if _sha256(original_path) != sha256:
+            return failed(CHANGED)
+        progress("decode", "frames", 0, 1)
+        try:
+            still = decode.decode_still(original_path)
+        except decode.DecodeRefusal as refusal:
+            return failed(refusal.sentence)
+        # The record names the profile the stored file holds; one that cannot be rebuilt leaves no true description, so
+        # the attempt is refused before any restoring, in its own words (restore-8d; review row C20, restore-8e)
+        colour = photo.stored_colour(still.colour, still.icc_profile)
+        if colour is None:
+            return failed(photo.PROFILE_NOT_CARRIED)
+        progress("decode", "frames", 1, 1)
+        progress("measure", "frames", 0, 1)
+        try:
+            # Each step the still runs is sent as it ends, Checking with the last verdict, before Saving (photo-steps-one)
+            result = photo.restore_still(still, request.get("exposureEv"), progress=progress)
+        except photo.PhotoRefusal as refusal:
+            return failed(refusal.sentence)
+        except photo.PhotoError:
+            return failed(decode.INTERNAL_ERROR)
+        graph = {"id": graph_ref, "sourceSha256": sha256, "kind": "restoration", "pipelineVersion": variants.PIPELINE_VERSION,
+                 "request": request, "steps": result.steps}
+        ProcessingGraph.model_validate(graph)
+        if _sha256(original_path) != sha256:
+            return failed(CHANGED)
+        if result.status != "ready":
+            record = attempt("rejected", measured=result.measured, gate=result.gate, rejection=result.rejection)
+            variants.keep_attempt(source_folder, record)
+            return {"status": "rejected", "attemptId": record["id"]}
+        data = result.data
+        vid = variants.variant_id(sha256, "restoration", request)
+        record = attempt("ready", variantId=vid, measured=result.measured, gate=result.gate)
+        height, width = result.stored.shape[:2]
+        variant = {
+            "id": vid, "kind": "restoration", "sourceSha256": sha256, "sourceAssetId": f"src_{sha256[:16]}",
+            "graphId": graph_ref, "attemptId": record["id"], "sha256": hashlib.sha256(data).hexdigest(),
+            "uri": variant_uri(sha256, vid), "byteSize": len(data), "mimeType": "image/png", "width": width,
+            "height": height, "durationMs": 0, "frameCount": 1, "audioStreams": [], "colour": {**colour, "bitDepth": 16},
+            "disclosure": DISCLOSURES["restoration"], "createdAtUTC": record["finishedAtUTC"],
+        }
+        if orientation is not None:
+            variant["displayOrientation"] = orientation
+        MediaVariant.model_validate(variant)
+        progress("write", "bytes", 0, len(data))
+        published = True
+        variants.publish_variant(Path(store_root), source_folder, data, {"variant": variant, "graph": graph, "attempt": record})
+        progress("write", "bytes", len(data), len(data))
         variants.keep_attempt(source_folder, record)
-        return {"status": "rejected", "attemptId": record["id"]}
-    data = result.data
-    vid = variants.variant_id(sha256, "restoration", request)
-    record = attempt("ready", variantId=vid, measured=result.measured, gate=result.gate)
-    height, width = result.stored.shape[:2]
-    variant = {
-        "id": vid, "kind": "restoration", "sourceSha256": sha256, "sourceAssetId": f"src_{sha256[:16]}",
-        "graphId": graph_ref, "attemptId": record["id"], "sha256": hashlib.sha256(data).hexdigest(),
-        "uri": variant_uri(sha256, vid), "byteSize": len(data), "mimeType": "image/png", "width": width,
-        "height": height, "durationMs": 0, "frameCount": 1, "audioStreams": [], "colour": {**colour, "bitDepth": 16},
-        "disclosure": DISCLOSURES["restoration"], "createdAtUTC": record["finishedAtUTC"],
-    }
-    if orientation is not None:
-        variant["displayOrientation"] = orientation
-    MediaVariant.model_validate(variant)
-    progress("write", "bytes", 0, len(data))
-    variants.publish_variant(Path(store_root), source_folder, data, {"variant": variant, "graph": graph, "attempt": record})
-    progress("write", "bytes", len(data), len(data))
-    variants.keep_attempt(source_folder, record)
-    return {"status": "ready", "attemptId": record["id"], "variantId": vid}
+        return {"status": "ready", "attemptId": record["id"], "variantId": vid}
+
+    try:
+        return run()
+    except Exception:
+        # Whatever else stops it, a record the contract refuses among them, ends as a failed attempt with the internal
+        # error's sentence, so the child never dies without one, as the clip's child (noise-below-black-one); once the
+        # variant is being published it names its attempt as ready, and the error is the runner's [decided by the lead
+        # at the 18:04 stamp of 29 Nov, photo-child-attempt-one]
+        if published:
+            raise
+        return failed(decode.INTERNAL_ERROR)
 
 
 # =============================================================================================

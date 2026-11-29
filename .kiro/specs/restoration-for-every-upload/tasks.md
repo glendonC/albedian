@@ -158,6 +158,9 @@ pictures under `.cache/restore-review/<unit>/`.
   - [x] photo-steps-one [decided 2026-11-28 04:49 and 05:12 by the lead; re-formed on main 2026-11-30 06:29]: a still's
     restoration sends each step it runs into the job's record as that step ends, each once, Checking with the last
     verdict (`photo.step_ends`, design section 11, the stages and their counts).
+  - [x] photo-child-attempt-one [decided 2026-11-29 18:04 by the lead]: a still's child keeps a failed attempt with the
+    internal error's sentence for any error no step names before its variant is published, as a clip's child does
+    (`jobs.restoration_in_child`, design section 11, the states).
 
 - [x] 5. restore-5: clip input and output (REQ-RST-3.7, REQ-RST-7.5 to 7.7, 7.9, 7.10; P-RST-15, 16, 17)
   - New: `services/media/clip_io.py` (probe, the streamed decode with each frame's time, the streamed encode with
