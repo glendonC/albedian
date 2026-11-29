@@ -2447,6 +2447,40 @@ describe('the second hint: drag to look around', () => {
     expect(q(HINT)).toBeNull();
   });
 
+  // hint-key-one (MOTION's stack-measure item one, DECIDED-BY-LEAD 29 Nov): a key as a keyboard sends it carries its
+  // code, and the flight's own key listener (FlightStarsLayer, on window in the capture phase) stops every steering key
+  // there; the hint still leaves on the first one, as its record says (the first drag or key)
+  for (const [code, key] of [['ArrowLeft', 'ArrowLeft'], ['ArrowUp', 'ArrowUp'], ['KeyW', 'w'], ['KeyS', 's']] as const) {
+    it(`leaves at the first steering key the flight takes for itself (${code})`, () => {
+      showAtFloor({ flight });
+      expect(q('[data-testid="flight-stars"]')).not.toBeNull();
+      act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true })));
+      expect(q(HINT)).toBeNull();
+      expect(window.localStorage.getItem('albedian.hint.dragLook')).toBe('used');
+    });
+  }
+
+  it('leaves no key listener of its own behind in the capture phase once it is gone', () => {
+    const held = new Set<unknown>();
+    const capture = (options: unknown) => options === true || (typeof options === 'object' && options !== null && (options as AddEventListenerOptions).capture === true);
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type: string, fn: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (type === 'keydown' && capture(options)) held.add(fn);
+      add(type, fn, options);
+    });
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type: string, fn: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
+      if (type === 'keydown' && capture(options)) held.delete(fn);
+      remove(type, fn, options);
+    });
+    showAtFloor({ flight });
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
+    expect(q(HINT)).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(container);
+    expect(held.size).toBe(0);
+  });
+
   it('is not shown going back', () => {
     show(atRest(), { flight, returning: true });
     expect(q(HINT)).toBeNull();

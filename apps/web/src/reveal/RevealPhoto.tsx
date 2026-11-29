@@ -717,11 +717,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (/^(Arrow(Up|Down|Left|Right)|[wasdWASD])$/.test(event.key)) used();
     };
+    // hint-key-one (MOTION's stack-measure item one): the flight's own key listener (FlightStarsLayer) stops every
+    // steering key on window in the capture phase, so this one listens there too, where a stopped key still reaches it
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
     };
   }, [flightAtRest, dragHintUsed]);
   // go-there-through-one (F3): in a flight to a star the hint waits for the floor, where a drag only orbits, whether the
