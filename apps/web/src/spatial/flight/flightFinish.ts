@@ -59,8 +59,10 @@ export function createFlightFinish(canvas: HTMLCanvasElement, gl: WebGL2Renderin
   renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = WEBGL_EXPOSURE;
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(widthPx, heightPx, false);
+  // press-warm-one: the canvas sized once, at its size times the ratio. Three starts at the canvas's own size with a ratio
+  // of 1, so setPixelRatio before setSize made the canvas the ratio times its own size first (7680 by 4320 at 2x)
+  renderer.setDrawingBufferSize(widthPx, heightPx, pixelRatio);
+  let size: readonly [number, number, number] = [widthPx, heightPx, pixelRatio];
   // The composer's own buffers are half-float, so a star's core above 1 reaches the bloom and the tone curve unclipped
   const composer = new EffectComposer(renderer);
   composer.setPixelRatio(pixelRatio);
@@ -81,8 +83,10 @@ export function createFlightFinish(canvas: HTMLCanvasElement, gl: WebGL2Renderin
       renderer.resetState();
     },
     setSize(w, h, ratio) {
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(w, h, false);
+      // Asked for the size and ratio it has (the flight's mount asks for the size just made): the canvas is left alone
+      if (w === size[0] && h === size[1] && ratio === size[2]) return;
+      size = [w, h, ratio];
+      renderer.setDrawingBufferSize(w, h, ratio);
       composer.setPixelRatio(ratio);
       composer.setSize(w, h);
     },

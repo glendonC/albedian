@@ -28,13 +28,29 @@ class Stub {
   private w = 1;
   private h = 1;
   private ratio = 1;
+  private canvas: { width: number; height: number } | null = null;
+  // press-warm-one: sized as three sizes its renderer (three 0.187.0 WebGLRenderer.js:331, 642 to 650, 673 to 690, 730
+  // to 742): it starts at its canvas's size with a ratio of 1, setPixelRatio sizes the canvas at once at the size it
+  // has, and setSize and setDrawingBufferSize each set the canvas
   constructor(params: unknown) {
     this.params = params;
+    const canvas = (params as { canvas?: { width: number; height: number } }).canvas;
+    if (canvas) {
+      this.canvas = canvas;
+      this.w = canvas.width;
+      this.h = canvas.height;
+    }
     made.push(this);
   }
-  setPixelRatio(r: number) { this.ratio = r; }
+  private sizeCanvas() {
+    if (!this.canvas) return;
+    this.canvas.width = Math.floor(this.w * this.ratio);
+    this.canvas.height = Math.floor(this.h * this.ratio);
+  }
+  setPixelRatio(r: number) { this.ratio = r; this.setSize(this.w, this.h); }
   getPixelRatio() { return this.ratio; }
-  setSize(w: number, h: number) { this.w = w; this.h = h; }
+  setSize(w: number, h: number) { this.w = w; this.h = h; this.sizeCanvas(); }
+  setDrawingBufferSize(w: number, h: number, r: number) { this.w = w; this.h = h; this.ratio = r; this.sizeCanvas(); }
   getSize(v: THREE.Vector2) { return v.set(this.w, this.h); }
   setRenderTarget(t: THREE.WebGLRenderTarget | null) { this.target = t; log.push(t ? 'target' : 'screen'); }
   getRenderTarget() { return this.target; }
@@ -129,6 +145,66 @@ describe('the finish only on a real WebGL 2 context', () => {
     made.length = 0;
     expect(createFlightFinish(document.createElement('canvas'), {} as WebGL2RenderingContext, 10, 10, 1)).toBeNull();
     expect(made).toHaveLength(0);
+  });
+});
+
+// press-warm-one: at Go there's press at 2x, each new finish's canvas went to twice its own size (7680 by 4320) and back,
+// and the flight's mount set it to the same size twice more: the press's long frame on the built page
+describe('the finish sizes its canvas once, never larger, and never to the size it has', () => {
+  /** A canvas as React makes it, at the window's size times the ratio, that says each size it is given. */
+  const sizedCanvas = (width: number, height: number) => {
+    const sizes: string[] = [];
+    let w = width;
+    let h = height;
+    const canvas = {
+      get width() { return w; },
+      set width(v: number) { w = v; sizes.push(`width ${v}`); },
+      get height() { return h; },
+      set height(v: number) { h = v; sizes.push(`height ${v}`); },
+    };
+    return { canvas: canvas as unknown as HTMLCanvasElement, sizes };
+  };
+
+  it('is sized once as it is made, at its size times the ratio, never larger on the way', () => {
+    const { canvas, sizes } = sizedCanvas(2880, 1800);
+    createFlightFinish(canvas, webgl2(), 1440, 900, 2);
+    expect(sizes).toEqual(['width 2880', 'height 1800']);
+  });
+
+  it('is sized once at 1x too, and its buffers are the canvas\'s size', () => {
+    made.length = 0;
+    const { canvas, sizes } = sizedCanvas(1920, 1080);
+    const finish = createFlightFinish(canvas, webgl2(), 1920, 1080, 1)!;
+    expect(sizes).toEqual(['width 1920', 'height 1080']);
+    finish.begin();
+    const buffer = made[0]!.getRenderTarget()!;
+    expect([buffer.width, buffer.height]).toEqual([1920, 1080]);
+  });
+
+  it('sizes nothing when asked for the size and ratio it has, and once for a new size or a new ratio', () => {
+    made.length = 0;
+    const { canvas, sizes } = sizedCanvas(2880, 1800);
+    const finish = createFlightFinish(canvas, webgl2(), 1440, 900, 2)!;
+    sizes.length = 0;
+    finish.setSize(1440, 900, 2);
+    expect(sizes).toEqual([]);
+    finish.setSize(390, 844, 2);
+    expect(sizes).toEqual(['width 780', 'height 1688']);
+    sizes.length = 0;
+    finish.setSize(390, 844, 2);
+    expect(sizes).toEqual([]);
+    finish.setSize(390, 844, 1);
+    expect(sizes).toEqual(['width 390', 'height 844']);
+    sizes.length = 0;
+    finish.setSize(391, 844, 1);
+    expect(sizes).toEqual(['width 391', 'height 844']);
+    sizes.length = 0;
+    finish.setSize(391, 845, 1);
+    expect(sizes).toEqual(['width 391', 'height 845']);
+    // The composer's buffers follow the last size
+    finish.begin();
+    const buffer = made[0]!.getRenderTarget()!;
+    expect([buffer.width, buffer.height]).toEqual([391, 845]);
   });
 });
 
