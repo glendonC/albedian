@@ -563,16 +563,20 @@ export const FlightStarsLayer: React.FC<{
     // version three (AUDIT-D's corrected verdict): a camera placed and not yet flown a frame with time in it stands, so
     // it tells no speed; a step of no time flies nothing and tells the pace's ask, which is untrue of a camera standing
     let standing = placedAtStart;
-    // (placed at the floor it stands still there, so its first speed is none, the speed it truly flies)
-    const first: SteerNow = { ...start, speedPcPerS: placedAtStart ? 0 : STEER_START_SPEED_PC_S, chase: start.rows };
-    steerNow.current = first;
-    toldKey.current = '';
-    setSteer(first);
     // go-there-through-one (DECIDED-BY-LEAD 19:37): a flight the page lets fly on into the approach is paced to come to
     // the floor GO_THERE_APPROACH_S after its rest, whatever the star, for the whole flight (the steering taken or given
     // back keeps it), its set speed never holding the pace back; the steering's own 2.5 s pace otherwise
     tau.current = NEAR_STAR_TAU_S;
     if (autopilotRef.current && pacedStar.current && paceTaken) pacePaced(start.positionPc, pacedStar.current, true);
+    // speed-line-whole-one (MOTION's stack-measure item 2, F4a): the first report tells the speed the first step flies,
+    // as every later one does, never the set speed: the pace toward the star (the step's own law), nothing while it
+    // holds at its rest for the row, nothing placed at the floor, the set speed with no star
+    const holdsAtStart = !paceTaken && autopilotRef.current && !steeringRef.current;
+    const firstSpeed = placedAtStart || holdsAtStart ? 0 : nearStarStep(start, setSpeed.current, { yawRadPerS: 0, pitchRadPerS: 0 }, 0, pacedStar.current, tau.current).speedPcPerS;
+    const first: SteerNow = { ...start, speedPcPerS: firstSpeed, chase: start.rows };
+    steerNow.current = first;
+    toldKey.current = '';
+    setSteer(first);
     let handover = startHandover(start, pacedStar.current);
     // phone-orbit-one: the up the orbit goes round across, taken anew as each drag begins (below)
     orbitUp.current = [start.rows.y[0], start.rows.y[1], start.rows.y[2]];

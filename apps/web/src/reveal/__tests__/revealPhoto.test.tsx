@@ -647,7 +647,10 @@ describe('RevealPhoto: there, after Go there (fly, approved 2026-11-12)', () => 
     expect(q('[data-testid="real-sky"]')).toBeNull();
     expect(q('[data-testid="reveal-marks"]')).toBeNull();
     expect(q(READOUT)).not.toBeNull();
-    expect(q('[data-testid="steer-speed"]')!.textContent).toBe('this flight: 1.00 ly each second');
+    // (speed-line-whole-one: the layer's first report tells the speed its first step flies, never the set speed, which
+    // this test once read with no frame flown; here the layer starts from Earth, so that is the approach's pace)
+    expect(q('[data-testid="steer-speed"]')!.textContent).toMatch(/^this flight: [0-9.,]+ (km|au|ly) each second$/);
+    expect(q('[data-testid="steer-speed"]')!.textContent).not.toBe('this flight: 1.00 ly each second');
     expect(all('[data-testid="reveal-status"] .reveal-status__line').map((p) => p.textContent)).not.toContain("Milky Way: ESO/S. Brunier's photograph as seen from Earth, with its own stars removed.");
     press();
     expect(q('[data-testid="steer-line"]')).toBeNull();
@@ -2165,6 +2168,41 @@ describe('the second hint: drag to look around', () => {
     expect(hint.textContent).toBe('Drag to orbit Rigel.');
     expect(hint.parentElement!.getAttribute('data-testid')).toBe('flight-readout');
     expect(hint.parentElement!.lastElementChild).toBe(hint);
+  });
+
+  // speed-line-whole-one (MOTION's stack-measure item 2, F4a; the lead's yes of 29 Nov): through Go there's camera flight,
+  // before the star layer reports, the laptop's speed line tells the distance the readout itself falls each second
+  for (const phone of [false, true])
+  it(`stands the speed line through the camera flight, the readout's own fall each second${phone ? ', none at phone width' : ''}`, () => {
+    clocked();
+    const moving = atRest('phase_b_sky_to_space');
+    const speed = () => q('[data-testid="steer-speed"]')?.textContent ?? null;
+    show(moving, { flight: { name: 'Rigel', toStarLy: 79, fromEarthLy: 781.4 }, phone });
+    // (its first frame has nothing to measure a fall against)
+    expect(speed()).toBeNull();
+    flown.now += 100;
+    show(moving, { flight: { name: 'Rigel', toStarLy: 60, fromEarthLy: 800.4 }, phone });
+    expect(speed()).toBe(phone ? null : 'this flight: 190 ly each second');
+    flown.now += 50;
+    show(moving, { flight: { name: 'Rigel', toStarLy: 55, fromEarthLy: 805.4 }, phone });
+    expect(speed()).toBe(phone ? null : 'this flight: 100 ly each second');
+    // a render with the same readout a few milliseconds on (not a step of the flight) keeps the last fall, never a figure
+    // of nothing; and a new readout at the same instant has no time to measure over, so it too keeps the last
+    show(moving, { flight: { name: 'Rigel', toStarLy: 50, fromEarthLy: 810.4 }, phone });
+    expect(speed()).toBe(phone ? null : 'this flight: 100 ly each second');
+    flown.now += 4;
+    show(moving, { flight: { name: 'Rigel', toStarLy: 55, fromEarthLy: 805.4 }, phone });
+    expect(speed()).toBe(phone ? null : 'this flight: 100 ly each second');
+    // at rest the star layer takes the line over: one line at a time, never two
+    show(atRest(), { flight, phone });
+    for (let f = 0; f < 10; f++) {
+      flown.now += 100;
+      const due = flown.frames.splice(0);
+      act(() => {
+        for (const cb of due) cb(flown.now);
+      });
+      expect(all('[data-testid="steer-speed"]').length).toBe(phone ? 0 : 1);
+    }
   });
 
   // speed-line-own-one (DECIDED-BY-LEAD 27 Nov 23:34, UIUX's F4): on the laptop the flight's speed line stands while the

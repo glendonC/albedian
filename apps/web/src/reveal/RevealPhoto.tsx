@@ -35,6 +35,7 @@ import { noDistanceSentence } from '../spatial/flight/flightRings.js';
 import { coneGeometryOf, coneLines } from '../spatial/flight/coneView.js';
 import { ConeReadout, FlightPills } from '../spatial/flight/ConePieces.js';
 import { phoneSteerLine, restHintLine, steerLines, steeringSpeedLine } from '../spatial/flight/steering.js';
+import { CameraFlightSpeedLine } from '../spatial/flight/CameraFlightSpeedLine.js';
 import { readoutDistance } from '../spatial/flight/nearStar.js';
 import { placeFinding } from '../spatial/flight/flightFrame.js';
 import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
@@ -1801,6 +1802,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               {steeringSpeedLine(steered.speedPcPerS)}
             </p>
           )}
+          {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
+          {!steered && !phone && <CameraFlightSpeedLine toStarLy={shownFlight.toStarLy} />}
           {/* On the phone, where no status line shows, the readout keeps D27's first sentence in view and the rest one
               press away behind the circle (D30 items 2b and 5; AGENTS.md 1.2) */}
           {phone && !flightLine && (
