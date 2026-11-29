@@ -1976,6 +1976,15 @@
   padding-top: 0;
   border-top: 0;
 }
+/* words-on-flight-one (UIUX-phone3d-READY.md W1, ruled at the take-over of 29 Nov): on the phone's flight, upright and
+   sideways, each line of the readout over the sky with no body takes the legend title's thin dark rim round its letters
+   alone (the ruling stamped 00:40): D27's first sentence and the steering line in it, the two numbers with their words,
+   the no-distance lines, the rest hint, the other source lines held sideways and the trip's lines. The Simulated tag keeps
+   its tinted body and no rim; no panel and no deeper scrim; the laptop's readout is unchanged. Its words leave by
+   opacity, so the rim leaves with them */
+.flight-readout.is-phone :is(.flight-readout__note, .flight-readout__stat, .flight-readout__nodistance, .flight-readout__view, .flight-readout__hint, .flight-readout__details, .pilot-trip) {
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000;
+}
 
 /* The no-match reveal at phone width (no-match, approved 2026-11-18, iPhone; #ump-photo): the sentence at 654 in 22 px,
    Show predicted sky centred at 772, then the warnings 24 px under it, reached by scrolling the whole screen, the photo
