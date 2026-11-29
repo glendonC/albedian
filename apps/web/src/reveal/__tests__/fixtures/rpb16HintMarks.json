@@ -1,0 +1,258 @@
+{
+ "about": "hint-place-one again: the sample night rp-b-16 on main 50b47b3e5, measured live in Chrome by WEB-UX at 1440 by 900 and 390 by 844, in the marks layer px: glyph boxes are each drawn ring with its ticks, name boxes the laid-out names; the hinted star and every mark with a box inside the reach of the hint's four places",
+ "sizes": [
+  {
+   "window": [
+    1440,
+    900
+   ],
+   "photo": {
+    "x0": 382.5,
+    "y0": 0,
+    "x1": 1057.5,
+    "y1": 900
+   },
+   "hint": {
+    "widthPx": 141,
+    "heightPx": 17,
+    "xPx": 830,
+    "yPx": 42,
+    "built": "reveal-hint is-left"
+   },
+   "marks": [
+    {
+     "name": "Tarazed",
+     "id": "finding-star-tarazed",
+     "nameOnLeft": true,
+     "xPx": 860,
+     "yPx": 48,
+     "glyph": {
+      "x0": 848,
+      "y0": 36,
+      "x1": 872,
+      "y1": 60
+     },
+     "nameBox": {
+      "x0": 795.6,
+      "y0": 41.5,
+      "x1": 841,
+      "y1": 54.5
+     }
+    },
+    {
+     "name": "Altair",
+     "id": "finding-star-altair",
+     "nameOnLeft": false,
+     "xPx": 830,
+     "yPx": 42,
+     "glyph": {
+      "x0": 818,
+      "y0": 30,
+      "x1": 842,
+      "y1": 54
+     },
+     "nameBox": {
+      "x0": 849,
+      "y0": 35.5,
+      "x1": 879.7,
+      "y1": 48.5
+     }
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-4224225924761329792",
+     "nameOnLeft": false,
+     "xPx": 673,
+     "yPx": 30,
+     "glyph": {
+      "x0": 661,
+      "y0": 18,
+      "x1": 685,
+      "y1": 42
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-star-alshain",
+     "nameOnLeft": false,
+     "xPx": 791,
+     "yPx": 42,
+     "glyph": {
+      "x0": 779,
+      "y0": 30,
+      "x1": 803,
+      "y1": 54
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-1824277055360974720",
+     "nameOnLeft": false,
+     "xPx": 975,
+     "yPx": 19,
+     "glyph": {
+      "x0": 963,
+      "y0": 7,
+      "x1": 987,
+      "y1": 31
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-1823991938314881152",
+     "nameOnLeft": false,
+     "xPx": 966,
+     "yPx": 20,
+     "glyph": {
+      "x0": 954,
+      "y0": 8,
+      "x1": 978,
+      "y1": 32
+     },
+     "nameBox": null
+    }
+   ]
+  },
+  {
+   "window": [
+    390,
+    844
+   ],
+   "photo": {
+    "x0": 0,
+    "y0": 118,
+    "x1": 390,
+    "y1": 638
+   },
+   "hint": {
+    "widthPx": 141,
+    "heightPx": 17,
+    "xPx": 259,
+    "yPx": 142,
+    "built": "reveal-hint is-under"
+   },
+   "marks": [
+    {
+     "name": null,
+     "id": "finding-openngc-Cl399",
+     "nameOnLeft": false,
+     "xPx": 370.6,
+     "yPx": 151.7,
+     "glyph": {
+      "x0": 364.6,
+      "y0": 145.7,
+      "x1": 376.6,
+      "y1": 157.7
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-star-tarazed",
+     "nameOnLeft": false,
+     "xPx": 276,
+     "yPx": 146,
+     "glyph": {
+      "x0": 267,
+      "y0": 137,
+      "x1": 285,
+      "y1": 155
+     },
+     "nameBox": null
+    },
+    {
+     "name": "Altair",
+     "id": "finding-star-altair",
+     "nameOnLeft": false,
+     "xPx": 259,
+     "yPx": 142,
+     "glyph": {
+      "x0": 250,
+      "y0": 133,
+      "x1": 268,
+      "y1": 151
+     },
+     "nameBox": {
+      "x0": 275,
+      "y0": 136.5,
+      "x1": 301,
+      "y1": 147.5
+     }
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-4224225924761329792",
+     "nameOnLeft": false,
+     "xPx": 168,
+     "yPx": 135,
+     "glyph": {
+      "x0": 159,
+      "y0": 126,
+      "x1": 177,
+      "y1": 144
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-star-alshain",
+     "nameOnLeft": false,
+     "xPx": 236,
+     "yPx": 142,
+     "glyph": {
+      "x0": 227,
+      "y0": 133,
+      "x1": 245,
+      "y1": 151
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-4240272953377646592",
+     "nameOnLeft": false,
+     "xPx": 197,
+     "yPx": 168,
+     "glyph": {
+      "x0": 188,
+      "y0": 159,
+      "x1": 206,
+      "y1": 177
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-1824277055360974720",
+     "nameOnLeft": false,
+     "xPx": 343,
+     "yPx": 129,
+     "glyph": {
+      "x0": 334,
+      "y0": 120,
+      "x1": 352,
+      "y1": 138
+     },
+     "nameBox": null
+    },
+    {
+     "name": null,
+     "id": "finding-gaia-dr3-1823991938314881152",
+     "nameOnLeft": false,
+     "xPx": 337,
+     "yPx": 130,
+     "glyph": {
+      "x0": 328,
+      "y0": 121,
+      "x1": 346,
+      "y1": 139
+     },
+     "nameBox": null
+    }
+   ]
+  }
+ ]
+}
