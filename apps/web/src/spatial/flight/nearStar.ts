@@ -69,6 +69,18 @@ export function approachTauS(distancePc: number, floorPc: number): number {
   return e > 1 ? GO_THERE_APPROACH_S / e : NEAR_STAR_TAU_S;
 }
 
+/**
+ * reduce-motion-floor-one: the place on the floor's sphere on the line from the star through `positionPc` (where Go
+ * there ends under Reduce Motion, nothing flown); the place itself when it stands on the star.
+ */
+export function onTheFloor(positionPc: Vec3, starPc: Vec3, floorPc: number): Vec3 {
+  const d: Vec3 = [positionPc[0] - starPc[0], positionPc[1] - starPc[1], positionPc[2] - starPc[2]];
+  const n = Math.hypot(d[0], d[1], d[2]);
+  if (!(n > 0)) return positionPc;
+  const k = floorPc / n;
+  return [starPc[0] + d[0] * k, starPc[1] + d[1] * k, starPc[2] + d[2] * k];
+}
+
 /** A place inside the floor's sphere moved out to it along the line from the star; any other place as it is. */
 export function keptOutside(positionPc: Vec3, starPc: Vec3, floorPc: number): Vec3 {
   const d: Vec3 = [positionPc[0] - starPc[0], positionPc[1] - starPc[1], positionPc[2] - starPc[2]];

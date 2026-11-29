@@ -731,7 +731,17 @@ describe('asking about the photo on the laptop reveal', () => {
       // One press, nothing awaited after it: with a flight, the first frame is still the photo turning into the sky
       await act(async () => ([...container.querySelectorAll<HTMLButtonElement>('[data-testid="star-card"] button')].find((b) => b.textContent === 'Go there')!).click());
       expect(q('[data-testid="flight-readout"]')).not.toBeNull();
-      expect(q('[data-testid="flight-readout"]')!.textContent).toContain('1.00ly');
+      // reduce-motion-floor-one: then placed at the star's floor with nothing flown, on the layer's first frame once the
+      // place's tiles are in (this photo's Rigel has no catalog row here, so the place flown to's floor of 1 AU); every
+      // distance told on the way is the rest a light year out or the floor, and a camera standing there tells no speed
+      const told = new Set<string>();
+      await waitUntil(() => {
+        const text = q('[data-testid="flight-readout"]')!.textContent ?? '';
+        told.add(/Rigel([\d.,]+(?:ly|au|km))to Rigel/.exec(text)?.[1] ?? text);
+        expect(text).toContain('1.00auto Rigel');
+      });
+      expect([...told].filter((d) => d !== '1.00ly' && d !== '1.00au')).toEqual([]);
+      expect(q('[data-testid="flight-readout"]')!.textContent).toContain('this flight: 0 km each second');
     } finally {
       delete (window as unknown as Record<string, unknown>).WebGL2RenderingContext;
       delete (window as unknown as Record<string, unknown>).matchMedia;

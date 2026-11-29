@@ -403,21 +403,26 @@ describe('the end of Fly on your own resumes the approach too (DECIDED-BY-LEAD 2
   });
 });
 
-describe('Reduce Motion (near-star-flight-one: the same pace, the turn at once)', () => {
-  it('flies in at the same pace and rests at the floor', async () => {
-    const times: number[] = [];
-    for (const reduced of [false, true]) {
-      const { tree } = harness(390, 844, true, reduced);
-      await act(async () => root.render(tree({})));
-      await fly(1);
-      const [, floor] = near()!;
-      const ds: number[] = [];
-      await fly(40 * 60, () => ds.push(near()![0]));
-      times.push(ds.findIndex((d) => d / floor <= HOVER_WITHIN_FLOORS) / 60);
-      act(() => root.unmount());
-      root = createRoot(container);
-    }
-    expect(times[0]).toBeGreaterThan(0);
-    expect(Math.abs(times[1]! - times[0]!)).toBeLessThan(1);
-  }, 30_000);
+// reduce-motion-floor-one (the lead's queue of 29 Nov, on MOTION's stack-measure.md item 3) replaces near-star-flight-one's
+// "the same pace" under Reduce Motion: nothing travels, so the flight flown on its own ends at the floor with no approach
+// (reduceMotionFloor.test.tsx has the row, the dissolve and the readout)
+describe('Reduce Motion (reduce-motion-floor-one: at the floor, nothing flown)', () => {
+  it('stands at the floor from the first frames and stays, where without it the approach is flown', async () => {
+    const { tree } = harness(390, 844, true, true);
+    await act(async () => root.render(tree({})));
+    await fly(1);
+    const [d1, floor] = near()!;
+    expect(d1 / floor).toBeLessThanOrEqual(HOVER_WITHIN_FLOORS);
+    const ds: number[] = [];
+    await fly(5 * 60, () => ds.push(near()![0]));
+    for (const d of ds) expect(Math.abs(d - d1) / d1).toBeLessThan(1e-9);
+    expect(layer().getAttribute('data-autopilot')).toBe('floor');
+    act(() => root.unmount());
+    root = createRoot(container);
+    const flown = harness(390, 844, true, false);
+    await act(async () => root.render(flown.tree({})));
+    await fly(1);
+    const [d, f] = near()!;
+    expect(d / f).toBeGreaterThan(1000);
+  });
 });

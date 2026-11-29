@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ObservationSession } from '@albedian/contracts';
 import type { Vec3 } from '@albedian/camera-rig';
+import { MOTION_TOKENS } from '@albedian/design-system';
 import { CatalogStarTileLoader } from '../catalogStars/CatalogStarTileLoader.js';
 import { STAR_CATALOG_BASE_URL } from '../catalogStars/field/fieldTypes.js';
 import { catalogStarTint } from '../catalogStars/catalogStarTint.js';
@@ -22,7 +23,7 @@ import { starViewOfFlight, starViewOfSteer, steerStartOf, type StarView } from '
 import { STEER_START_SPEED_PC_S, SteerHands, steeringSpeedLine } from './steering.js';
 import { ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
 import { floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
-import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, readoutDistance, startHandover, stepHandover, timeToHoverS, type NearStar } from './nearStar.js';
+import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, onTheFloor, readoutDistance, startHandover, stepHandover, timeToHoverS, type NearStar } from './nearStar.js';
 import { frameShiftAt, handoverShiftError, restPointPx, screenThrough } from './heldStar.js';
 import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
 import { threeFigures } from '../../reveal/flightView.js';
@@ -540,26 +541,37 @@ export const FlightStarsLayer: React.FC<{
     hands.current = new SteerHands(() => reducedRef.current);
     alive.current = ALIVE_AT_REST;
     setSpeed.current = STEER_START_SPEED_PC_S;
-    const start = steerStartOf(cameraRef.current);
-    const first: SteerNow = { ...start, speedPcPerS: STEER_START_SPEED_PC_S, chase: start.rows };
-    steerNow.current = first;
-    toldKey.current = '';
-    setSteer(first);
     // near-star-flight-one (DECIDED-BY-LEAD 25 Nov 07:28): the hand-over heads at the star flown to (nearStar.ts)
     // The star is chosen once, at the hand-over: its own catalog row (found during the flight there), else the place
     // flown to; the aim, the pacing and the readout all go by it, so the flight never aims at one and is paced by another
     // version two (DECIDED-BY-LEAD 26 Nov 23:54): free flight has no star, so no hand-over turn, no pacing and no floor
     pacedStar.current = freeRef.current ? null : nearStarOf(arrivalRef.current, cameraRef.current.referencePc);
-    // go-there-through-one (DECIDED-BY-LEAD 19:37): a flight the page lets fly on into the approach is paced to come to
-    // the floor GO_THERE_APPROACH_S after its rest, whatever the star, for the whole flight (the steering taken or given
-    // back keeps it), its set speed never holding the pace back; the steering's own 2.5 s pace otherwise
-    tau.current = NEAR_STAR_TAU_S;
     // star-row-in-time-one: the approach never flies on a bare place while its row may yet come. Its pace is taken once
     // the row is in hand (taken up in the loop whenever it comes, steering or not) or its tiles are in with none for it
     // (the record's "else the place flown to", a floor of 1 AU); until then a flight flying on its own holds at its rest
     let paceTaken = !(bareStar(pacedStar.current) && !rowKnown.current);
     // (version two: how long this flight's pace has waited on the row, held at its rest or steered)
     let waitedS = 0;
+    // reduce-motion-floor-one: under Reduce Motion a flight flying on its own is placed at its star's floor, nothing
+    // flown: here when the star is known as the flight begins, so its first frame stands there; else in the loop below,
+    // the view it leaves dissolving out over the record's dissolve
+    const placeOnItsOwn = (takenNow: boolean) => reducedRef.current && autopilotRef.current && !steeringRef.current && !takenNow;
+    let start = steerStartOf(cameraRef.current);
+    const placedAtStart = pacedStar.current !== null && paceTaken && placeOnItsOwn(false);
+    if (placedAtStart && pacedStar.current) start = { ...start, positionPc: onTheFloor(start.positionPc, pacedStar.current.positionPc, nearStarFloorPc(pacedStar.current)) };
+    let placeDue = !paceTaken;
+    // version three (AUDIT-D's corrected verdict): a camera placed and not yet flown a frame with time in it stands, so
+    // it tells no speed; a step of no time flies nothing and tells the pace's ask, which is untrue of a camera standing
+    let standing = placedAtStart;
+    // (placed at the floor it stands still there, so its first speed is none, the speed it truly flies)
+    const first: SteerNow = { ...start, speedPcPerS: placedAtStart ? 0 : STEER_START_SPEED_PC_S, chase: start.rows };
+    steerNow.current = first;
+    toldKey.current = '';
+    setSteer(first);
+    // go-there-through-one (DECIDED-BY-LEAD 19:37): a flight the page lets fly on into the approach is paced to come to
+    // the floor GO_THERE_APPROACH_S after its rest, whatever the star, for the whole flight (the steering taken or given
+    // back keeps it), its set speed never holding the pace back; the steering's own 2.5 s pace otherwise
+    tau.current = NEAR_STAR_TAU_S;
     if (autopilotRef.current && pacedStar.current && paceTaken) pacePaced(start.positionPc, pacedStar.current, true);
     let handover = startHandover(start, pacedStar.current);
     // phone-orbit-one: the up the orbit goes round across, taken anew as each drag begins (below)
@@ -573,17 +585,52 @@ export const FlightStarsLayer: React.FC<{
     const atStart = pacedStar.current && photo ? screenThrough(photo, start.positionPc, start.rows, pacedStar.current.positionPc) : null;
     hold.current = { active: atStart !== null, errorPx: atStart ? handoverShiftError(full, restPx, atStart) : [0, 0], shiftPx: full };
     taken.current = false;
-    atFloor.current = false;
+    atFloor.current = placedAtStart;
     floorWeight.current = 0;
     floorClock.current = 0;
     rise.current = 0;
     settle.current = 0;
     let wasSteering = steeringRef.current;
+    // reduce-motion-floor-one: the view a placement leaves, drawn again and copied in the same task (the star canvas
+    // keeps no frame once shown), laid over the layer and dissolved out with the record's own keyframes and tokens.
+    // Version two (AUDIT-D's verdict): laid over whole on the placement's frame, its dissolve begun on the frame after and
+    // ended by the browser's own animationend, so long frames around the placement (a row's arrival on a slow machine)
+    // never cut it
+    const DISSOLVE_FALLBACK = 3;
+    const DISSOLVE_STYLE = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    let dissolve: { el: HTMLCanvasElement; until: number } | null = null;
+    const dissolveFrom = (view: SteerNow) => {
+      const c = canvas.current;
+      const root = layerEl.current;
+      if (!c || !root || !frameDraw.current) return;
+      frameDraw.current(view);
+      const shot = document.createElement('canvas');
+      shot.width = c.width;
+      shot.height = c.height;
+      shot.getContext('2d')?.drawImage(c, 0, 0);
+      shot.setAttribute('data-testid', 'flight-dissolve');
+      shot.setAttribute('aria-hidden', 'true');
+      shot.setAttribute('style', DISSOLVE_STYLE);
+      dissolve?.el.remove();
+      root.appendChild(shot);
+      dissolve = { el: shot, until: Number.NaN };
+    };
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
+      if (dissolve && Number.isNaN(dissolve.until)) {
+        // it goes when the browser says its dissolve has played (animationend), however long the frames; the loop's
+        // clock only stands behind that, at DISSOLVE_FALLBACK times its length (a hidden tab, animations turned off)
+        const out = dissolve.el;
+        out.addEventListener('animationend', () => out.remove(), { once: true });
+        out.setAttribute('style', `${DISSOLVE_STYLE};animation:look-mo-frame-out var(--look-mo-dur-dissolve) var(--look-mo-ease-dissolve) both`);
+        dissolve.until = now + MOTION_TOKENS.dissolveMs * DISSOLVE_FALLBACK;
+      } else if (dissolve && now >= dissolve.until) {
+        dissolve.el.remove();
+        dissolve = null;
+      }
       // go-there-through-one [proposed, SPATIAL's QUESTION of 27 Nov]: the steering given back while the flight may fly on
       // its own (Autopilot, the end of free flight) resumes the approach from where the camera stands: the star taken
       // again, the hands' speed dropped, the approach's own turn to head at it (which brings the star to its resting
@@ -609,6 +656,7 @@ export const FlightStarsLayer: React.FC<{
         if (row) {
           pacedStar.current = row;
           handover = startHandover({ positionPc: was.positionPc, rows: was.rows }, row);
+          placeDue = true;
           if (autopilotRef.current) pacePaced(was.positionPc, row, true, !steeringNow);
           paceTaken = true;
         } else if (!paceTaken && rowKnown.current) {
@@ -656,6 +704,16 @@ export const FlightStarsLayer: React.FC<{
           const yawRad = floorWeight.current * floorOrbitRadPerS(viewportWidthPx, pxPerRad) * dt;
           ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, 0));
         }
+        // reduce-motion-floor-one: the star known while the flight is drawn: placed at its floor now, the view it leaves
+        // dissolving out over the record's dissolve (resolveTransitionTiming under Reduce Motion), not a cut
+        if (placeDue && paceTaken && star) {
+          placeDue = false;
+          if (placeOnItsOwn(taken.current)) {
+            dissolveFrom(prev);
+            from = onTheFloor(from, star.positionPc, nearStarFloorPc(star));
+            standing = true;
+          }
+        }
         const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keys : input, dt, star, tau.current);
         layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)}`);
         atFloor.current = star !== null && next.distancePc <= next.floorPc * HOVER_WITHIN_FLOORS;
@@ -667,7 +725,8 @@ export const FlightStarsLayer: React.FC<{
         // floor-alive-one with UIUX's F4 (UIUX-flight-READY.md, ruled 19:25 and 19:37): the speed line tells the truth while
         // the camera goes round the star at the floor, so the frame's speed there is the whole way it flew, the orbit's with it
         const floorOrbited = own && floorWeight.current > 0 && dt > 0;
-        const flownPcPerS = floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
+        const flownPcPerS = standing ? 0 : floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
+        if (dt > 0) standing = false;
         const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };
         // craft-alive-three version two: on the paced approach to a star the poses go by time to the hover (paceAsk); free flight as before
         const pace = star && !holding ? paceAsk({ setPcPerS: setSpeed.current, floorPc: next.floorPc, distancePc: next.distancePc, speedDirection, tauS: tau.current }) : undefined;
@@ -720,6 +779,7 @@ export const FlightStarsLayer: React.FC<{
       window.cancelAnimationFrame(raf);
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
+      dissolve?.el.remove();
       layerEl.current?.removeAttribute('data-autopilot');
       layerEl.current?.removeAttribute('data-rise');
       atFloor.current = false;
