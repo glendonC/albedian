@@ -34,6 +34,7 @@ import time
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import pytest
@@ -973,7 +974,7 @@ def test_the_playback_copys_encoder_takes_its_own_threads_not_the_pools_size(tmp
         return real(*args, **kwargs)
 
     monkeypatch.setattr(clip_io, "make_playback_copy", recording)
-    monkeypatch.setattr(frame_pool, "default_workers", lambda: 2)
+    monkeypatch.setattr(frame_pool, "default_workers", lambda frame_pixels, table=True: 2)
     monkeypatch.setattr(frame_pool, "encoder_threads", lambda: 3)
     root = tmp_path / "store"
     source = tmp_path / "black.mov"
@@ -1007,9 +1008,9 @@ def under_black_clip(path: Path, count: int = 12, size: int = 128) -> None:
     lossless_clip(path, frames, width=size, height=size)
 
 
-def clip_in_child(tmp_path: Path, make, name: str) -> tuple[dict, Path, Path]:
-    """A clip made by `make` restored as the job's child restores it with one worker: its result, its upload's folder
-    and the store's root."""
+def clip_in_child(tmp_path: Path, make, name: str, workers: Optional[int] = 1) -> tuple[dict, Path, Path]:
+    """A clip made by `make` restored as the job's child restores it with `workers` (None: the pool it asks for): its
+    result, its upload's folder and the store's root."""
     root = tmp_path / f"store-{name}"
     source = tmp_path / f"{name}.mov"
     make(source)
@@ -1023,7 +1024,7 @@ def clip_in_child(tmp_path: Path, make, name: str) -> tuple[dict, Path, Path]:
     probe = clip_io.probe_clip(original)
     facts = {"mimeType": "video/quicktime", "durationMs": probe.frame_count * 1000.0 / 30, "audioStreams": []}
     out = media_jobs.clip_restoration_in_child(str(root), str(folder), str(original), sha, JOB_ID, {"kind": "restoration"},
-                                               None, facts, partials, no_progress, workers=1)
+                                               None, facts, partials, no_progress, workers=workers)
     return out, folder, root
 
 
@@ -1101,6 +1102,49 @@ def test_an_error_once_the_variant_is_published_is_not_made_a_failed_attempt(tmp
         clip_in_child(tmp_path, black_clip, "published")
     attempts = list((tmp_path / "store-published").rglob("attempts/*.json"))
     assert attempts == []
+
+
+def test_a_clips_pool_is_the_one_its_frame_size_allows_on_this_machine(tmp_path, monkeypatch) -> None:
+    # clip-workers-memory-one: the pool is asked for with the probed frame's width times its height, once, and both the
+    # measure's pool and the restore's take what it answers
+    asked, pools = [], []
+    real = frame_pool.FramePool
+
+    class Recording(real):
+        def __init__(self, work, *, workers, **kwargs):
+            pools.append(workers)
+            super().__init__(work, workers=workers, **kwargs)
+
+    monkeypatch.setattr(frame_pool, "FramePool", Recording)
+    # two workers asked for on the heavier path, one on the lighter, so each pool shows which it took
+    monkeypatch.setattr(frame_pool, "default_workers",
+                        lambda frame_pixels, table=True: asked.append((frame_pixels, table)) or (2 if table else 1))
+    out, _ = black_job(tmp_path, count=12, workers=None)
+    assert out["status"] == "ready", out
+    # the stars' pool before the measure has said (the heavier path), the restore's on the path it found: none
+    assert asked == [(128 * 128, True), (128 * 128, False)]
+    assert pools == [2, 1]
+    asked.clear(), pools.clear()
+    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "table", workers=None)
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    assert kept["measured"].get("noise") is not None, kept["measured"]
+    assert asked == [(128 * 128, True), (128 * 128, True)]
+    assert pools == [2, 2]
+
+
+def test_a_clips_bound_takes_the_pool_its_frame_size_allows(monkeypatch) -> None:
+    # clip-workers-memory-one: on a laptop of 14 cores and 36 GiB an 8K clip's pool is one worker, so its bound is the
+    # one worker's; the public clip's frame on the same laptop keeps more, on the heavier path the bound takes
+    monkeypatch.delenv(frame_pool.WORKERS_LIMIT_ENV, raising=False)
+    monkeypatch.setattr(os, "cpu_count", lambda: 14)
+    monkeypatch.setattr(frame_pool, "machine_memory_bytes", lambda: 36 * 2**30)
+    large = {"mediaKind": "video", "width": 7680, "height": 4320, "durationMs": 1000.0, "fpsNumerator": 30, "fpsDenominator": 1}
+    assert frame_pool.default_workers(7680 * 4320) == 1
+    assert media_jobs.bound_s(large, None) == pytest.approx(120.0 + 20.0 * 7680 * 4320 / 1e6 * 31 / 1)
+    public = dict(large, width=1920, height=1080)
+    workers = frame_pool.default_workers(1920 * 1080)
+    assert workers > 1
+    assert media_jobs.bound_s(public, None) == pytest.approx(120.0 + 20.0 * 1920 * 1080 / 1e6 * 31 / workers)
 
 
 def test_a_refused_or_failed_clip_leaves_no_partial_file_and_no_variant(tmp_path, monkeypatch) -> None:
@@ -1219,7 +1263,7 @@ def test_a_clips_bound_is_a_base_and_seconds_for_each_megapixel_of_every_frame_o
     assert media_jobs.clip_frame_count(clip) == 31
     # at three times the worst rate measured on the owner's clips (restore-7), 6.7 s per megapixel of a frame per worker
     assert media_jobs.CLIP_BOUND_SEC_PER_MEGAPIXEL == 20.0
-    assert media_jobs.bound_s(clip, None) == pytest.approx(120.0 + 20.0 * 31 / media_jobs.frame_pool.default_workers())
+    assert media_jobs.bound_s(clip, None) == pytest.approx(120.0 + 20.0 * 31 / media_jobs.frame_pool.default_workers(1000 * 1000))
     assert media_jobs.clip_frame_count({"durationMs": 500.0}) == 31
     assert media_jobs.subject("a" * 64, None) is None
 

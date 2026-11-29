@@ -443,10 +443,11 @@ def review_clip(number: int, path: Path, args: argparse.Namespace) -> dict:
         now = time.perf_counter()
         stages.setdefault(stage, [now, now])[1] = now
 
+    workers = args.workers or frame_pool.default_workers(probe.video.width * probe.video.height)
     started = time.perf_counter()
     out = media_jobs.clip_restoration_in_child(str(scratch), str(folder), str(original), sha, REVIEW_JOB_ID,
                                                {"kind": "restoration"}, probe.display_orientation, facts, partials, progress,
-                                               workers=args.workers)
+                                               workers=workers)
     took = time.perf_counter() - started
     attempt = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
     measured = attempt.get("measured") or {}
@@ -455,7 +456,7 @@ def review_clip(number: int, path: Path, args: argparse.Namespace) -> dict:
               "megapixels": round(probe.video.width * probe.video.height / 1e6, 3), "pixelFormat": probe.video.pix_fmt,
               "measured": {k: v for k, v in measured.items() if k not in ("colour", "noise")}, "gate": attempt.get("gate"),
               "secondsByStage": {k: round(v[1] - v[0], 1) for k, v in stages.items()}, "secondsTotal": round(took, 1),
-              "secondsPerFrame": round(took / max(1, probe.frame_count), 3), "workers": args.workers, "load": load_average()}
+              "secondsPerFrame": round(took / max(1, probe.frame_count), 3), "workers": workers, "load": load_average()}
     if attempt["status"] == "ready":
         stored = folder / "variants" / out["variantId"] / f"variant.{extension}"
         record["storedBytesPerFrame"] = round(stored.stat().st_size / probe.frame_count)
@@ -503,8 +504,9 @@ def main() -> int:
     parser.add_argument("--photos", nargs="*", default=None)
     parser.add_argument("--clips", nargs="*", type=Path, default=None,
                         help="clips to restore through the job (restore-7), each named clip-<n> in the given order")
-    parser.add_argument("--workers", type=int, default=frame_pool.default_workers(),
-                        help="the clip pool's workers (agents' runs: 2; the product: half the cores)")
+    parser.add_argument("--workers", type=int, default=None,
+                        help="the clip pool's workers (agents' runs: 2; the product: as many as each clip's frame size "
+                             "allows on the machine's memory and cores, frame_pool.default_workers)")
     parser.add_argument("--corpus", action="store_true")
     parser.add_argument("--crop", action="store_true")
     parser.add_argument("--trials", type=int, default=40)

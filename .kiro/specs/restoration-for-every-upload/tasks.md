@@ -243,6 +243,10 @@ pictures under `.cache/restore-review/<unit>/`.
     are pooled with the next until their mean light is at or above it, and a clip's child that stops on an
     error no step names keeps a failed attempt saying so; no stored result changes (restore revision 22,
     digest only).
+  - [x] clip-workers-memory-one [decided 2026-11-28 05:12 by the lead, AUDIT-B's open point on clip-workers-one]: a clip's
+    pool is no more workers than its frame's size allows in half the machine's memory, by measured footprints of
+    the job's own process and each worker, the restore's by the noise path its measure found; the stored files do
+    not depend on the pool's size (restore revision 22, digest only).
   - _Requirements: REQ-RST-6.10, 6.11, 7.1 to 7.10, 8.1 to 8.5, 8.9, 12.2 to 12.4_
 
 - [x] 8. restore-8: export and the manifest (REQ-RST-9; P-RST-21)

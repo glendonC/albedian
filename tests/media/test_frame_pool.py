@@ -261,13 +261,145 @@ def test_a_pool_of_no_workers_is_refused() -> None:
         frame_pool.FramePool(square_own, workers=0)
 
 
+GIB = 2**30
+# The public sample clip's frame, 1920 x 1080
+PUBLIC_FRAME = 1920 * 1080
+
+
+@pytest.fixture
+def machine(monkeypatch: pytest.MonkeyPatch):
+    """Sets the cores and the memory the pool reads (None: the system reports none), with no limit in the
+    environment."""
+    monkeypatch.delenv(frame_pool.WORKERS_LIMIT_ENV, raising=False)
+
+    def set_machine(cores, memory) -> None:
+        monkeypatch.setattr(os, "cpu_count", lambda: cores)
+        monkeypatch.setattr(frame_pool, "machine_memory_bytes", lambda: memory)
+
+    return set_machine
+
+
 # clip-workers-one (decided by the lead at the 16:24 stamp of 27 Nov): the machine's cores less two, so the app and the
 # machine keep two, and at least one; 16 on this laptop's 18, where half gave 9
 @pytest.mark.parametrize("cores,expected", [(None, 1), (1, 1), (2, 1), (3, 1), (4, 2), (8, 6), (18, 16)])
-def test_the_default_pool_is_the_cores_less_two_and_at_least_one(monkeypatch: pytest.MonkeyPatch, cores, expected) -> None:
-    monkeypatch.delenv(frame_pool.WORKERS_LIMIT_ENV, raising=False)
-    monkeypatch.setattr(os, "cpu_count", lambda: cores)
-    assert frame_pool.default_workers() == expected
+def test_the_default_pool_is_the_cores_less_two_and_at_least_one(machine, cores, expected) -> None:
+    machine(cores, None)
+    assert frame_pool.default_workers(PUBLIC_FRAME) == expected
+
+
+def test_on_this_laptop_the_public_clips_pool_is_one_under_the_cores_less_two(machine) -> None:
+    # clip-workers-memory-one: 18 cores and 64 GiB; the public clip's measure finds no noise table
+    # (`fine_detail_mostly_zero`), so its restore takes 15 workers where clip-workers-one gave it 16: half the
+    # memory holds the job's own process and 15 of them
+    machine(18, 64 * GIB)
+    assert frame_pool.default_workers(PUBLIC_FRAME, table=False) == 15
+
+
+@pytest.mark.parametrize("memory,cores,frame,table,expected", [
+    (8, 8, 1920 * 1080, False, 1), (8, 8, 3840 * 2160, False, 1), (8, 8, 7680 * 4320, False, 1),
+    (16, 10, 1920 * 1080, False, 2), (16, 10, 1920 * 1080, True, 1), (16, 10, 3840 * 2160, False, 1),
+    (16, 10, 7680 * 4320, False, 1), (64, 18, 1920 * 1080, True, 9), (64, 18, 3840 * 2160, False, 2),
+    (64, 18, 3840 * 2160, True, 2), (64, 18, 7680 * 4320, False, 1)])
+def test_a_small_laptops_pool_is_as_many_workers_as_its_memory_holds(machine, memory, cores, frame, table,
+                                                                     expected) -> None:
+    # clip-workers-memory-one: a judge's laptop of 8 GiB and 8 cores, or 16 GiB and 10, at 1080p, 4K and 8K, by the
+    # measured footprints, with and without a noise table; at 4K and above one worker is the most they hold, and this
+    # laptop's 4K pool is 2, not 16
+    machine(cores, memory * GIB)
+    assert frame_pool.default_workers(frame, table=table) == expected
+
+
+def test_a_machine_with_no_memory_for_one_worker_still_has_one(machine) -> None:
+    machine(18, GIB // 4)
+    assert frame_pool.default_workers(PUBLIC_FRAME) == 1
+    assert frame_pool.default_workers(8192 * 4352) == 1
+
+
+def test_where_the_system_reports_no_memory_the_pool_is_its_cores(machine) -> None:
+    machine(8, None)
+    assert frame_pool.default_workers(8192 * 4352) == 6
+
+
+def test_a_frame_of_no_pixels_is_refused(machine) -> None:
+    machine(8, 8 * GIB)
+    for refused in (0, -1):
+        with pytest.raises(ValueError):
+            frame_pool.default_workers(refused)
+
+
+@settings(max_examples=200, deadline=None)
+@given(cores=st.integers(1, 128), memory=st.integers(GIB // 4, 512 * GIB), width=st.integers(2, 16384),
+       height=st.integers(2, 16384), larger=st.integers(1, 4), table=st.booleans())
+def test_the_pool_is_the_most_workers_whose_job_fits_in_its_share_of_memory_and_no_more_than_the_cores_allow(
+        cores: int, memory: int, width: int, height: int, larger: int, table: bool) -> None:
+    # clip-workers-memory-one (AUDIT-B's open point on clip-workers-one): a small machine with many cores does not run
+    # out; the hypothesis profile runs this under 20 seeds once
+    with pytest.MonkeyPatch.context() as patch:
+        patch.delenv(frame_pool.WORKERS_LIMIT_ENV, raising=False)
+        patch.setattr(os, "cpu_count", lambda: cores)
+        patch.setattr(frame_pool, "machine_memory_bytes", lambda: memory)
+        pixels = width * height
+        workers = frame_pool.default_workers(pixels, table=table)
+        most = max(1, cores - frame_pool.FREE_CORES)
+        assert 1 <= workers <= most
+        share = frame_pool.memory_budget(memory)
+        if workers > 1:
+            assert frame_pool.job_bytes(pixels, workers, table) <= share
+        if workers < most:
+            assert frame_pool.job_bytes(pixels, workers + 1, table) > share
+        # the noise table's restore, the heavier, never takes more workers than a clip's without
+        assert frame_pool.default_workers(pixels, table=True) <= frame_pool.default_workers(pixels, table=False)
+        # a larger frame never takes more workers, nor less memory
+        assert frame_pool.default_workers(pixels * larger, table=table) <= workers
+        patch.setattr(frame_pool, "machine_memory_bytes", lambda: memory * larger)
+        assert frame_pool.default_workers(pixels, table=table) >= workers
+
+
+def physical(page: int, pages: int):
+    names = {"SC_PAGE_SIZE": page, "SC_PHYS_PAGES": pages}
+
+    def sysconf(name: str) -> int:
+        if name not in names:
+            raise ValueError(name)
+        return names[name]
+
+    return sysconf
+
+
+def no_sysconf(name: str) -> int:
+    raise ValueError(name)
+
+
+def test_the_machines_memory_is_its_physical_memory(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setattr(os, "sysconf", physical(16384, 4194304))
+    monkeypatch.setattr(frame_pool, "CGROUP_MEMORY_LIMITS", (tmp_path / "none" / "memory.max",))
+    assert frame_pool.machine_memory_bytes() == 64 * GIB
+
+
+@pytest.mark.parametrize("written,expected", [("max\n", 64 * GIB), ("8589934592\n", 8 * GIB),
+                                              ("9223372036854771712\n", 64 * GIB), ("", 64 * GIB), ("-1", 64 * GIB),
+                                              ("0", 64 * GIB), ("eight", 64 * GIB)])
+def test_a_containers_lower_memory_limit_is_the_machines_memory(monkeypatch: pytest.MonkeyPatch, tmp_path, written,
+                                                                expected) -> None:
+    # cgroup v2 writes "max" where there is no limit, v1 a number past any machine's memory
+    limit = tmp_path / "memory.max"
+    limit.write_text(written)
+    monkeypatch.setattr(os, "sysconf", physical(16384, 4194304))
+    monkeypatch.setattr(frame_pool, "CGROUP_MEMORY_LIMITS", (tmp_path / "none", limit))
+    assert frame_pool.machine_memory_bytes() == expected
+
+
+def test_where_the_system_reports_no_memory_a_containers_limit_still_counts(monkeypatch: pytest.MonkeyPatch,
+                                                                            tmp_path) -> None:
+    limit = tmp_path / "memory.max"
+    limit.write_text("4294967296\n")
+    monkeypatch.setattr(os, "sysconf", no_sysconf)
+    monkeypatch.setattr(frame_pool, "CGROUP_MEMORY_LIMITS", (limit,))
+    assert frame_pool.machine_memory_bytes() == 4 * GIB
+    monkeypatch.setattr(frame_pool, "CGROUP_MEMORY_LIMITS", (tmp_path / "none",))
+    assert frame_pool.machine_memory_bytes() is None
+    monkeypatch.setattr(os, "sysconf", physical(16384, 0))
+    assert frame_pool.machine_memory_bytes() is None
 
 
 @pytest.mark.parametrize("cores,expected", [(None, 1), (1, 1), (2, 1), (3, 1), (4, 2), (18, 9)])
@@ -288,18 +420,28 @@ def test_every_numeric_constant_of_the_pool_names_its_source() -> None:
     assert [f"{line} {name}" for name, line, comment in constants if not any(m in comment for m in SOURCE_MARKERS)] == []
 
 
-def test_the_pools_size_can_be_held_under_the_default_and_never_above_it(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_pools_size_can_be_held_under_the_default_and_never_above_it(machine, monkeypatch: pytest.MonkeyPatch) -> None:
     # Agents' test runs stay within two processes (restore-7); the product sets nothing and takes the cores less two
-    monkeypatch.setattr(os, "cpu_count", lambda: 18)
+    machine(18, None)
     monkeypatch.setenv(frame_pool.WORKERS_LIMIT_ENV, "2")
-    assert frame_pool.default_workers() == 2
+    assert frame_pool.default_workers(PUBLIC_FRAME) == 2
     monkeypatch.setenv(frame_pool.WORKERS_LIMIT_ENV, "40")
-    assert frame_pool.default_workers() == 16
+    assert frame_pool.default_workers(PUBLIC_FRAME) == 16
     for refused in ("0", "-1", "two", ""):
         monkeypatch.setenv(frame_pool.WORKERS_LIMIT_ENV, refused)
-        assert frame_pool.default_workers() == 16
+        assert frame_pool.default_workers(PUBLIC_FRAME) == 16
     monkeypatch.delenv(frame_pool.WORKERS_LIMIT_ENV)
-    assert frame_pool.default_workers() == 16
+    assert frame_pool.default_workers(PUBLIC_FRAME) == 16
+
+
+def test_the_limit_holds_under_the_memory_bound_and_never_lifts_it(machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    machine(18, 8 * GIB)
+    bound = frame_pool.default_workers(3840 * 2160)
+    assert 1 <= bound < 16
+    monkeypatch.setenv(frame_pool.WORKERS_LIMIT_ENV, "1")
+    assert frame_pool.default_workers(3840 * 2160) == 1
+    monkeypatch.setenv(frame_pool.WORKERS_LIMIT_ENV, "40")
+    assert frame_pool.default_workers(3840 * 2160) == bound
 
 
 def _pool_in_a_daemon(out) -> None:

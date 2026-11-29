@@ -120,12 +120,13 @@ def clip_frame_count(asset: Mapping[str, Any]) -> int:
 def bound_s(asset: Mapping[str, Any], request: Optional[Mapping[str, Any]]) -> float:
     """120 s and 4 s for each square megapixel of every frame of a still (platform-9; design section 11 had 6 s a
     megapixel); for a clip, 120 s and CLIP_BOUND_SEC_PER_MEGAPIXEL for each megapixel of every frame, divided by its
-    pool's workers (restore-7)."""
-    megapixels = int(asset["width"]) * int(asset["height"]) / 1e6
+    pool's workers (restore-7), as many as its frame's size allows (clip-workers-memory-one)."""
+    pixels = int(asset["width"]) * int(asset["height"])
+    megapixels = pixels / 1e6
     if asset.get("mediaKind") != "video":
         frames = int(asset.get("frameCount") or 1)
         return BOUND_BASE_SEC + BOUND_SEC_PER_SQUARE_MEGAPIXEL * megapixels * megapixels * frames
-    return BOUND_BASE_SEC + CLIP_BOUND_SEC_PER_MEGAPIXEL * megapixels * clip_frame_count(asset) / frame_pool.default_workers()
+    return BOUND_BASE_SEC + CLIP_BOUND_SEC_PER_MEGAPIXEL * megapixels * clip_frame_count(asset) / frame_pool.default_workers(pixels)
 
 
 def subject(sha256: str, request: Optional[Mapping[str, Any]]) -> Optional[str]:
@@ -508,7 +509,7 @@ def clip_restoration_in_child(store_root: str, folder: str, original: str, sha25
         if _sha256(original_path) != sha256:
             return recorder.failed(CHANGED)
         return _restore_clip(recorder, Path(store_root), original_path, request, orientation, facts, encoded_path,
-                             variant_path, progress, workers or frame_pool.default_workers(), playback_paths,
+                             variant_path, progress, workers, playback_paths,
                              threads=workers or frame_pool.encoder_threads())
     except clip_io.ClipError as error:
         return recorder.failed(error.sentence)
@@ -543,9 +544,14 @@ def _playback_file(playback: Optional[clip_io.PlaybackCopy], sha256: str, vid: s
 
 
 def _restore_clip(recorder: _Recorder, store_root: Path, original_path: Path, request: dict, orientation: Optional[dict],
-                  facts: dict, encoded_path: Path, variant_path: Path, progress: Callable[..., None], workers: int,
-                  playback_paths: Optional[tuple[Path, Path]] = None, threads: Optional[int] = None) -> dict:
+                  facts: dict, encoded_path: Path, variant_path: Path, progress: Callable[..., None],
+                  workers: Optional[int], playback_paths: Optional[tuple[Path, Path]] = None,
+                  threads: Optional[int] = None) -> dict:
     probe = clip_io.probe_clip(original_path)
+    # The pool its frame's size allows on this machine's memory and cores, as its bound took it, on the heavier path
+    # until the measure has said which (clip-workers-memory-one)
+    asked, pixels = workers, probe.video.width * probe.video.height
+    workers = asked or frame_pool.default_workers(pixels)
     clip = clip_frames.clip_colour(probe.video)
     container = clip_io.container_for(str(facts.get("mimeType")))
     count = probe.frame_count
@@ -572,6 +578,8 @@ def _restore_clip(recorder: _Recorder, store_root: Path, original_path: Path, re
     settings = clip_frames.measure_clip(clip, sampled, request.get("exposureEv"), fields)
     measure.add()
     del sampled, fields
+    # The restore's pool on the path the measure found: a clip with a noise table restores with the heavier workers
+    workers = asked or frame_pool.default_workers(pixels, table=settings.measurement.reason is None)
     # Every frame restored in the pool and encoded in order under a partial name
     turned = clip_io._form(orientation) is not None
     encoded = encoded_path if turned else variant_path

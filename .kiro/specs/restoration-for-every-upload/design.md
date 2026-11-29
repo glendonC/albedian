@@ -780,7 +780,18 @@ decodes the clip once, in order, and hands the frames out in runs of consecutive
 neighbours either side that its window needs [proposed: runs of 8 frames]. Each worker does everything between
 decode and encode for its run and returns the finished frames; the child writes them to the one encoder in frame
 order. The pool has a stated default size, the machine's cores less two and at least one [decided by the lead at the
-16:24 stamp of 27 Nov, clip-workers-one; it was half the cores], and is bounded:
+16:24 stamp of 27 Nov, clip-workers-one; it was half the cores], and no more than the clip's frame allows on the
+machine's memory: the most workers whose job, in each stage that holds a pool its own process and each of the pool's
+workers (`frame_pool.STAGE_FOOTPRINTS`, a base and so many bytes a pixel of the frame, each the line on or over every
+peak measured on cuts of 1920x1080 to 8192x4352 [tested: clip-workers-memory-one]), fits in half the memory the
+machine gives the app, its physical memory or a Linux control group's lower limit [proposed: the half]. The
+restore's pool takes the path the measure found: a clip whose measure found a noise table restores with the heavier
+workers (on 1080p cuts with ffmpeg's noise a restore worker peaked at 3.1 GB, without a table at 1.7), and until the
+measure has said, so for the stars' pool and the job's time bound, the heavier is taken [tested]. At 4K the job's
+own process alone holds about 13 GB, so on a laptop of 8 or 16 GiB even one worker does not fit [tested; open].
+The playback copy's bytes follow the encoder's thread count (`frame_pool.encoder_threads`) and so the workers limit
+in the environment, never the pool's size or the memory bound, and nothing pins them across machines [tested:
+clip-workers-one, the public clip's copy another SHA-256 at 6, 9 and 16 threads]. The pool is bounded:
 no more runs are handed out than there are workers, so memory does not grow with the clip. The pool is in the job
 child's process group, so a cancel or the bound stops it (the upload jobs spec, design 3.3). The result must not
 depend on the pool's size: a test runs one clip with one worker and with two and compares the stored files'

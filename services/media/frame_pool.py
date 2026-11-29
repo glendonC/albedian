@@ -17,6 +17,7 @@ from collections import deque
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 
 from services.media import clip_io, temporal
@@ -46,6 +47,41 @@ INNER_THREADS = "1"  # [decided 2026-11-25 by the lead, pool-threads-one]
 # How often the pool reads its counters while it waits for a run's results [proposed: a person sees a row move about
 # every second; the public clip's frames take 3 to 6 s each in a worker, so 6 workers finish one about every second]
 COUNT_POLL_SEC = 0.5
+
+
+@dataclass(frozen=True)
+class Footprint:
+    """The most resident memory one process holds in one stage of a clip's job: a base and so many bytes for each
+    pixel of the clip's frame (its width times its height)."""
+
+    base_bytes: int
+    bytes_per_pixel: int
+
+    def at(self, frame_pixels: int) -> int:
+        return self.base_bytes + self.bytes_per_pixel * frame_pixels
+
+
+# The job's stages that hold a pool, each with the most its own process and each of the pool's workers hold, by
+# whether the clip's measure found a noise table (its restore is the heavier) [tested: clip-workers-memory-one, each
+# process's own peak (ru_maxrss) on cuts of 24 frames of the public clip at 1920x1080 to 8192x4352, 8 and 10 bit,
+# 4:2:0 and 4:4:4, at pools of 1 and 2, and on the same with ffmpeg's noise at 1920x1080 and 3840x2160, which take
+# the table's path: each line the one through the smallest frame's peak and the steepest rise to any larger frame's,
+# or through nothing and the most bytes a pixel any took where that one starts under nothing, so every measure lies on
+# or under it; the whole job's sampled peak, its ffmpeg processes with it, lay under the model's at every size, pool
+# and path]. The job's own process is held at its peak throughout; the write and the check hold it and ffmpeg alone,
+# under the pool's stage.
+STAGE_FOOTPRINTS = {
+    True: (("measure", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=117_639_168, bytes_per_pixel=110)),
+           ("pool", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=751_993_856, bytes_per_pixel=1143))),
+    False: (("measure", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=117_639_168, bytes_per_pixel=110)),
+            ("pool", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=0, bytes_per_pixel=937))),
+}
+# The share of the machine's memory one clip's job may hold, its own process and its workers together [proposed:
+# clip-workers-memory-one; the other half is left to the system, the browser and the app's other processes]
+MEMORY_SHARE = 0.5
+# Where a Linux control group states the memory its processes may hold: cgroup v2's file, then v1's [verified: the
+# kernel's cgroup-v2 and cgroup-v1 memory controller documentation]
+CGROUP_MEMORY_LIMITS = (Path("/sys/fs/cgroup/memory.max"), Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
 
 # In a worker: the counters its pool shares with it, by stage (clip-speed-one); none outside a pool that counts
 _COUNTERS: dict = {}
@@ -128,10 +164,58 @@ def encoder_threads() -> int:
     return threads
 
 
-def default_workers() -> int:
-    """The machine's cores less FREE_CORES, and at least one; fewer where WORKERS_LIMIT_ENV holds a smaller whole number
-    above 0 (agents' test runs, which stay within two processes), never more."""
+def machine_memory_bytes() -> Optional[int]:
+    """The memory this machine gives the app, in bytes: its physical memory, or the limit of the Linux control group the
+    app runs in where one of CGROUP_MEMORY_LIMITS holds a smaller whole number (a container's); None where the system
+    reports neither."""
+    try:
+        physical: Optional[int] = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError, AttributeError):
+        physical = None
+    known = [physical] if physical is not None and physical > 0 else []
+    for path in CGROUP_MEMORY_LIMITS:
+        try:
+            text = path.read_text(encoding="ascii").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        # cgroup v2 writes "max" for no limit; v1 a number past any machine's memory
+        if text.isdigit() and int(text) > 0:
+            known.append(int(text))
+    return min(known) if known else None
+
+
+def job_bytes(frame_pixels: int, workers: int, table: bool = True) -> int:
+    """The most memory a clip's job holds at `frame_pixels` (a frame's width times its height) with a pool of
+    `workers`, on the noise table's path or not (`table`): over its stages (STAGE_FOOTPRINTS), its own process and
+    each worker of the stage's pool."""
+    return max(own.at(frame_pixels) + workers * worker.at(frame_pixels)
+               for _stage, own, worker in STAGE_FOOTPRINTS[table])
+
+
+def memory_budget(memory_bytes: int) -> int:
+    """The bytes one clip's job may hold on a machine that gives the app `memory_bytes`: MEMORY_SHARE of it."""
+    return int(memory_bytes * MEMORY_SHARE)
+
+
+def memory_workers(frame_pixels: int, memory_bytes: int, table: bool = True) -> int:
+    """The most workers whose job (`job_bytes`) fits in `memory_budget(memory_bytes)` at `frame_pixels` on the path
+    `table` names, and at least one: where not even one fits, the job still runs, one frame's run at a time."""
+    budget = memory_budget(memory_bytes)
+    return max(1, min((budget - own.at(frame_pixels)) // worker.at(frame_pixels)
+                      for _stage, own, worker in STAGE_FOOTPRINTS[table]))
+
+
+def default_workers(frame_pixels: int, table: bool = True) -> int:
+    """The pool for a clip whose frames hold `frame_pixels` (width times height): the machine's cores less FREE_CORES,
+    no more than `memory_workers` allows on the machine's memory where it is known, and at least one; fewer where
+    WORKERS_LIMIT_ENV holds a smaller whole number above 0 (agents' test runs, which stay within two processes),
+    never more. `table`: whether the clip's measure found a noise table; until the measure has said, the heavier."""
+    if frame_pixels < 1:
+        raise ValueError("a frame holds one pixel or more")
     workers = max(1, (os.cpu_count() or 1) - FREE_CORES)
+    memory = machine_memory_bytes()
+    if memory is not None:
+        workers = min(workers, memory_workers(frame_pixels, memory, table))
     limit = os.environ.get(WORKERS_LIMIT_ENV, "")
     if limit.isdigit() and int(limit) >= 1:
         return min(workers, int(limit))
