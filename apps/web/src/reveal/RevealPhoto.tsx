@@ -544,18 +544,6 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // realsky-points-one: whether Real sky draws the glow with the catalog's stars, and whether the flight's own stars have drawn
   const [pointsShown, setPointsShown] = useState(false);
   const [flightStarsDrawn, setFlightStarsDrawn] = useState(false);
-  // reduce-motion-start-one (DECIDED-BY-LEAD 29 Nov 16:45 and 17:00; MOTION-READY-web.md lines 28 and 95, REQ-DSA-2.1):
-  // under Reduce Motion Go there is one dissolve from the photo to the sky. The flight's stars' canvas is opaque from its
-  // mount and the dome draws with no fade of its own (the photo cut to black, then the sky cut in), so the flight's
-  // layers stand clear over the photo until their sky first draws, the dome or the stars, then come in on the record's
-  // dissolve; once in they stay in while they stand, and they start clear again whenever they mount again
-  const reducedStart = session.reducedMotion === true;
-  const flightLayersOn = there && !originalPixels;
-  const [flightSkyIn, setFlightSkyIn] = useState(false);
-  useEffect(() => {
-    if (!flightLayersOn) setFlightSkyIn(false);
-    else if (domeDrawn || flightStarsDrawn) setFlightSkyIn(true);
-  }, [flightLayersOn, domeDrawn, flightStarsDrawn]);
   // flight-sky-line-state-one (DECIDED-BY-LEAD 21:56): in flight, the line of whichever sky is drawn
   const flightSkyKind = flightSkyLineOf({ steering: steering || approaching, glowDrawn, domeDrawn, photographDrawn: skyDrawn, glowFailed });
   const flightResidual = flightSkyKind === 'photograph' && session.observationSolution ? realSkyResidualArcmin(session.observationSolution) : null;
@@ -579,6 +567,34 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // Whether Real sky's layer is mounted, as its mount below reads it: fading in, drawn or fading out (its line's tag
   // lives exactly as long)
   const skyLayerOn = skyMounted && !originalPixels && !earthOnly;
+  // reduce-motion-start-one (DECIDED-BY-LEAD 29 Nov 16:45 and 17:00; MOTION-READY-web.md lines 28 and 95, REQ-DSA-2.1)
+  // and goto-black-one (DECIDED-BY-LEAD 18:24): no frame of Go there is without the photo or a sky. The flight's stars'
+  // canvas is opaque from its mount, in this layer's own stacking context, so it hid the photo at once: under Reduce
+  // Motion before the dome drew (a cut to black, then the sky cut in), and at the seam of the two halves while Real sky,
+  // beneath it, had barely begun its own fade (three black frames on the built page). So the flight's layers stand clear
+  // over the photo until the sky they cover it with is in. Under Reduce Motion, their own sky's first draw, the dome or
+  // the stars, and they come in on the record's dissolve. Otherwise Real sky drawn and its own fade done, or the
+  // flight's dome drawn, or, where Real sky shows nothing in flight (not there, or its glow failed), the flight's stars
+  // drawn; then they appear at once, the stars adding their light to the sky already there. Once in they stay in while
+  // they stand; they start clear again whenever they mount again
+  const reducedStart = session.reducedMotion === true;
+  const flightLayersOn = there && !originalPixels;
+  const [skyFadedIn, setSkyFadedIn] = useState(false);
+  useEffect(() => {
+    if (!skyDrawn) {
+      setSkyFadedIn(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setSkyFadedIn(true), REAL_SKY_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [skyDrawn]);
+  const skyBeneath = skyLayerOn && !glowFailed;
+  const flightSkyReady = reducedStart ? domeDrawn || flightStarsDrawn : domeDrawn || (skyBeneath ? skyFadedIn : flightStarsDrawn);
+  const [flightSkyIn, setFlightSkyIn] = useState(false);
+  useEffect(() => {
+    if (!flightLayersOn) setFlightSkyIn(false);
+    else if (flightSkyReady) setFlightSkyIn(true);
+  }, [flightLayersOn, flightSkyReady]);
   // An answer lights the first star it is about, as a picked star, in the picked star's place; none for a refusal
   const lit = answer ? (answer.answer ? (answerFindings(answer.answer)[0] ?? null) : null) : undefined;
   const marked = lit === undefined ? framed : { ...framed, selectedFindingId: lit };
@@ -1479,15 +1495,16 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {names.measurable && <span ref={names.hostRef} aria-hidden="true" style={NAME_MEASURE_STYLE} />}
       {/* The room to scroll to Restore, 16 px under Ask out loud (D38 item 1) */}
       {phoneRestoreOffered && <div className="reveal-phone-room" aria-hidden="true" />}
-      {skyMounted && !originalPixels && !earthOnly && <RealSkyLayer session={framed} rect={frame} viewportWidthPx={viewW} viewportHeightPx={viewH} leaving={!skyShown} onDrawn={setSkyDrawn} onGlowDrawn={setGlowDrawn} onGlowFailed={setGlowFailed} onPointsShown={setPointsShown} flightStarsDrawn={there && flightStarsDrawn} phone={phone} there={there} readoutTopPx={phone && there ? readoutTopPx : null} shift={arrivalMove} />}
+      {skyMounted && !originalPixels && !earthOnly && <RealSkyLayer session={framed} rect={frame} viewportWidthPx={viewW} viewportHeightPx={viewH} leaving={!skyShown} onDrawn={setSkyDrawn} onGlowDrawn={setGlowDrawn} onGlowFailed={setGlowFailed} onPointsShown={setPointsShown} flightStarsDrawn={there && flightStarsDrawn && flightSkyIn} phone={phone} there={there} readoutTopPx={phone && there ? readoutTopPx : null} shift={arrivalMove} />}
       {/* go-there-through-one F2 (FIELD's break at the laptop, 27 Nov): a drag takes the steering on the laptop as on the
           phone, the flight flying on its own (onTakeSteering) or resting with no star ahead (onDragSky) */}
-      {/* reduce-motion-start-one: the flight's layers in one box, which only Reduce Motion fades */}
+      {/* reduce-motion-start-one and goto-black-one: the flight's layers in one box, clear over the photo until their sky is
+          in; only Reduce Motion fades it in */}
       {flightLayersOn && (
         <div
           data-testid="flight-layers"
-          {...(reducedStart ? { 'data-sky-in': flightSkyIn ? 'true' : 'false' } : {})}
-          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : {}) }}
+          data-sky-in={flightSkyIn ? 'true' : 'false'}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : flightSkyIn ? {} : { opacity: 0 }) }}
         >
           <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />
         </div>

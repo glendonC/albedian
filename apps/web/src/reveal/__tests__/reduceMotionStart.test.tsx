@@ -144,12 +144,13 @@ describe('Go there under Reduce Motion: one dissolve from the photo to the sky',
     expect(layers()!.style.pointerEvents).toBe('none');
   });
 
-  it('changes nothing without Reduce Motion: no opacity and no transition, before or after a draw', () => {
+  // goto-black-one: without Reduce Motion the box is clear until its sky is in too (gotoNoBlack.test.tsx), and nothing fades
+  it('fades nothing without Reduce Motion: clear until the sky is in, then shown at once with no transition', () => {
     show(false);
-    expect(layers()!.style.opacity).toBe('');
+    expect(layers()!.style.opacity).toBe('0');
     expect(layers()!.style.transition).toBe('');
-    expect(layers()!.hasAttribute('data-sky-in')).toBe(false);
     told('onSkyDome', true);
     expect(layers()!.style.opacity).toBe('');
+    expect(layers()!.style.transition).toBe('');
   });
 });
