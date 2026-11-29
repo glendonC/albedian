@@ -11,6 +11,8 @@ import { orientedSize, type ObservationSolution, type UploadJob } from '@albedia
 import { poseSession, sample } from '../../components/__tests__/poseSessions.js';
 import { RevealPhoto } from '../RevealPhoto.js';
 import { restorationRows, type Restoration } from '../restoration.js';
+import { resetDrawnPhotos } from '../drawnPhoto.js';
+import { madeDisplayCopy } from './displayCopyServer.js';
 
 // The restoration screen (UIUX-restoration-READY.md, D10, approved 2026-11-18): Restore under the status lines; the
 // job's steps in the counts' place with Cancel above them; once done, the restored picture over the original in the
@@ -501,6 +503,25 @@ describe('D15: marks over the compare and zooming both pictures together (UIUX-r
 });
 
 describe('a turned photo (the verdict on unit-restore-2)', () => {
+  it("draws the original side from the photo's display copy, turned upright, where the browser cannot decode the original", async () => {
+    const base = calibrated();
+    const asset = { ...base.sourceAsset!, mimeType: 'image/heic', displayOrientation: { quarterTurnsClockwise: 1, mirrored: false } } as NonNullable<typeof base.sourceAsset>;
+    const copyUrl = await madeDisplayCopy(asset);
+    show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation: { quarterTurnsClockwise: 1, mirrored: false } }, { session: { ...base, sourceAsset: asset } });
+    const compare = q('[data-testid="restore-compare"]') as HTMLElement;
+    const w = parseFloat(compare.style.width);
+    const h = parseFloat(compare.style.height);
+    const original = compare.querySelector('.restore-compare__original img') as HTMLImageElement;
+    expect(original.getAttribute('src')).toBe(copyUrl);
+    // Laid as stored in a box of its stored shape and turned, as the restored picture over it is
+    expect([original.style.width, original.style.height, original.style.left, original.style.top]).toEqual([`${h}px`, `${w}px`, `${(w - h) / 2}px`, `${(h - w) / 2}px`]);
+    expect(original.style.transform).toBe('rotate(90deg)');
+    expect(original.style.imageOrientation).toBe('none');
+    const restored = compare.querySelector('.restore-compare__pic img') as HTMLImageElement;
+    expect([original.style.width, original.style.height, original.style.transform]).toEqual([restored.style.width, restored.style.height, restored.style.transform]);
+    resetDrawnPhotos();
+  });
+
   it("turns the restored picture as its variant record says, in a box of its stored shape, so it lies over the upright original", () => {
     const pic = (orientation: { quarterTurnsClockwise: number; mirrored: boolean }) => {
       show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation });

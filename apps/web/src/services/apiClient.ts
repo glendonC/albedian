@@ -610,6 +610,31 @@ export async function startRestoration(sha256: string): Promise<UploadJob> {
 }
 
 /**
+ * Starts, joins or returns the display copy of a stored still (heic-display-one: the same route, `{"kind":
+ * "display_copy"}`): the original's own pixels re-encoded without loss as a PNG, for a browser that cannot decode the
+ * original. Throws with the server's reason when it refuses.
+ */
+export async function startDisplayCopy(sha256: string): Promise<UploadJob> {
+  const res = await fetchAnswer(`/api/media/${sha256}/restore`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ kind: 'display_copy' }),
+  });
+  if (!res.ok) throw new Error(await serverReason(res));
+  const job = UploadJobSchema.parse(await res.json());
+  if (job.kind !== 'display_copy') throw new Error(`a ${job.kind} job is not a display copy`);
+  return job;
+}
+
+/** A stored variant's own record as `GET /api/media/{sha256}/variants/{id}` serves it, unread. Throws when refused. */
+export async function readVariantRecord(sha256: string, variantId: string): Promise<unknown> {
+  const res = await fetchAnswer(`/api/media/${sha256}/variants/${encodeURIComponent(variantId)}`);
+  if (!res.ok) throw new Error(await serverReason(res));
+  const body = (await res.json()) as { variant?: unknown } | null;
+  return body?.variant;
+}
+
+/**
  * What a stored restored clip's copy at first need answers (playback-firstneed, REQ-JOB-10): its job (202 new, 200
  * joined or a stored gate refusal under its revision), that the copy is already in place (409), or that the clip
  * cannot be copied at all (422, `PLAYBACK_NOT_COPYABLE`, no job made).

@@ -4,6 +4,7 @@ import type { ObservationSession } from '@albedian/contracts';
 import { pinholeScreenOf, type PhotoPinhole, type Vec3 } from '@albedian/camera-rig';
 import { pinholeOfView, type StarView } from './starView.js';
 import { coneSceneOf, pinchWheelDelta, type ConeGeometry } from './coneView.js';
+import { useDrawnPhoto } from '../../reveal/drawnPhoto.js';
 import { placeFinding } from './flightFrame.js';
 import type { ScreenBox } from './flightRings.js';
 
@@ -148,7 +149,11 @@ export const ConeLayer: React.FC<{
   const gpu = useRef<{ renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.Camera; photo: THREE.Mesh } | null>(null);
   const [state, setState] = useState<ConeState>('loading');
   const dpr = typeof window === 'undefined' ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  const uri = session.sourceAsset?.uri;
+  // heic-display-one: the picture the stage draws: the original, or where the browser cannot decode it the photo's
+  // exact display copy, stored as the camera wrote it, so its texture takes the stored frame's coordinates (coneView.ts)
+  const drawnPhoto = useDrawnPhoto(session.sourceAsset);
+  const copied = drawnPhoto.kind === 'copy';
+  const uri = copied ? drawnPhoto.src : drawnPhoto.kind === 'original' ? session.sourceAsset?.uri : undefined;
 
   // The photo on its cross-section, through three.js (its pixels each in their solved direction)
   useEffect(() => {
@@ -168,6 +173,9 @@ export const ConeLayer: React.FC<{
     camera.matrixAutoUpdate = false;
     const photo = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }));
     photo.frustumCulled = false;
+    // No picture until its texture has loaded: a plane with no map would stand white where the photo goes (1b: black,
+    // as any photo not yet loaded, while a display copy is made)
+    photo.visible = false;
     scene.add(photo);
     gpu.current = { renderer, scene, camera, photo };
     let current = true;
@@ -178,6 +186,7 @@ export const ConeLayer: React.FC<{
         const m = photo.material as THREE.MeshBasicMaterial;
         m.map = texture;
         m.needsUpdate = true;
+        photo.visible = true;
         setState('loading');
       });
     }
@@ -191,7 +200,7 @@ export const ConeLayer: React.FC<{
   useEffect(() => {
     const g = gpu.current;
     if (!g) return;
-    const scene = coneSceneOf(session, view, geometry);
+    const scene = coneSceneOf(session, view, geometry, undefined, copied ? 'stored' : 'upright');
     if (!scene) {
       setState('failed');
       return;

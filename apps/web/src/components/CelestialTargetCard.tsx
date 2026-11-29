@@ -29,6 +29,7 @@ import { findingCanEnterSpace } from './askSuggestions.js';
 import { deepSkyRowOf, isDeepSky, useDeepSkyTable } from '../reveal/deepSky.js';
 import { constellationFullName, isCatalogDistanceMethod, starCardFacts } from '../reveal/starCardFacts.js';
 import { decodedFrameMatches, orientedSize, useViewportSize } from './sourcePhotoRect.js';
+import { copyUndrawable, originalUndrawable, turnedImageStyle, useDrawnPhoto } from '../reveal/drawnPhoto.js';
 import { projectFindingToViewport } from './CelestialMarkerOverlay.js';
 import {
   CAPTIONS_CHANGE_EVENT,
@@ -232,8 +233,9 @@ export const CelestialTargetCard: React.FC<CelestialTargetCardProps> = ({
   const distInfo = formatDistanceWithUncertainty(selectedFinding?.inferredDistancePc);
   const canEnterSpace = findingCanEnterSpace(selectedFinding, session.observationSolution);
   const deepSky = useDeepSkyTable(Boolean(selectedFinding && isDeepSky(selectedFinding)));
-  const [cropFailedUrl, setCropFailedUrl] = useState<string | null>(null);
   const [cropMismatchUrl, setCropMismatchUrl] = useState<string | null>(null);
+  // heic-display-one: the original while the browser decodes it, else the service's exact display copy (drawnPhoto.ts)
+  const drawnPhoto = useDrawnPhoto(session.sourceAsset);
   const goThere = useRef<() => void>(() => {});
   const flightPending = useRef(false);
   goThere.current = () => {
@@ -363,12 +365,16 @@ export const CelestialTargetCard: React.FC<CelestialTargetCardProps> = ({
     det && sourceImageUrl && asset?.mediaKind === 'image'
       ? cropPlacement(det, { width: asset.width, height: asset.height }, asset.displayOrientation, CROP_BOX_PX, CROP_SOURCE_PX)
       : null;
-  const cropFailed = Boolean(sourceImageUrl) && cropFailedUrl === sourceImageUrl;
+  // The crop says it cannot be shown only where no exact display copy comes (1b), as the stage does
+  const cropFailed = Boolean(sourceImageUrl) && drawnPhoto.kind === 'none';
   const cropMismatch = Boolean(sourceImageUrl) && cropMismatchUrl === sourceImageUrl;
   const checkDecodedFrame = (img: HTMLImageElement) => {
     if (!asset || !sourceImageUrl) return;
     const upright = orientedSize(asset.width, asset.height, asset.displayOrientation);
-    const matches = decodedFrameMatches(img.naturalWidth, img.naturalHeight, upright.widthPx, upright.heightPx);
+    // The copy is decoded as stored: its upright shape is the stored one turned
+    const quarter = drawnPhoto.kind === 'copy' && drawnPhoto.orientation.quarterTurnsClockwise % 2 === 1;
+    const [w, h] = quarter ? [img.naturalHeight, img.naturalWidth] : [img.naturalWidth, img.naturalHeight];
+    const matches = decodedFrameMatches(w, h, upright.widthPx, upright.heightPx);
     setCropMismatchUrl(matches ? null : sourceImageUrl);
   };
 
@@ -455,19 +461,34 @@ export const CelestialTargetCard: React.FC<CelestialTargetCardProps> = ({
                 role="img"
                 aria-label={`The star in ${photoNames.the}, ${CROP_SOURCE_PX} by ${CROP_SOURCE_PX} pixels around its measured centre`}
               >
-                <img
-                  src={sourceImageUrl}
-                  alt=""
-                  draggable={false}
-                  style={{
-                    left: `${crop.left.toFixed(2)}px`,
-                    top: `${crop.top.toFixed(2)}px`,
-                    width: `${crop.width.toFixed(2)}px`,
-                    height: `${crop.height.toFixed(2)}px`,
-                  }}
-                  onLoad={(e) => checkDecodedFrame(e.currentTarget)}
-                  onError={() => setCropFailedUrl(sourceImageUrl)}
-                />
+                {drawnPhoto.kind === 'copy' ? (
+                  // The copy, stored as the camera wrote it, turned inside the upright crop's own box (drawnPhoto.ts)
+                  <img
+                    src={drawnPhoto.src}
+                    alt=""
+                    draggable={false}
+                    style={turnedImageStyle(
+                      { leftPx: crop.left, topPx: crop.top, widthPx: crop.width, heightPx: crop.height },
+                      drawnPhoto.orientation
+                    )}
+                    onLoad={(e) => checkDecodedFrame(e.currentTarget)}
+                    onError={() => copyUndrawable(asset!)}
+                  />
+                ) : drawnPhoto.kind === 'original' ? (
+                  <img
+                    src={sourceImageUrl}
+                    alt=""
+                    draggable={false}
+                    style={{
+                      left: `${crop.left.toFixed(2)}px`,
+                      top: `${crop.top.toFixed(2)}px`,
+                      width: `${crop.width.toFixed(2)}px`,
+                      height: `${crop.height.toFixed(2)}px`,
+                    }}
+                    onLoad={(e) => checkDecodedFrame(e.currentTarget)}
+                    onError={() => originalUndrawable(asset!)}
+                  />
+                ) : null}
                 <span className="alb-scan-crop-cross" aria-hidden="true" />
               </div>
             )}

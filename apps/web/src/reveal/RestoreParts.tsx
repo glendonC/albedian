@@ -220,6 +220,11 @@ export const RestoreCompare: React.FC<{
   src: string;
   /** The original, drawn inside the compare so it zooms with the restoration. */
   originalSrc: string;
+  /**
+   * heic-display-one: set when the original drawn is the photo's display copy, stored as the camera wrote it with no
+   * tag of its own, so it is turned here as the restored picture is; unset, the browser turns the original by its tag.
+   */
+  originalOrientation?: DisplayOrientation;
   fade?: string;
   orientation?: DisplayOrientation;
   /** The zoom that shows the photo's real pixels; never less than whole. */
@@ -249,7 +254,7 @@ export const RestoreCompare: React.FC<{
    * drawn. A version switch keeps a restored picture drawn throughout (clipswap-1), so it stays true.
    */
   onRestoredDrawn?: (drawn: boolean) => void;
-}> = ({ rect, src, originalSrc, fade, orientation = { quarterTurnsClockwise: 0, mirrored: false }, maxZoom = 1, onZoomed, clipParent, slot, labelHost = null, onRestoredDrawn }) => {
+}> = ({ rect, src, originalSrc, originalOrientation, fade, orientation = { quarterTurnsClockwise: 0, mirrored: false }, maxZoom = 1, onZoomed, clipParent, slot, labelHost = null, onRestoredDrawn }) => {
   const clip = clipParent !== undefined;
   const boxRect = slot ?? rect;
   // compare-music-1 (DECIDED-BY-LEAD 12:41 on 24 Nov): the compare's arrival counts as a reveal for the music; it is
@@ -436,7 +441,12 @@ export const RestoreCompare: React.FC<{
       {!clip && (
         <div className="restore-compare__original">
           <div className="restore-compare__layer" style={layer}>
-            <img src={originalSrc} alt="" draggable={false} />
+            <img
+              src={originalSrc}
+              alt=""
+              draggable={false}
+              style={originalOrientation ? { ...turnedPicture(rect, originalOrientation), imageOrientation: 'none' } : undefined}
+            />
           </div>
         </div>
       )}

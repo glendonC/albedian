@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Fragment, act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { ObservationSolutionSchema, type ObservationSession, type ObservationSolution } from '@albedian/contracts';
 import { dispatchAlbedianAction, executeVoiceOrTextCommand } from '@albedian/observation';
@@ -11,6 +11,7 @@ import { buildSessionFromDiscoveredMedia, type DiscoveredMediaItem } from '../..
 import { goToMomentSentence } from '../../services/skyLayerWords';
 import { CelestialMarkerOverlay, projectFindingToViewport } from '../CelestialMarkerOverlay';
 import { SourcePhotoStage } from '../SourcePhotoStage';
+import { resetDrawnPhotos } from '../../reveal/drawnPhoto';
 import { linedUpSky, shownAtFrame } from '../poseProjection';
 import { CLIP_FPS, POSE, clipPoseSolution, poseSession, predictedOf, sample, type ClipFacts } from './poseSessions';
 
@@ -26,6 +27,9 @@ let root: Root;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  resetDrawnPhotos();
+  // heic-display-one: a still the browser cannot draw is asked of the service as a display copy; here it has none
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ detail: 'not found' }), { status: 404 }));
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -34,7 +38,16 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
 });
+
+/** The browser cannot decode the recording, and (for a still) the service answers that it has no copy of it. */
+async function failToDraw(el: Element) {
+  act(() => void el.dispatchEvent(new Event('error')));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 
 function renderOverlay(session: ObservationSession) {
   act(() => {
@@ -190,12 +203,10 @@ describe('the disclosure beside the lined-up markers (REQ-SKY-6.3)', () => {
     expect(credits).toContain('Each solid marker sits on the pixel it was measured at; the dashed ones are drawn by the app.');
   });
 
-  it('keeps the solid and dashed markers apart when the browser cannot show the file, and calls no marker a star (verdict finding 1)', () => {
+  it('keeps the solid and dashed markers apart when the browser cannot show the file, and calls no marker a star (verdict finding 1)', async () => {
     const session = poseSession();
     renderStage(session);
-    act(() => {
-      container.querySelector('img')!.dispatchEvent(new Event('error'));
-    });
+    await failToDraw(container.querySelector('img')!);
     expect(container.querySelector('[data-testid="source-photo-unavailable"]')).not.toBeNull();
     // The one solid marker of this lined-up sky is the measured bright spot, which no star was matched to
     expect(session.observationSolution!.findings.filter((f) => f.sourceDetection).map((f) => f.evidenceClass)).toEqual(['observed']);
@@ -205,21 +216,20 @@ describe('the disclosure beside the lined-up markers (REQ-SKY-6.3)', () => {
     expect(container.querySelector('[data-testid="lined-up-sky-disclosure"]')).not.toBeNull();
   });
 
-  it('says each marker sits where its light was measured when the browser cannot show a file with no lined-up sky (verdict finding 1)', () => {
+  it('says each marker sits where its light was measured when the browser cannot show a file with no lined-up sky (verdict finding 1)', async () => {
     // Unmatched points of light only, a calibrated photo whose markers include one unmatched point, and a predicted
     // sky with nothing measured in the frame
     for (const name of ['plate_too_few_sources', 'plate_calibrated', 'horizon_predicted_only']) {
       for (const mediaKind of ['image', 'video'] as const) {
         const session = poseSession(sample(name), mediaKind);
         renderStage(session);
-        act(() => {
-          container.querySelector(mediaKind === 'video' ? 'video' : 'img')!.dispatchEvent(new Event('error'));
-        });
+        await failToDraw(container.querySelector(mediaKind === 'video' ? 'video' : 'img')!);
         expect(container.querySelector('[data-testid="source-photo-unavailable"]'), name).not.toBeNull();
         expect(container.querySelector('.alb-layer-credits')!.textContent, name).toBe(
           'Each marker sits where its light was measured in the stored file.'
         );
         act(() => root.unmount());
+        resetDrawnPhotos();
         root = createRoot(container);
       }
     }
@@ -227,14 +237,14 @@ describe('the disclosure beside the lined-up markers (REQ-SKY-6.3)', () => {
     expect(sample('plate_calibrated').findings.some((f) => f.evidenceClass === 'observed')).toBe(true);
   });
 
-  it('never calls what a marker sits on a star, shown, turned the other way or not shown, for any sample', () => {
+  it('never calls what a marker sits on a star, shown, turned the other way or not shown, for any sample', async () => {
     const names = ['pose_moon_level_head', 'horizon_approximate', 'horizon_predicted_only', 'plate_calibrated', 'plate_too_few_sources', 'plate_wcs_failed_verification'];
     const seen = new Set<string>();
     for (const name of names) {
       for (const state of ['shown', 'failed', 'mismatched'] as const) {
         renderStage(poseSession(sample(name)));
         const img = container.querySelector('img') as HTMLImageElement;
-        if (state === 'failed') act(() => void img.dispatchEvent(new Event('error')));
+        if (state === 'failed') await failToDraw(img);
         if (state === 'mismatched') {
           Object.defineProperty(img, 'naturalWidth', { value: 540, configurable: true });
           Object.defineProperty(img, 'naturalHeight', { value: 960, configurable: true });
@@ -245,6 +255,7 @@ describe('the disclosure beside the lined-up markers (REQ-SKY-6.3)', () => {
         expect(aboutMarkers, `${name} ${state}`).not.toMatch(/star/i);
         seen.add(aboutMarkers);
         act(() => root.unmount());
+        resetDrawnPhotos();
         root = createRoot(container);
       }
     }

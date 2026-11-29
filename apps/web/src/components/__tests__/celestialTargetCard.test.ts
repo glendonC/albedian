@@ -73,12 +73,14 @@ const {
   placeOnLogRail,
 } = await import('../scanScales.js');
 const { SourcePhotoStage } = await import('../SourcePhotoStage.js');
+const { resetDrawnPhotos, turnedImageStyle } = await import('../../reveal/drawnPhoto.js');
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  resetDrawnPhotos();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -450,22 +452,89 @@ describe('pixel crop (hud-5)', () => {
     expect(q('target-card-pixel-row')).not.toBeNull();
   });
 
-  it('says what the photo stage says when the browser cannot draw the still', () => {
+  it('says what the photo stage says when the browser cannot draw the still and the service has no copy of it', async () => {
+    // heic-display-one 1b: the service answers that it has no copy, so the sentence stands, on the card as on the stage
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ detail: 'not found' }), { status: 404 }));
     const session = stillSession();
     renderCard({ session, selectedFinding: betelgeuseIn(session), sourceImageUrl: session.sourceAsset!.uri });
     act(() => {
       q('target-card-pixel-crop')!.querySelector('img')!.dispatchEvent(new Event('error'));
     });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    vi.unstubAllGlobals();
     expect(q('target-card-pixel-crop')).toBeNull();
     const cardMessage = q('target-card-pixel-crop-unavailable')?.textContent;
 
+    // The stage knows the same photo has no copy, so it says the same at once
     act(() => root.render(createElement(SourcePhotoStage, { session, viewportWidthPx: 1440, viewportHeightPx: 900 })));
-    act(() => {
-      (container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).dispatchEvent(new Event('error'));
-    });
     const stageMessage = q('source-photo-unavailable')?.textContent;
     expect(stageMessage).toBeTruthy();
     expect(cardMessage).toBe(stageMessage);
+  });
+
+  it("draws the star's crop from the photo's display copy, turned, on the same pixel, where the browser cannot decode the original", async () => {
+    const fixtures = path.resolve(__dirname, '../../../../../tests/fixtures');
+    const media = JSON.parse(fs.readFileSync(path.join(fixtures, 'media_contract.json'), 'utf8')) as { valid: { MediaVariant: Array<Record<string, unknown>> } };
+    const jobs = (JSON.parse(fs.readFileSync(path.join(fixtures, 'job_contract.json'), 'utf8')) as { valid: Array<Record<string, unknown>> }).valid;
+    const session = stillSession(EXIF_ORIENTATIONS[6]);
+    const sha = session.sourceAsset!.sha256;
+    const template = media.valid.MediaVariant.find((v) => v.kind === 'display_copy')!;
+    const copy = { ...template, sourceSha256: sha, sourceAssetId: `src_${sha.slice(0, 16)}`, uri: `/api/media/${sha}/variants/${String(template.id)}/file`, width: 480, height: 360, displayOrientation: EXIF_ORIENTATIONS[6] };
+    const { cancelRequestedAtUTC: _c, ...running } = structuredClone(jobs.find((j) => j.kind === 'display_copy' && j.state === 'running')!);
+    const done = {
+      ...structuredClone(jobs.find((j) => j.kind === 'restoration' && j.state === 'succeeded')!),
+      id: running.id,
+      sourceAssetSha256: sha,
+      kind: 'display_copy',
+      request: { kind: 'display_copy' },
+      stages: [
+        { stage: 'decode', unit: 'frames', done: 1, total: 1 },
+        { stage: 'encode', unit: 'frames', done: 1, total: 1 },
+        { stage: 'write', unit: 'bytes', done: 100, total: 100 },
+        { stage: 'verify', unit: 'frames', done: 1, total: 1 },
+      ],
+      variantId: String(template.id),
+    };
+    const answers: Record<string, unknown> = {
+      [`POST /api/media/${sha}/restore`]: { ...running, sourceAssetSha256: sha },
+      [`GET /api/ingest/jobs/${String(running.id)}`]: done,
+      [`GET /api/media/${sha}/variants/${String(template.id)}`]: { variant: copy },
+    };
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const body = answers[`${init?.method ?? 'GET'} ${url}`];
+      return new Response(JSON.stringify(body ?? { detail: 'not found' }), { status: body ? 200 : 404 });
+    });
+    try {
+      const finding = betelgeuseIn(session);
+      renderCard({ session, selectedFinding: finding, sourceImageUrl: session.sourceAsset!.uri });
+      act(() => {
+        q('target-card-pixel-crop')!.querySelector('img')!.dispatchEvent(new Event('error'));
+      });
+      // While the copy is made: the crop's box stands with no picture and no sentence
+      expect(q('target-card-pixel-crop')!.querySelector('img')).toBeNull();
+      expect(q('target-card-pixel-crop-unavailable')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      const img = q('target-card-pixel-crop')!.querySelector('img')!;
+      expect(img.getAttribute('src')).toBe(`/api/media/${sha}/variants/${String(template.id)}/file`);
+      // The upright crop's own box, the copy turned inside it as the stage turns it
+      const want = cropPlacement(finding.sourceDetection!, { width: 480, height: 360 }, EXIF_ORIENTATIONS[6], 72, 12)!;
+      const style = turnedImageStyle({ leftPx: want.left, topPx: want.top, widthPx: want.width, heightPx: want.height }, EXIF_ORIENTATIONS[6]);
+      const got = [img.style.left, img.style.top, img.style.width, img.style.height].map((v) => parseFloat(v));
+      [style.left, style.top, style.width, style.height].forEach((v, i) => expect(got[i]).toBeCloseTo(parseFloat(String(v)), 2));
+      expect(img.style.transform).toBe(String(style.transform));
+      expect(img.style.imageOrientation).toBe('none');
+      // Decoded as stored, 480 by 360, which once turned is the upright frame: the crop stays
+      loadCrop(480, 360);
+      expect(q('target-card-pixel-crop')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('draws no crop for a clip or without a shown photo, and keeps the measured row', () => {

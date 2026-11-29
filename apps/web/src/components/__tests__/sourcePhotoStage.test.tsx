@@ -68,6 +68,7 @@ const {
   orientStoredPoint,
 } = await import('../sourcePhotoRect.js');
 const { SourcePhotoStage } = await import('../SourcePhotoStage.js');
+const { resetDrawnPhotos } = await import('../../reveal/drawnPhoto.js');
 const { CelestialMarkerOverlay, projectFindingToViewport } = await import('../CelestialMarkerOverlay.js');
 const { SpatialObservatoryViewport } = await import('../SpatialObservatoryViewport.js');
 
@@ -83,6 +84,7 @@ let root: Root;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  resetDrawnPhotos();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -292,7 +294,13 @@ describe('SourcePhotoStage (experience-9a)', () => {
     expect(undrawableNotice({ ...asset, mimeType: 'image/tiff' })).toBe('This browser cannot show this kind of file. Your photo was stored and solved as it is; open Albedian in Safari on a Mac or an iPhone to see it here.');
   });
 
-  it('says plainly when the browser cannot show the file instead of a broken image', () => {
+  it('says plainly when the browser cannot show the file and the service has no copy of it, instead of a broken image', async () => {
+    // heic-display-one 1b: the sentence stands only where no display copy comes (here the service makes none)
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response(JSON.stringify({ detail: 'no' }), { status: 422 });
+    });
     const base = uploadedPhotoSession();
     const session = { ...base, sourceAsset: { ...base.sourceAsset!, mimeType: 'image/heic' } } as ObservationSession;
     act(() => {
@@ -302,6 +310,14 @@ describe('SourcePhotoStage (experience-9a)', () => {
     act(() => {
       img.dispatchEvent(new Event('error'));
     });
+    // While the copy is asked for, the stage is black: no picture and no sentence
+    expect(container.querySelector('[data-testid="source-photo-stage"] img')).toBeNull();
+    expect(container.querySelector('[data-testid="source-photo-unavailable"]')).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    vi.unstubAllGlobals();
+    expect(asked).toEqual([`POST /api/media/${session.sourceAsset!.sha256}/restore`]);
     expect(container.querySelector('[data-testid="source-photo-stage"] img')).toBeNull();
     const notice = container.querySelector('[data-testid="source-photo-unavailable"]') as HTMLElement;
     expect(notice).not.toBeNull();
@@ -347,6 +363,144 @@ describe('SourcePhotoStage (experience-9a)', () => {
     expect(pos.visible).toBe(true);
     expect(pos.xPct).toBeCloseTo((expected.xPx / 390) * 100, 6);
     expect(pos.yPct).toBeCloseTo((expected.yPx / 844) * 100, 6);
+  });
+});
+
+describe('a photo the browser cannot decode, drawn from its display copy (heic-display-one)', () => {
+  const fixtures = path.resolve(__dirname, '../../../../../tests/fixtures');
+  const media = JSON.parse(fs.readFileSync(path.join(fixtures, 'media_contract.json'), 'utf8')) as { valid: { MediaVariant: Array<Record<string, unknown>> } };
+  const jobs = (JSON.parse(fs.readFileSync(path.join(fixtures, 'job_contract.json'), 'utf8')) as { valid: Array<Record<string, unknown>> }).valid;
+  const copy = media.valid.MediaVariant.find((v) => v.kind === 'display_copy')!;
+  const sha = String(copy.sourceSha256);
+  const { cancelRequestedAtUTC: _c, ...running } = structuredClone(jobs.find((j) => j.kind === 'display_copy' && j.state === 'running')!);
+  const restored = structuredClone(jobs.find((j) => j.kind === 'restoration' && j.state === 'succeeded')!);
+  const job = { ...running, sourceAssetSha256: sha };
+  const done = {
+    ...restored,
+    id: running.id,
+    sourceAssetSha256: sha,
+    kind: 'display_copy',
+    request: { kind: 'display_copy' },
+    stages: [
+      { stage: 'decode', unit: 'frames', done: 1, total: 1 },
+      { stage: 'encode', unit: 'frames', done: 1, total: 1 },
+      { stage: 'write', unit: 'bytes', done: 100, total: 100 },
+      { stage: 'verify', unit: 'frames', done: 1, total: 1 },
+    ],
+    variantId: copy.id,
+  };
+  const fileUrl = `/api/media/${sha}/variants/${String(copy.id)}/file`;
+  let asked: string[];
+
+  beforeEach(() => {
+    asked = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const ask = `${init?.method ?? 'GET'} ${url}`;
+      asked.push(ask);
+      const body =
+        ask === `POST /api/media/${sha}/restore` ? job : ask === `GET /api/ingest/jobs/${String(running.id)}` ? done : ask === `GET /api/media/${sha}/variants/${String(copy.id)}` ? { variant: copy } : null;
+      return new Response(JSON.stringify(body ?? { detail: 'not found' }), { status: body ? 200 : 404 });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** An iPhone photo as stored: 3024 by 4032 with a quarter turn, so it stands 4032 by 3024 upright. */
+  function iphoneSession(): ObservationSession {
+    const base = uploadedPhotoSession();
+    return {
+      ...base,
+      sourceAsset: { ...base.sourceAsset!, sha256: sha, mimeType: 'image/heic', width: 3024, height: 4032, displayOrientation: { quarterTurnsClockwise: 1, mirrored: false } },
+    } as ObservationSession;
+  }
+
+  it('asks for nothing while the browser decodes the original', async () => {
+    act(() => {
+      root.render(createElement(SourcePhotoStage, { session: iphoneSession(), viewportWidthPx: 390, viewportHeightPx: 844 }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(asked).toEqual([]);
+    expect((container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).style.imageOrientation).toBe('from-image');
+  });
+
+  it('draws the exact copy in the upright frame, turned as the original is, with no word, and keeps the marks', async () => {
+    const session = iphoneSession();
+    const mismatch: boolean[] = [];
+    const draw = () => root.render(createElement(SourcePhotoStage, { session, viewportWidthPx: 390, viewportHeightPx: 844, onFrameMismatch: (m: boolean) => mismatch.push(m) }));
+    act(draw);
+    act(() => {
+      (container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).dispatchEvent(new Event('error'));
+    });
+    // Black while the copy is made (1b): no picture, no sentence
+    expect(container.querySelector('[data-testid="source-photo-stage"] img')).toBeNull();
+    expect(container.querySelector('[data-testid="source-photo-unavailable"]')).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(asked).toEqual([`POST /api/media/${sha}/restore`, `GET /api/ingest/jobs/${String(running.id)}`, `GET /api/media/${sha}/variants/${String(copy.id)}`]);
+    const img = container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(fileUrl);
+    // The frame is the original's upright one; inside it the copy lies on its side and is turned a quarter clockwise
+    const rect = sourcePhotoDisplayRect(4032, 3024, 390, 844);
+    const frame = img.parentElement as HTMLElement;
+    expect([frame.style.left, frame.style.top, frame.style.width, frame.style.height]).toEqual([`${rect.leftPx}px`, `${rect.topPx}px`, `${rect.widthPx}px`, `${rect.heightPx}px`]);
+    expect(img.style.transform).toBe('rotate(90deg)');
+    expect(img.style.imageOrientation).toBe('none');
+    expect([img.style.width, img.style.height]).toEqual([`${rect.heightPx}px`, `${rect.widthPx}px`]);
+    // Decoded as stored, 3024 by 4032: once turned it has the upright shape, so the marks stay and nothing is said
+    Object.defineProperty(img, 'naturalWidth', { value: 3024 });
+    Object.defineProperty(img, 'naturalHeight', { value: 4032 });
+    act(() => {
+      img.dispatchEvent(new Event('load'));
+    });
+    expect(mismatch.at(-1)).toBe(false);
+    expect(container.querySelector('[data-testid="source-photo-orientation-mismatch"]')).toBeNull();
+    expect(container.querySelector('[data-testid="source-photo-unavailable"]')).toBeNull();
+    const label = container.querySelector('[data-testid="source-photo-layer-label"]') as HTMLElement;
+    expect(label.textContent).toContain('original pixels');
+    expect(label.textContent).toContain('Shown as uploaded');
+  });
+
+  it("says 1b's sentence when the copy itself cannot be drawn", async () => {
+    act(() => {
+      root.render(createElement(SourcePhotoStage, { session: iphoneSession(), viewportWidthPx: 390, viewportHeightPx: 844 }));
+    });
+    act(() => {
+      (container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).dispatchEvent(new Event('error'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    act(() => {
+      (container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).dispatchEvent(new Event('error'));
+    });
+    expect(container.querySelector('[data-testid="source-photo-stage"] img')).toBeNull();
+    expect(container.querySelector('[data-testid="source-photo-unavailable"]')!.textContent).toContain('This browser cannot show HEIC photos.');
+  });
+
+  it('frames the copy in once it has loaded, as the working screen frames in any photo', async () => {
+    act(() => {
+      root.render(createElement(SourcePhotoStage, { session: iphoneSession(), viewportWidthPx: 390, viewportHeightPx: 844, frameInOnLoad: true }));
+    });
+    act(() => {
+      (container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement).dispatchEvent(new Event('error'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    const img = container.querySelector('[data-testid="source-photo-stage"] img') as HTMLImageElement;
+    const frame = img.parentElement as HTMLElement;
+    expect(frame.style.visibility).toBe('hidden');
+    act(() => {
+      img.dispatchEvent(new Event('load'));
+    });
+    expect(frame.style.visibility).toBe('');
+    expect(frame.style.animation).toBe('look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both');
   });
 });
 

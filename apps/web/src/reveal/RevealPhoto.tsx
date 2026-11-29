@@ -235,6 +235,7 @@ import { threeFigures, type FlightReadout } from './flightView.js';
 import { evidenceCounts, firstSentenceOf, revealStatus } from './revealStatus.js';
 import { blockBoxOf, useKeepClear } from './keepClear.js';
 import { OWN_PHOTO, photoNames, type PhotoNames } from './sampleWords.js';
+import { turnedImageStyle, useDrawnPhoto } from './drawnPhoto.js';
 import '../styles/look-tokens.css';
 import '../styles/look.css';
 import '../styles/reveal.css';
@@ -669,6 +670,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // D10 item 5 and D34 at phone width (UIUX-clipphone-READY.md section 4): a photo or clip that already has a ready
   // restoration (or has just finished one) shows the compare in the slot, the fixed sentence, and Download at 772
   const asset = session.sourceAsset;
+  // heic-display-one: the compare's original and the align zoom draw what the stage draws: the original while the
+  // browser decodes it, else the photo's exact display copy, turned upright as the browser turns the original by its tag
+  const drawnPhoto = useDrawnPhoto(asset);
+  const originalSrc = drawnPhoto.kind === 'copy' ? drawnPhoto.src : asset?.uri ?? '';
+  const originalTurn = drawnPhoto.kind === 'copy' ? drawnPhoto.orientation : undefined;
   const phoneClip = phone && asset?.mediaKind === 'video';
   const phoneMedia = phone && asset !== undefined;
   const estimateRef = useRef<HTMLDivElement>(null);
@@ -1502,7 +1508,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           key={asset.sha256}
           rect={frame}
           src={shownVersion ? restoredSource(asset.sha256, shownVersion) : restoration.variantUrl}
-          originalSrc={asset.uri}
+          originalSrc={originalSrc}
+          originalOrientation={originalTurn}
           fade={SIDE_FADE}
           orientation={shownVersion && shownVersion.id !== restoration.job.variantId ? shownVersion.orientation : restoration.orientation}
           maxZoom={asset.mediaKind === 'video' ? 1 : uprightWidth / Math.max(1, frame.widthPx)}
@@ -1521,7 +1528,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           rect={frame}
           slot={phoneSlotRect(frame, viewW, viewH)}
           src={phoneCompareSrc}
-          originalSrc={asset.uri}
+          originalSrc={originalSrc}
+          originalOrientation={originalTurn}
           orientation={phoneCompareOrientation}
           clipParent={asset.mediaKind === 'video' ? clipVideo : undefined}
           labelHost={compareLabelHost}
@@ -1582,6 +1590,21 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   event.currentTarget.currentTime = session.currentSourceTimeSec;
                 }}
               />
+            ) : drawnPhoto.kind === 'copy' ? (
+              // The copy in the zoomed photo's own box, turned upright inside it (drawnPhoto.ts)
+              <div aria-hidden="true" style={(({ imageOrientation: _byTag, ...frame }) => frame)(pictureStyle)}>
+                <img
+                  src={drawnPhoto.src}
+                  alt=""
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    maxWidth: 'none',
+                    display: 'block',
+                    ...turnedImageStyle({ leftPx: 0, topPx: 0, widthPx: zoomed.widthPx, heightPx: zoomed.heightPx }, drawnPhoto.orientation),
+                  }}
+                />
+              </div>
             ) : (
               <img src={asset.uri} alt="" aria-hidden="true" draggable={false} style={pictureStyle} />
             )}

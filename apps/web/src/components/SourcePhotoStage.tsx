@@ -4,6 +4,7 @@ import { getEpistemicBadgeDescriptor } from '@albedian/evidence';
 import { goToMomentSentence, poseBasisSentence, poseUncertaintySentence } from '../services/skyLayerWords.js';
 import { linedUpSky } from './poseProjection.js';
 import { OWN_PHOTO, type PhotoNames } from '../reveal/sampleWords.js';
+import { copyUndrawable, originalUndrawable, turnedImageStyle, useDrawnPhoto } from '../reveal/drawnPhoto.js';
 import {
   decodedFrameMatches,
   isSourcePhotoShown,
@@ -127,6 +128,8 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
   const drawnAt = useRef<{ uri: string; sec: number } | null>(null);
 
   const asset = session.sourceAsset;
+  // heic-display-one: the original while the browser decodes it, else the service's exact display copy (drawnPhoto.ts)
+  const drawnPhoto = useDrawnPhoto(asset);
   const clockSec = session.currentSourceTimeSec;
 
   // Under Real sky the photo stays drawn beneath it, so the two cross-fade and the photo is there to come back to
@@ -213,7 +216,16 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
       : {}),
     ...(endsMask ? { maskImage: endsMask, WebkitMaskImage: endsMask } : {}),
   };
-  const failed = failedUri === asset.uri;
+  // A clip the browser cannot draw says so at once; a still says so only where no exact display copy comes (1b)
+  const failed = asset.mediaKind === 'video' ? failedUri === asset.uri : drawnPhoto.kind === 'none';
+  // The copy is stored as the camera wrote it, with no tag to turn it by: its frame is the original's upright box, with
+  // every mask and fade the original takes, and inside it the copy is turned upright (drawnPhoto.ts turnedImageStyle)
+  const { imageOrientation: _byTag, ...copyFrameStyle } = mediaStyle;
+  const copyFrame: React.CSSProperties = {
+    ...copyFrameStyle,
+    // The working screen's frame-in on the photo alone (motion.css, `.alb-source-stage > img.is-entering`), here on the frame
+    ...(frameInOnLoad && loadedUri === asset.uri ? { animation: 'look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both' } : {}),
+  };
   const kind = asset.mediaKind === 'video' ? 'clip' : 'photo';
   const badge = getEpistemicBadgeDescriptor('observed');
   // The predicted sky lined up by a pose (poseProjection.ts): drawn now, waiting for the clip to go to its
@@ -276,6 +288,28 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
             if (session.isPlaying && onSource && e.currentTarget.paused) playAgain(e.currentTarget);
           }}
         />
+      ) : drawnPhoto.kind === 'waiting' ? null : drawnPhoto.kind === 'copy' ? (
+        <div style={copyFrame}>
+          <img
+            src={drawnPhoto.src}
+            alt={photoNames.alt}
+            draggable={false}
+            style={{
+              position: 'absolute',
+              maxWidth: 'none',
+              display: 'block',
+              ...turnedImageStyle({ leftPx: 0, topPx: 0, widthPx: rect.widthPx, heightPx: rect.heightPx }, drawnPhoto.orientation),
+            }}
+            onError={() => copyUndrawable(asset)}
+            onLoad={(e) => {
+              // Decoded as stored: its upright shape is the stored one turned, as the browser turns the original
+              const quarter = drawnPhoto.orientation.quarterTurnsClockwise % 2 === 1;
+              const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+              reportDecodedSize(quarter ? h : w, quarter ? w : h);
+              setLoadedUri(asset.uri);
+            }}
+          />
+        </div>
       ) : (
         <img
           src={asset.uri}
@@ -283,7 +317,7 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
           draggable={false}
           className={frameInOnLoad && loadedUri === asset.uri ? 'is-entering' : undefined}
           style={mediaStyle}
-          onError={() => setFailedUri(asset.uri)}
+          onError={() => originalUndrawable(asset)}
           onLoad={(e) => {
             reportDecodedSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
             setLoadedUri(asset.uri);

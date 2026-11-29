@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import type { ObservationSession } from '@albedian/contracts';
+import { orientedSize, orientStoredPoint, type ObservationSession } from '@albedian/contracts';
 import { pinholeScreenOf, unitVectorToRaDec, worldToPixelWCS, type Vec3 } from '@albedian/camera-rig';
 import { dispatchAlbedianAction } from '@albedian/observation';
 import { createSyntheticCalibratedSession } from '@albedian/observation/testing';
@@ -232,6 +232,31 @@ describe('coneSceneOf: the photo upright on its cross-section', () => {
     // The stored top left corner turned a quarter clockwise is the upright image's top right
     expect(scene.plane.uvs[0]).toBeCloseTo(1, 6);
     expect(scene.plane.uvs[1]).toBeCloseTo(1, 6);
+  });
+
+  it("maps the photo's display copy, stored as the camera wrote it, by the stored frame's own coordinates (heic-display-one)", () => {
+    const session = there();
+    const turned = { ...session, sourceAsset: { ...session.sourceAsset!, displayOrientation: { quarterTurnsClockwise: 1, mirrored: false } } } as ObservationSession;
+    const g = coneGeometryOf(turned)!;
+    const view = coneStarView(turned, CONE_ORBIT_START, W, H)!;
+    const upright = coneSceneOf(turned, view, g, 4)!;
+    const stored = coneSceneOf(turned, view, g, 4, 'stored')!;
+    // The same vertices; the stored top left corner is the copy's own top left
+    expect([...stored.plane.positions]).toEqual([...upright.plane.positions]);
+    expect(stored.plane.uvs[0]).toBeCloseTo(0, 6);
+    expect(stored.plane.uvs[1]).toBeCloseTo(1, 6);
+    // Each vertex takes the same pixel of the photo either way: the stored point turned is the upright one
+    const asset = turned.sourceAsset!;
+    const shown = orientedSize(asset.width, asset.height, asset.displayOrientation);
+    for (let k = 0; k < stored.plane.uvs.length / 2; k++) {
+      const p = orientStoredPoint(stored.plane.uvs[2 * k]! * asset.width, (1 - stored.plane.uvs[2 * k + 1]!) * asset.height, asset.width, asset.height, asset.displayOrientation);
+      expect(p.xPx / shown.widthPx).toBeCloseTo(upright.plane.uvs[2 * k]!, 6);
+      expect(1 - p.yPx / shown.heightPx).toBeCloseTo(upright.plane.uvs[2 * k + 1]!, 6);
+    }
+    // An unturned photo maps the same either way
+    const plain = coneSceneOf(session, coneStarView(session, CONE_ORBIT_START, W, H)!, coneGeometryOf(session)!, 4)!;
+    const plainStored = coneSceneOf(session, coneStarView(session, CONE_ORBIT_START, W, H)!, coneGeometryOf(session)!, 4, 'stored')!;
+    [...plainStored.plane.uvs].forEach((uv, i) => expect(uv).toBeCloseTo(plain.plane.uvs[i]!, 6));
   });
 });
 

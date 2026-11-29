@@ -12,6 +12,8 @@ import { AlignLayer, StillAlignMarks } from '../AlignLayer.js';
 import { placedAtPose, startPose, alignTargets } from '../alignPose.js';
 import { phoneSlotRect } from '../phoneSlot.js';
 import { RevealPhoto } from '../RevealPhoto.js';
+import { resetDrawnPhotos } from '../drawnPhoto.js';
+import { madeDisplayCopy } from './displayCopyServer.js';
 
 // align-zoom-1 (UIUX-alignzoom-READY.md, DECIDED-BY-LEAD 12:41 on 24 Nov, beside D24): while aligning, a double-click
 // (laptop) or a double-tap (phone) on the photo toggles between the whole photo and its own pixels (1:1) centred on that
@@ -145,6 +147,29 @@ describe('align-zoom-1 on the laptop', () => {
     dblclick(at.x, at.y);
     expect(q('[data-testid="align-zoom"]')).toBeNull();
     expect(boxOf(layer())).toEqual(whole);
+  });
+
+  it("draws the photo's display copy at its own pixels, turned upright, where the browser cannot decode the original", async () => {
+    // Stored 4032 by 3024 on its side, so it stands 3024 by 4032, as the other cases' photo does
+    const base = unmatched(4032, 3024);
+    const session = { ...base, sourceAsset: { ...base.sourceAsset!, mimeType: 'image/heic', displayOrientation: { quarterTurnsClockwise: 1, mirrored: false } } } as ObservationSession;
+    const copyUrl = await madeDisplayCopy(session.sourceAsset!);
+    start(session);
+    const whole = boxOf(layer());
+    dblclick(whole.leftPx + 0.3 * whole.widthPx, whole.topPx + 0.45 * whole.heightPx);
+    const zoom = q('[data-testid="align-zoom"]') as HTMLElement;
+    const photo = zoom.querySelector('img')!;
+    expect(photo.getAttribute('src')).toBe(copyUrl);
+    // Its frame is the zoomed upright photo's box; inside it the copy lies as stored and is turned a quarter clockwise
+    const zoomed = boxOf(layer());
+    const frame = photo.parentElement as HTMLElement;
+    expect(boxOf(frame).widthPx).toBeCloseTo(zoomed.widthPx, 6);
+    expect(boxOf(frame).leftPx).toBeCloseTo(zoomed.leftPx, 6);
+    expect(parseFloat(photo.style.width)).toBeCloseTo(4032, 6);
+    expect(parseFloat(photo.style.height)).toBeCloseTo(3024, 6);
+    expect(photo.style.transform).toBe('rotate(90deg)');
+    expect(photo.style.imageOrientation).toBe('none');
+    resetDrawnPhotos();
   });
 
   it("counts a mouse's double-click once: its two presses are no double-tap", () => {

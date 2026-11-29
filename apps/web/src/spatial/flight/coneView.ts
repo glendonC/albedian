@@ -196,8 +196,18 @@ function uprightCornerRays(session: ObservationSession): Vec3[] {
   });
 }
 
-/** The cone, the photo's frame and the photo on it, laid out around the orbit camera. */
-export function coneSceneOf(session: ObservationSession, view: StarView, geometry: ConeGeometry, segments = 16): ConeScene | null {
+/**
+ * The cone, the photo's frame and the photo on it, laid out around the orbit camera. `texture` says what the photo's
+ * picture is: the original as the browser draws it, upright by its tag; or (heic-display-one) the photo's display copy,
+ * stored as the camera wrote it with no tag, which takes the stored frame's own coordinates.
+ */
+export function coneSceneOf(
+  session: ObservationSession,
+  view: StarView,
+  geometry: ConeGeometry,
+  segments = 16,
+  texture: 'upright' | 'stored' = 'upright'
+): ConeScene | null {
   const wcs = session.observationSolution?.wcs;
   const asset = session.sourceAsset;
   if (!wcs || !asset) return null;
@@ -212,10 +222,12 @@ export function coneSceneOf(session: ObservationSession, view: StarView, geometr
     positions[i + 1] = grid.positionsPc[i + 1]! - cam[1];
     positions[i + 2] = grid.positionsPc[i + 2]! - cam[2];
   }
-  // The stored frame's texture coordinates turned into the upright image's, as the page draws the photo
+  // The stored frame's texture coordinates turned into the upright image's, as the page draws the photo; a stored
+  // picture keeps them as they are
   const shown = orientedSize(asset.width, asset.height, asset.displayOrientation);
   const uvs = new Float32Array(grid.uvs.length);
-  for (let k = 0; k < grid.uvs.length / 2; k++) {
+  if (texture === 'stored') uvs.set(grid.uvs);
+  for (let k = 0; texture === 'upright' && k < grid.uvs.length / 2; k++) {
     const p = orientStoredPoint(grid.uvs[2 * k]! * asset.width, (1 - grid.uvs[2 * k + 1]!) * asset.height, asset.width, asset.height, asset.displayOrientation);
     uvs[2 * k] = p.xPx / shown.widthPx;
     uvs[2 * k + 1] = 1 - p.yPx / shown.heightPx;
