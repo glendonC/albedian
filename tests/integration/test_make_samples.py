@@ -59,9 +59,10 @@ def test_it_fetches_the_photo_solves_it_and_keeps_the_solve_with_its_hash(root: 
     said = make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, fetched), solve=lambda photo: solved.append(photo.read_bytes()) or (SOLUTION, make_samples.current_producer()))
     assert said == "made"
     assert fetched == [night.photo.download_path] and solved == [PHOTO]
-    text = (root / night.solution.path).read_bytes()
+    solution_path, sha256_path, _ = make_samples.kept_paths(night)
+    text = (root / solution_path).read_bytes()
     assert json.loads(text) == SOLUTION
-    assert (root / night.solution.sha256_path).read_text(encoding="utf-8").strip() == hashlib.sha256(text).hexdigest()
+    assert (root / sha256_path).read_text(encoding="utf-8").strip() == hashlib.sha256(text).hexdigest()
     # Made once: a second run finds it whole and does nothing
     assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, fetched), solve=lambda photo: pytest.fail("solved twice")) == "kept"
     assert fetched == [night.photo.download_path]
@@ -72,12 +73,13 @@ def test_a_photo_that_is_not_the_recorded_one_is_never_solved(root: Path) -> Non
     with pytest.raises(make_samples.SampleNotReady):
         make_samples.make_ready(night, root, fetch=_fetcher(PHOTO + b"changed", []), solve=lambda photo: pytest.fail("solved a wrong photo"))
     assert not (root / night.solution.path).exists()
+    assert not (root / make_samples.kept_paths(night)[0]).exists()
 
 
 def test_a_kept_solve_whose_hash_fails_is_made_again(root: Path) -> None:
     night = _night(root)
     make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: (SOLUTION, make_samples.current_producer()))
-    (root / night.solution.path).write_text("{}", encoding="utf-8")
+    (root / make_samples.kept_paths(night)[0]).write_text("{}", encoding="utf-8")
     again: list[bool] = []
     assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: again.append(True) or (SOLUTION, make_samples.current_producer())) == "made"
     assert again == [True]
@@ -132,7 +134,7 @@ def test_while_a_stale_solve_is_made_again_it_is_never_served(root: Path, monkey
     if before == "made_by_another_revision":
         (root / make_samples.producer_path(night)).write_text(json.dumps({**current, "revision": current["revision"] - 1}), encoding="utf-8")
     else:
-        (root / night.solution.path).write_text("{}", encoding="utf-8")
+        (root / make_samples.kept_paths(night)[0]).write_text("{}", encoding="utf-8")
     app = create_app()
     app.dependency_overrides[samples_router.get_samples_root] = lambda: root
     client = TestClient(app, base_url="http://127.0.0.1:8000")
@@ -176,3 +178,73 @@ def test_the_producer_is_written_last(root: Path, monkeypatch: pytest.MonkeyPatc
     make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: (SOLUTION, current))
     assert seen[-1] == Path(make_samples.producer_path(night)).name, seen
     assert seen.index(Path(night.solution.path).name) < seen.index(Path(night.solution.sha256_path).name) < len(seen) - 1, seen
+    assert all(Path(p).parent.name == f"revision-{current['revision']}" for p in make_samples.kept_paths(night))
+
+
+# sample-kept-per-revision-one (DECIDED-BY-LEAD 29 Nov 07:03): every worktree's .cache is a link to the main checkout's
+# one .cache, so a single kept solve was written by every tree at its own solve revision, and a tree at revision 35 put
+# its solve under a server at 36 (UIUX, 29 Nov 05:08). Each revision now keeps its own, in a folder named for it beside
+# the record's two paths, under their names; a make reads and writes only its own revision's and deletes no other.
+def _files(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_each_revision_keeps_its_own_solve_in_a_folder_named_for_it_beside_the_records_paths(root: Path) -> None:
+    night = _night(root)
+    current = make_samples.current_producer()
+    assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: (SOLUTION, current)) == "made"
+    folder = Path(night.solution.path).parent / f"revision-{current['revision']}"
+    assert make_samples.kept_paths(night) == (str(folder / "solution.json"), str(folder / "solution.sha256"),
+                                              str(folder / "solution.producer.json"))
+    assert make_samples.producer_path(night) == str(folder / "solution.producer.json")
+    assert sorted(p.name for p in (root / folder).iterdir()) == ["solution.json", "solution.producer.json", "solution.sha256"]
+    text = (root / folder / "solution.json").read_bytes()
+    assert json.loads(text) == SOLUTION
+    assert (root / folder / "solution.sha256").read_text(encoding="utf-8").strip() == hashlib.sha256(text).hexdigest()
+    assert json.loads((root / folder / "solution.producer.json").read_text(encoding="utf-8")) == current
+    # Nothing at the record's own two paths, which now name the files each revision's folder holds
+    assert not (root / night.solution.path).exists() and not (root / night.solution.sha256_path).exists()
+    assert make_samples.kept_solve(night, root) == SOLUTION
+
+
+def test_a_make_at_one_revision_never_reads_changes_or_deletes_another_revisions_solve(
+        root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.samples import make as maker_module
+
+    night = _night(root)
+    current = make_samples.current_producer()
+    older = {**current, "revision": current["revision"] - 1}
+    # Another tree, one revision behind, made its own first; and the one kept solve of before, at the record's paths
+    monkeypatch.setattr(maker_module, "current_producer", lambda: dict(older))
+    assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: (SOLUTION, older)) == "made"
+    flat = (json.dumps(SOLUTION) + "\n").encode("utf-8")
+    (root / night.solution.path).write_bytes(flat)
+    (root / night.solution.sha256_path).write_text(hashlib.sha256(flat).hexdigest() + "\n", encoding="utf-8")
+    (root / Path(night.solution.path).with_suffix(".producer.json")).write_text(json.dumps(current) + "\n", encoding="utf-8")
+    before = _files(root)
+    monkeypatch.setattr(maker_module, "current_producer", lambda: dict(current))
+    # This revision finds no solve of its own: neither the older revision's nor the flat one, made by this revision or not
+    assert make_samples.kept_solve(night, root) is None
+    made: list[bool] = []
+    assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: made.append(True) or (SOLUTION, current)) == "made"
+    assert made == [True]
+    after = _files(root)
+    assert {k: v for k, v in after.items() if k in before} == before
+    assert sorted(set(after) - set(before)) == sorted(make_samples.kept_paths(night))
+    # Both trees keep their pill: each reads its own
+    assert make_samples.kept_solve(night, root) == SOLUTION
+    monkeypatch.setattr(maker_module, "current_producer", lambda: dict(older))
+    assert make_samples.kept_solve(night, root) == SOLUTION
+    assert make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: pytest.fail("made again")) == "kept"
+    assert _files(root) == after
+
+
+def test_a_revision_folder_that_is_a_link_is_not_kept(root: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    night = _night(root)
+    current = make_samples.current_producer()
+    make_samples.make_ready(night, root, fetch=_fetcher(PHOTO, []), solve=lambda photo: (SOLUTION, current))
+    folder = root / Path(make_samples.kept_paths(night)[0]).parent
+    elsewhere = tmp_path_factory.mktemp("elsewhere") / folder.name
+    folder.rename(elsewhere)
+    folder.symlink_to(elsewhere, target_is_directory=True)
+    assert make_samples.kept_solve(night, root) is None

@@ -5,6 +5,12 @@ data/uploads), written whole to the cache with its SHA-256 and the producer that
 whole, made by this revision of the solve chain, is kept as it is; one made by another revision is made again, so the
 sample shows the solve an upload would get now.
 
+Each revision keeps its own (sample-kept-per-revision-one, DECIDED-BY-LEAD 29 Nov 07:03): in a folder named for it,
+`revision-<n>`, beside the record's two paths and under their names, with its producer beside it (`kept_paths`). Every
+worktree's .cache is a link to one shared folder, so a single kept solve was written by every tree at its own revision
+and a tree at one revision pulled the sample from under a server at another. A make reads and writes only its own
+revision's folder and deletes nothing of any other's.
+
 Run by `uv run python scripts/make_samples.py` (the setup), and by the laptop's server at its own start in the
 background when `ALBEDIAN_SAMPLES_AT_START` is `1` (the field run sets it; first-use-sample-three, DECIDED-BY-LEAD 25
 Nov 08:00), so the sample is made where the setup has not made it. The solve is the app's own, so it takes as long as
@@ -61,9 +67,19 @@ def current_producer() -> dict[str, Any]:
     return {"name": SOLVE_PRODUCER.name, "revision": SOLVE_PRODUCER.revision}
 
 
+def kept_paths(night: SampleNight) -> tuple[str, str, str]:
+    """Where this revision of the solve chain keeps its own solve of the sample, its SHA-256 and its producer: in a
+    folder named for the revision beside each of the record's two paths, under their names, the producer beside the
+    solve."""
+    folder = f"revision-{current_producer()['revision']}"
+    solution, digest = Path(night.solution.path), Path(night.solution.sha256_path)
+    kept = solution.parent / folder / solution.name
+    return str(kept), str(digest.parent / folder / digest.name), str(kept.with_suffix(".producer.json"))
+
+
 def producer_path(night: SampleNight) -> str:
-    """Where the producer of the kept solve is written, beside it."""
-    return str(Path(night.solution.path).with_suffix(".producer.json"))
+    """Where this revision's producer of its kept solve is written, beside it."""
+    return kept_paths(night)[2]
 
 
 def solve_photo(photo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -100,11 +116,13 @@ def solve_photo(photo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
 def kept_solve(night: SampleNight, root: Path = ROOT) -> Optional[dict[str, Any]]:
     """The app's own solve of the sample kept on this machine, the one rule the solution route, the voice answers and
     this setup all hold (sample-solution-producer-one, from AUDIT's audit of main 927612bd3): the solution, its SHA-256
-    and its producer beside it, none a link to elsewhere; whole by that hash; made by this revision of the solve chain;
-    taken by the solution contract; named for this night's photo. None when any of that is not so (not made here yet,
-    made by another revision, being made again, or refused); SampleAltered when its bytes are not the ones its hash
-    names."""
-    path, kept, made_by = root / night.solution.path, root / night.solution.sha256_path, root / producer_path(night)
+    and its producer beside it in this revision's own folder (`kept_paths`), none a link to elsewhere and the folder
+    not one either; whole by that hash; made by this revision of the solve chain; taken by the solution contract;
+    named for this night's photo. None when any of that is not so (not made here yet, made by another revision, being
+    made again, or refused); SampleAltered when its bytes are not the ones its hash names."""
+    path, kept, made_by = (root / p for p in kept_paths(night))
+    if any(p.parent.is_symlink() for p in (path, kept, made_by)):
+        return None
     if not all(p.is_file() and not p.is_symlink() for p in (path, kept, made_by)):
         return None
     if _sha256(path) != kept.read_text(encoding="utf-8").strip():
@@ -143,18 +161,20 @@ def make_ready(
         fetch(night, root)
     if not photo.is_file() or photo.stat().st_size != night.photo.bytes or _sha256(photo) != night.photo.sha256:
         raise SampleNotReady("the sample photo on this machine is not the one its record names")
-    # The old producer goes before the solve and the new one after everything else, so while the solve is made again
-    # nothing serves the old one or a half-recorded new one: the route says it is not on this machine yet
-    (root / producer_path(night)).unlink(missing_ok=True)
+    # Only this revision's own folder is written. Its old producer goes before the solve and the new one after
+    # everything else, so while the solve is made again nothing serves the old one or a half-recorded new one: the
+    # route says it is not on this machine yet
+    path, kept, made_by = (root / p for p in kept_paths(night))
+    made_by.unlink(missing_ok=True)
     solution, producer = solve(photo)
     text = (json.dumps(solution) + "\n").encode("utf-8")
-    path = root / night.solution.path
     path.parent.mkdir(parents=True, exist_ok=True)
+    kept.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
     part.write_bytes(text)
     os.replace(part, path)
-    (root / night.solution.sha256_path).write_text(hashlib.sha256(text).hexdigest() + "\n", encoding="utf-8")
-    (root / producer_path(night)).write_text(json.dumps({"name": producer["name"], "revision": producer["revision"]}) + "\n", encoding="utf-8")
+    kept.write_text(hashlib.sha256(text).hexdigest() + "\n", encoding="utf-8")
+    made_by.write_text(json.dumps({"name": producer["name"], "revision": producer["revision"]}) + "\n", encoding="utf-8")
     return "made"
 
 

@@ -4,9 +4,10 @@ import { SourceAssetSchema } from './media.js';
 /**
  * The sample night's record (first-use-sample-one, DECIDED-BY-LEAD 25 Nov 03:22 and 03:43): a public photo the app
  * opens with no photo of the person's own, named as the corpus photos are (its entry in data/downloads.json), with its
- * credit and licence, said to be a sample wherever it shows, and where on this machine the app's own solve of it is
- * kept with its hash beside it (never tracked, never cut). The mirror of services/contracts/samples.py; the record is
- * data/samples.json.
+ * credit and licence, said to be a sample wherever it shows, and the names under which each revision of the solve chain
+ * keeps the app's own solve of it on this machine with its hash beside it, in a folder named for that revision beside
+ * those two paths (sample-kept-per-revision-one; never tracked, never cut). The mirror of services/contracts/samples.py;
+ * the record is data/samples.json.
  */
 export const SAMPLE_ID_PATTERN = /^night-[a-z0-9-]{1,40}$/;
 const PHOTO_PATH_PATTERN = /^\.cache\/real-photos\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}\.(jpg|jpeg|png)$/;

@@ -51,11 +51,13 @@ def _put_solution(root: Path, solution: dict[str, Any], digest: str | None = Non
                   producer: dict[str, Any] | None | str = "current") -> bytes:
     """The kept solve, its hash and, unless told otherwise, the producer of this revision of the solve chain."""
     text = (json.dumps(solution) + "\n").encode("utf-8")
-    path = root / NIGHT["solution"]["path"]
+    # This revision's own folder (sample-kept-per-revision-one)
+    kept = samples_make.kept_paths(samples_make.load_samples(root / "data" / "samples.json")[0])
+    path = root / kept[0]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text)
-    (root / NIGHT["solution"]["sha256Path"]).write_text((digest or hashlib.sha256(text).hexdigest()) + "\n", encoding="utf-8")
-    made_by = root / samples_make.producer_path(samples_make.load_samples(root / "data" / "samples.json")[0])
+    (root / kept[1]).write_text((digest or hashlib.sha256(text).hexdigest()) + "\n", encoding="utf-8")
+    made_by = root / kept[2]
     if producer == "current":
         made_by.write_text(json.dumps(samples_make.current_producer()) + "\n", encoding="utf-8")
     elif producer is None:
@@ -151,10 +153,24 @@ def test_a_kept_solve_any_of_whose_files_is_linked_from_elsewhere_is_not_served(
         client: TestClient, root: Path, tmp_path: Path, which: str) -> None:
     _put_solution(root, _solution())
     night = samples_make.load_samples(root / "data" / "samples.json")[0]
-    path = root / (samples_make.producer_path(night) if which == "producer" else NIGHT["solution"][which])
+    path = root / samples_make.kept_paths(night)[["path", "sha256Path", "producer"].index(which)]
     elsewhere = tmp_path / f"elsewhere-{which}"
     elsewhere.write_bytes(path.read_bytes())
     path.unlink()
     path.symlink_to(elsewhere)
+    answer = client.get(f"/api/samples/{NIGHT['id']}/solution")
+    assert (answer.status_code, answer.json()) == (404, {"detail": samples_router.NO_SAMPLE_SOLUTION})
+
+
+def test_a_kept_solve_whose_revision_folder_is_linked_from_elsewhere_is_not_served(
+        client: TestClient, root: Path, tmp_path: Path) -> None:
+    # sample-kept-per-revision-one: the folder this revision keeps its solve in is read only as itself, never a link
+    _put_solution(root, _solution())
+    night = samples_make.load_samples(root / "data" / "samples.json")[0]
+    folder = root / Path(samples_make.kept_paths(night)[0]).parent
+    assert client.get(f"/api/samples/{NIGHT['id']}/solution").status_code == 200
+    elsewhere = tmp_path / "elsewhere-folder"
+    folder.rename(elsewhere)
+    folder.symlink_to(elsewhere, target_is_directory=True)
     answer = client.get(f"/api/samples/{NIGHT['id']}/solution")
     assert (answer.status_code, answer.json()) == (404, {"detail": samples_router.NO_SAMPLE_SOLUTION})

@@ -66,13 +66,15 @@ def _solution(sample: str, sha: str = SHA) -> dict[str, Any]:
 
 def _keep(root: Path, solution: dict[str, Any], digest: str | None = None) -> None:
     text = (json.dumps(solution) + "\n").encode("utf-8")
-    path = root / NIGHT["solution"]["path"]
+    # In this revision's own folder (sample-kept-per-revision-one), made by this revision of the solve chain, as the
+    # setup writes it beside the solve
+    night = samples_make.load_samples(root / "data" / "samples.json")[0]
+    kept = samples_make.kept_paths(night)
+    path = root / kept[0]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text)
-    (root / NIGHT["solution"]["sha256Path"]).write_text((digest or hashlib.sha256(text).hexdigest()) + "\n", encoding="utf-8")
-    # Made by this revision of the solve chain, as the setup writes it beside the solve
-    night = samples_make.load_samples(root / "data" / "samples.json")[0]
-    (root / samples_make.producer_path(night)).write_text(json.dumps(samples_make.current_producer()) + "\n", encoding="utf-8")
+    (root / kept[1]).write_text((digest or hashlib.sha256(text).hexdigest()) + "\n", encoding="utf-8")
+    (root / kept[2]).write_text(json.dumps(samples_make.current_producer()) + "\n", encoding="utf-8")
 
 
 def _upload(store: IngestStore, solution: dict[str, Any]) -> None:

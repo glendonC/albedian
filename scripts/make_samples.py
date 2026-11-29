@@ -19,6 +19,8 @@ from services.samples.make import (  # noqa: E402,F401  (the names the setup's t
     SampleNotReady,
     current_producer,
     fetch_photo,
+    kept_paths,
+    kept_solve,
     make_all,
     make_ready,
     producer_path,

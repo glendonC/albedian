@@ -1,7 +1,8 @@
 """The sample night's record (first-use-sample-one, DECIDED-BY-LEAD 25 Nov 03:22 and 03:43): a public photo the app
 opens with no photo of the person's own, named as the corpus photos are (its entry in data/downloads.json), with its
-credit and licence, said to be a sample, and where on this machine the app's own solve of it is kept with its hash
-beside it. The mirror of packages/contracts/src/samples.ts; the record is data/samples.json."""
+credit and licence, said to be a sample, and the names under which each revision of the solve chain keeps the app's
+own solve of it on this machine with its hash beside it, in a folder named for that revision beside those two paths
+(sample-kept-per-revision-one). The mirror of packages/contracts/src/samples.ts; the record is data/samples.json."""
 
 from __future__ import annotations
 
