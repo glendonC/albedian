@@ -44,8 +44,27 @@ const PHONE_SHEET: React.CSSProperties = {
   pointerEvents: 'auto',
 };
 
-/** D30 item 3: the phone's pill names Webb "Webb"; the list keeps the full name. */
-const PHONE_PILL_NAME: Partial<Record<string, string>> = { jwst: 'Webb' };
+/**
+ * D30 item 3: the phone's pill names Webb "Webb"; the list keeps the full name. flight-pills-width-one
+ * (UIUX-phone3d-READY.md P1, DECIDED-BY-LEAD at the lead's line stamped 06:24 on 29 Nov): each craft whose own source
+ * page gives a short name takes it on the phone's pill, read there live on 29 Nov; the list, the readout and every other
+ * place keep the full name, and a craft whose page gives none keeps its full name (P2: the row stacks instead).
+ */
+export const PHONE_PILL_NAME: Partial<Record<string, string>> = {
+  jwst: 'Webb',
+  'astronaut-emu': 'EMU',
+  hubble: 'Hubble',
+  'apollo-lm': 'LM',
+  aces: 'ACES',
+  shuttle: 'Shuttle',
+  iss: 'ISS',
+  spitzer: 'Spitzer',
+  mro: 'MRO',
+  'deep-space-1': 'DS1',
+  'mars-global-surveyor': 'MGS',
+  'near-shoemaker': 'NEAR',
+  'mark-iii': 'Mark III',
+};
 
 const Caret: React.FC<{ down?: boolean; sizePx?: number }> = ({ down = false, sizePx }) => (
   <svg

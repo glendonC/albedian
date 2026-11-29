@@ -38,6 +38,7 @@ import { phoneSteerLine, restHintLine, steerLines, steeringSpeedLine } from '../
 import { readoutDistance } from '../spatial/flight/nearStar.js';
 import { placeFinding } from '../spatial/flight/flightFrame.js';
 import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
+import { phonePillsFit } from './phonePillsRow.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
 import { hintPlace, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
@@ -1048,6 +1049,32 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       setSidewaysFit({ numbers, pills: pillsFit, detailsMaxPx });
     }
   });
+  // flight-pills-width-one (UIUX-phone3d-READY.md P2, DECIDED-BY-LEAD at the lead's line stamped 06:24 on 29 Nov): upright
+  // on the phone, where the craft pill and the photo-view pill do not stand side by side within 1 px, the row stacks (the
+  // photo-view pill on the row's line, the craft pill 8 px above it, the readout's foot raised with it; reveal.css). Read
+  // from the pills' own laid-out widths, and again when either changes (a craft picked, the font in)
+  const uprightPills = phone && !sideways && there;
+  const [pillsStacked, setPillsStacked] = useState(false);
+  useLayoutEffect(() => {
+    const row = uprightPills ? revealRoot.current?.querySelector<HTMLElement>('[data-testid="flight-pills"]') : null;
+    if (!row) {
+      setPillsStacked(false);
+      return undefined;
+    }
+    const read = () => {
+      const rowPx = row.getBoundingClientRect().width;
+      const craftPx = row.querySelector('.look-second--with-circle')?.getBoundingClientRect().width ?? 0;
+      const viewPx = row.querySelector('[data-testid="cone-pill"]')?.getBoundingClientRect().width ?? 0;
+      const stacked = rowPx > 0 && craftPx > 0 && viewPx > 0 && !phonePillsFit(rowPx, craftPx, viewPx);
+      setPillsStacked((was) => (was === stacked ? was : stacked));
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(read);
+    watch.observe(row);
+    for (const pill of row.querySelectorAll('.look-second')) watch.observe(pill);
+    return () => watch.disconnect();
+  }, [uprightPills, cone, craft?.id, photo.view, viewW, viewH]);
   const [cardHeightPx, setCardHeightPx] = useState(0);
   useLayoutEffect(() => {
     const el = sideways && card.mounted ? revealRoot.current?.querySelector<HTMLElement>('[data-testid="star-card"]') : null;
@@ -1779,7 +1806,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {/* motion-seams-one: at Back to Moment the views row leaves on words out at the press, taking no input as it goes (a
           host with no box of its own, so the row stands where it stood) */}
       {there && (
-        <div className={returning ? 'flight-pills-host is-leaving' : 'flight-pills-host'} inert={returning} style={{ display: 'contents' }} data-stacked={flightLine && !cone && !sidewaysFit.pills ? '' : undefined}>
+        <div className={returning ? 'flight-pills-host is-leaving' : 'flight-pills-host'} inert={returning} style={{ display: 'contents' }} data-stacked={flightLine && !cone && !sidewaysFit.pills ? '' : undefined} data-upright-stacked={uprightPills && pillsStacked ? '' : undefined}>
           <FlightPills craftPill={<CraftPicker craft={craft} onPick={setCraft} phone={phone} />} cone={cone} onCone={() => setConeAsked((on) => !on)} phone={phone} photoView={photo.view} />
         </div>
       )}

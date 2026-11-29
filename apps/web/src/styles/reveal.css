@@ -795,6 +795,17 @@
   pointer-events: auto;
 }
 
+/* flight-pills-width-one (UIUX-phone3d-READY.md P2, DECIDED-BY-LEAD at the lead's line stamped 06:24 on 29 Nov): where a
+   full craft name with no short form does not fit beside the photo-view pill, the row stacks by the records' own rule
+   ("side-by-side things stack"): the photo-view pill stays on the row's line at 712 in 844, the craft pill stands 8 px
+   above it at its own width, left 24 (132 + 44 + 8 from the foot); the readout's foot rises with it (below) */
+.flight-pills-host[data-upright-stacked] .flight-pills.is-phone {
+  top: calc(100% - 184px);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .reveal-photo:has(.reveal-status[data-moment='real-sky']) .reveal-legend::before {
   content: '';
   position: absolute;
@@ -1924,6 +1935,11 @@
   top: auto;
   bottom: 148px;
   width: auto;
+}
+/* flight-pills-width-one (P2): over the stacked row the readout's foot (the flight's or the photo view's) rises by the
+   craft pill and the gap, 52 px, to keep its 16 px above the row */
+.reveal-photo:has(.flight-pills-host[data-upright-stacked]) .flight-readout.is-phone {
+  bottom: 200px;
 }
 .flight-readout__note {
   margin: 8px 0 14px;
