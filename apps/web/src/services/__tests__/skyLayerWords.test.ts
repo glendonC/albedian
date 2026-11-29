@@ -137,7 +137,8 @@ describe('skyLayerSentence: one plain line for each layer (REQ-SKY-6.1)', () => 
     );
   });
 
-  it('says how many points of light were found when there were enough to try, never too few (verdict finding 2)', () => {
+  // star-count-web-one (UIUX-starcount-READY.md F2): enough to try, the approved form with no count of points
+  it('says the points of light could not be matched when there were enough to try, too few under six (verdict finding 2)', () => {
     const base = sample('horizon_predicted_only');
     const detected = (n: number): ObservationSolution => ({ ...base, quality: { ...base.quality!, detectedCandidateCount: n } });
     // services/science/solver.py stops before matching below 6 detections, its own minimum
@@ -145,17 +146,17 @@ describe('skyLayerSentence: one plain line for each layer (REQ-SKY-6.1)', () => 
       "Too few points of light to match to stars. You can open the sky predicted for your photo's time and place."
     );
     expect(skyLayerSentence(detected(6), photo(), SEARCHED)).toBe(
-      "Found 6 points of light, but could not match them to stars for sure. You can open the sky predicted for your photo's time and place."
+      "The points of light could not be matched to stars. You can open the sky predicted for your photo's time and place."
     );
     // As the auditor's 40 synthetic detections reach it through the solver and complete_sky
     expect(skyLayerSentence(detected(40), photo({ mediaKind: 'video' }), SEARCHED)).toBe(
-      "Found 40 points of light, but could not match them to stars for sure. You can open the sky predicted for your clip's time and place."
+      "The points of light could not be matched to stars. You can open the sky predicted for your clip's time and place."
     );
-    // The count is written with a thousands comma, as the approved no-match reveal writes it
+    // No count of points, however many: with no verified sky nothing tells a star from the glow or a noise peak
     expect(skyLayerSentence(detected(31371), photo(), SEARCHED)).toBe(
-      "Found 31,371 points of light, but could not match them to stars for sure. You can open the sky predicted for your photo's time and place."
+      "The points of light could not be matched to stars. You can open the sky predicted for your photo's time and place."
     );
-    expect(unmatchedSentence(detected(31371))).toBe('Found 31,371 points of light, but could not match them to stars for sure.');
+    expect(unmatchedSentence(detected(31371))).toBe('The points of light could not be matched to stars.');
     expect(unmatchedSentence(detected(5))).toBe('Too few points of light to match to stars.');
     expect(unmatchedSentence({ ...base, quality: undefined } as ObservationSolution)).toBe('The points of light could not be matched to stars.');
     for (const n of [6, 7, 40, 1000]) expect(skyLayerSentence(detected(n), photo(), SEARCHED)).not.toMatch(/too few/i);
@@ -213,7 +214,7 @@ describe('skyLayerSentence: one plain line for each layer (REQ-SKY-6.1)', () => 
           const kind = mediaKind === 'video' ? 'clip' : 'photo';
           const line = skyLayerSentence(solution, photo({ mediaKind }), { starSearchRan });
           const found =
-            count < 6 ? 'Too few points of light to match to stars.' : `Found ${count.toLocaleString('en-US')} points of light, but could not match them to stars for sure.`;
+            count < 6 ? 'Too few points of light to match to stars.' : 'The points of light could not be matched to stars.';
           expect(line).toBe(starSearchRan ? `${found} ${openSky(kind)}` : openSky(kind));
           if (!starSearchRan) expect(line).not.toMatch(/points? of light|found|too few|\d/i);
         }

@@ -547,7 +547,7 @@ describe("In this photo's Predicted tag stands with the rings it names", () => {
   const legendParts = () => {
     const legend = q('.reveal-legend')!;
     const predictedTag = legend.querySelector('.reveal-legend__row > .look-tag[data-evidence-class="predicted"]')!;
-    const measuredTag = legend.querySelector('.reveal-legend__row > .look-tag:not([data-evidence-class="predicted"])')!;
+    const measuredTag = legend.querySelector('.reveal-legend__row > .look-tag:not([data-evidence-class="predicted"])');
     return { legend, predictedTag, predictedRow: predictedTag.parentElement!, measuredTag, title: legend.querySelector('.reveal-legend__title')!, counts: [...legend.querySelectorAll('.reveal-legend__count')] };
   };
 
@@ -557,14 +557,15 @@ describe("In this photo's Predicted tag stands with the rings it names", () => {
       expect(container.querySelectorAll('button.reveal-mark.is-predicted').length).toBeGreaterThan(0);
       const { legend, predictedTag, predictedRow, measuredTag, title, counts } = legendParts();
       expect(predictedTag).not.toBeNull();
-      expect(measuredTag).not.toBeNull();
+      // star-count-web-one (UIUX-starcount-READY.md F1): the estimate's legend counts no measured points, so no other tag
+      expect(measuredTag).toBeNull();
       // The tag itself, its row and the legend: nothing but "none"
       for (const el of [predictedTag, predictedRow, legend]) {
         for (const { selector, decls } of animationsOf(el, reduced)) expect(decls, selector).toEqual({ animation: 'none' });
       }
       expect(animationsOf(predictedTag, reduced).map((r) => r.decls)).toEqual([{ animation: 'none' }]);
-      // The words, and a tag for what was measured, keep their words in after the marks' span
-      for (const el of [title, ...counts, measuredTag]) {
+      // The words keep their words in after the marks' span
+      for (const el of [title, ...counts]) {
         expect(animationsOf(el, reduced).map((r) => r.decls.animation), el.className).toContain(WORDS_IN_AFTER_MARKS);
       }
     });

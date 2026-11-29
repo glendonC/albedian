@@ -54,16 +54,17 @@ export function withinAboutDeg(pose: PoseEstimate): number {
 }
 
 /**
- * Why the points of light in a recording did not give its sky, from what a star search found: too few to try, or
- * how many it found and could not match for sure. Points of light, not stars: noise and ground lights are detected
- * too. Only for a solution a star search ran for (StarSearchFacts): no other solver's count is one of points of light.
- * The count is written with a thousands comma ("31,371"), as the approved no-match reveal writes it.
+ * Why the points of light in a recording did not give its sky, from what a star search found: too few to try, or that
+ * they could not be matched. Points of light, not stars: noise and ground lights are detected too. Only for a solution a
+ * star search ran for (StarSearchFacts). No count (star-count-web-one, UIUX-starcount-READY.md F2, DECIDED-BY-LEAD at the
+ * lines stamped 16:45 to 16:47 on 29 Nov): with no verified sky nothing tells a star from the glow or a noise peak, so
+ * the approved form with no number stands wherever the count stood; under six, noise only adds points, so too few stays.
  */
 export function unmatchedSentence(solution: ObservationSolution): string {
   const detected = solution.quality?.detectedCandidateCount;
   if (detected === undefined) return 'The points of light could not be matched to stars.';
   if (detected < SOLVER_MIN_DETECTIONS) return 'Too few points of light to match to stars.';
-  return `Found ${detected.toLocaleString('en-US')} points of light, but could not match them to stars for sure.`;
+  return 'The points of light could not be matched to stars.';
 }
 
 /**

@@ -40,17 +40,11 @@ const grouped = (n: number) => n.toLocaleString('en-US');
 /**
  * The notes SCIENCE writes in two sentences so the screen can show the first (services/science/predicted_sky.py): a
  * file that names no time zone (C5), a photo whose file lends its time or place from the iPhone's record (C13), and
- * the count warning when a floor set a frame's noise (C14, services/science/detector.py).
+ * the others named below.
  */
 const FIRST_SENTENCE_NOTES: readonly string[] = [
   'The file names no time zone for its capture time',
   "The photo's file has no ",
-  "This photo's sky is so even that the smallest steps in its brightness",
-  // C25 (UIUX-nearblackwords-READY.md): the near-black count warning in C14's shape
-  "This photo's sky is so close to black that its faintest noise is cut off",
-  // On a clip both count warnings open with the clip's noun (SCIENCE-INGEST's c25-words): the same cut
-  "This clip's sky is so even that the smallest steps in its brightness",
-  "This clip's sky is so close to black that its faintest noise is cut off",
   // C22: the stars alone placed a photo whose moment the iPhone lent
   'The stars alone lined this photo up;',
   // own-moment-fallback-1's clip noun (LEAD ANSWER to WEB-UX 19:03 on 24 Nov): a clip's opening, cut the same way
@@ -76,6 +70,24 @@ export function onScreenWarning(warning: string): string {
   return firstSentenceOf(warning);
 }
 
+/**
+ * The count warnings, C14 when a floor set a frame's noise and C25 on a sky near black (services/science/detector.py
+ * NOISE_LIMIT_WORDS; on a clip they open with the clip's noun): they qualify a count of measured points, which no screen
+ * shows since star-count-web-one (UIUX-starcount-READY.md F5, DECIDED-BY-LEAD at the lines stamped 16:46 and 16:47 on
+ * 29 Nov), so they leave the screen whole and stay in the solution's record.
+ */
+const COUNT_WARNINGS: readonly string[] = [
+  "This photo's sky is so even that the smallest steps in its brightness",
+  "This photo's sky is so close to black that its faintest noise is cut off",
+  "This clip's sky is so even that the smallest steps in its brightness",
+  "This clip's sky is so close to black that its faintest noise is cut off",
+];
+
+/** The solution's warnings as the reveal shows them: the count warnings left out, every other one by its rule above. */
+export function onScreenWarnings(warnings: readonly string[]): string[] {
+  return warnings.filter((warning) => !COUNT_WARNINGS.some((start) => warning.startsWith(start))).map(onScreenWarning);
+}
+
 /** A text's first sentence, cut at its first ". " (C5's rule), or the whole text when it has one sentence. */
 export function firstSentenceOf(text: string): string {
   const end = text.indexOf('. ');
@@ -85,7 +97,7 @@ export function firstSentenceOf(text: string): string {
 export function revealStatus(session: ObservationSession, starSearchRan = true): RevealStatus {
   const solution = session.observationSolution;
   const asset = session.sourceAsset;
-  const warnings = (solution?.warnings ?? []).map(onScreenWarning);
+  const warnings = onScreenWarnings(solution?.warnings ?? []);
   const quality = solution?.quality;
   // Calibrated is said only of a solve that passed its independent check: the status word alone is not enough
   if (solution?.status === 'calibrated' && quality && hasVerifiedWcs(solution)) {
@@ -118,10 +130,16 @@ export interface EvidenceCount {
   text: string;
 }
 
-/** The legend's order: what was measured, what the catalog names, what was computed, what the app draws. */
-const LEGEND_ORDER: readonly EvidenceClass[] = ['observed', 'catalog_matched', 'predicted', 'simulated'];
+/**
+ * The legend's order: what the catalog names, what was computed, what the app draws. The measured points are not
+ * counted (star-count-web-one, UIUX-starcount-READY.md F1, DECIDED-BY-LEAD at the line stamped 16:45 on 29 Nov): a number
+ * beside the Observed tag read as stars where most measured points are glow and noise (about one in twelve on the
+ * owner's field photos had a catalog star under it), and nothing the reveal draws carries that tag. Every measured point
+ * stays a finding, observed, in the record; only its count leaves the screen.
+ */
+const LEGEND_ORDER: readonly EvidenceClass[] = ['catalog_matched', 'predicted', 'simulated'];
 
-/** How many findings the photo has of each evidence class: only the classes it has, in the legend's order. */
+/** How many findings the photo has of each class the legend counts: only the classes it has, in the legend's order. */
 export function evidenceCounts(solution: ObservationSolution | undefined): EvidenceCount[] {
   const findings = solution?.findings ?? [];
   return LEGEND_ORDER.map((evidenceClass) => {

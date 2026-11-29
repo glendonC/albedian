@@ -96,11 +96,12 @@ describe('revealStatus: which layout, and whether a predicted sky can be opened 
   const predictedOnly = samples['horizon_predicted_only']!;
   const found = (n: number): ObservationSolution => ({ ...predictedOnly, poseEstimate: undefined, quality: { ...predictedOnly.quality!, detectedCandidateCount: n } }) as ObservationSolution;
 
-  it('says how many points of light were found, with a thousands comma, and offers the predicted sky', () => {
+  // star-count-web-one (UIUX-starcount-READY.md F2): the approved form with no count of points
+  it('says the points of light could not be matched, with no count, and offers the predicted sky', () => {
     const status = revealStatus(sessionWith(found(31371)));
     expect(status.kind).toBe('unmatched');
     expect(status.tag).toBeNull();
-    expect(status.lines).toEqual(['Found 31,371 points of light, but could not match them to stars for sure.']);
+    expect(status.lines).toEqual(['The points of light could not be matched to stars.']);
     expect(status.predictedSky).toBe(true);
     expect(revealStatus(sessionWith(found(5))).lines).toEqual(['Too few points of light to match to stars.']);
   });
@@ -145,19 +146,16 @@ describe('the estimate line and the legend', () => {
     expect(ESTIMATE_MARKS_LINE).toBe('No star in it is matched yet; every mark is drawn from the catalog.');
   });
 
-  it("counts the photo's findings by class, in the approved order, and lists only the classes it has", () => {
+  // star-count-web-one (UIUX-starcount-READY.md F1): the measured points are not counted, their row left out whole
+  it("counts the photo's findings by class, in the approved order, and lists only the classes it has, never the measured points", () => {
     const finding = (evidenceClass: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...calibrated.findings[0]!, id: `finding-${evidenceClass}-${i}`, evidenceClass }));
     const mixed = { ...calibrated, findings: [...finding('predicted', 45), ...finding('observed', 1204), ...finding('catalog_matched', 17)] } as ObservationSolution;
     expect(evidenceCounts(mixed)).toEqual([
-      { evidenceClass: 'observed', count: 1204, text: '1,204' },
       { evidenceClass: 'catalog_matched', count: 17, text: '17' },
       { evidenceClass: 'predicted', count: 45, text: '45' },
     ]);
     const unmatched = { ...calibrated, findings: [...finding('observed', 31371), ...finding('predicted', 471)] } as ObservationSolution;
-    expect(evidenceCounts(unmatched).map((row) => [row.evidenceClass, row.text])).toEqual([
-      ['observed', '31,371'],
-      ['predicted', '471'],
-    ]);
+    expect(evidenceCounts(unmatched).map((row) => [row.evidenceClass, row.text])).toEqual([['predicted', '471']]);
     expect(evidenceCounts({ ...calibrated, findings: [] })).toEqual([]);
     expect(evidenceCounts(undefined)).toEqual([]);
   });
@@ -201,81 +199,35 @@ describe("the iPhone record's warnings on screen (C13, UIUX-pointingwords-DECIDE
   });
 });
 
-// C14 (UIUX-countwords-DECIDED-BY-LEAD.md): the warning when a floor set a frame's noise (services/science/detector.py
-// NOISE_LIMIT_WORDS["noise_floor"]) shows its first sentence on screen; the second stays in the solution's record (C5)
-describe("the count warning's words on screen (C14)", () => {
-  const SCREEN =
-    "This photo's sky is so even that the smallest steps in its brightness can pass for points of light, so some of the points counted are those steps, not stars.";
-  const RECORD = "The detector takes one brightness step as the sky's noise, so the count's false rate is not controlled.";
+// C14 (UIUX-countwords-DECIDED-BY-LEAD.md) and C25 (UIUX-nearblackwords-READY.md), the count warnings (services/science/
+// detector.py NOISE_LIMIT_WORDS), and their clip forms (SCIENCE-INGEST's c25-words): since star-count-web-one
+// (UIUX-starcount-READY.md F5) no count of points is shown, so they leave the screen whole; the record keeps both sentences
+describe('the count warnings leave the screen (C14, C25; F5)', () => {
+  const EVEN = "This photo's sky is so even that the smallest steps in its brightness can pass for points of light, so some of the points counted are those steps, not stars.";
+  const EVEN_RECORD = "The detector takes one brightness step as the sky's noise, so the count's false rate is not controlled.";
+  const BLACK = "This photo's sky is so close to black that its faintest noise is cut off, so some of the points counted may be that noise, not stars.";
+  const BLACK_RECORD = "On such a sky the detector finds more points on pure noise than its stated rate, so the count's false rate is not controlled.";
+  const CLIP_EVEN = EVEN.replace("This photo's", "This clip's");
+  const CLIP_BLACK = BLACK.replace("This photo's", "This clip's");
+  const shown = (warnings: string[]) => {
+    const base = createSyntheticCalibratedSession();
+    const solution = { ...base.observationSolution, warnings } as ObservationSolution;
+    return { status: revealStatus({ ...base, observationSolution: solution }), solution };
+  };
 
-  it('shows the first sentence only of the noise-floor warning', () => {
-    expect(onScreenWarning(`${SCREEN} ${RECORD}`)).toBe(SCREEN);
-    expect(onScreenWarning(SCREEN)).toBe(SCREEN);
+  it('shows neither, whole or cut, lone or with its second sentence, for a photo or a clip', () => {
+    for (const warnings of [[`${EVEN} ${EVEN_RECORD}`], [EVEN], [`${BLACK} ${BLACK_RECORD}`], [BLACK], [`${CLIP_EVEN} ${EVEN_RECORD}`, `${CLIP_BLACK} ${BLACK_RECORD}`]]) {
+      const { status, solution } = shown(warnings);
+      expect(status.warnings).toEqual([]);
+      expect(solution.warnings).toEqual(warnings);
+    }
   });
 
-  it("leaves the near-black warning in the engine's old words, one sentence with no decided cut, whole", () => {
+  it("leaves a second sentence standing alone, and the engine's old near-black words, as they were: they open no count warning", () => {
     const nearBlack =
       "The photo's sky sits near its darkest value, where the black clip cuts the noise; on such a sky the detector finds more points on pure noise than its stated rate, so the count of detected points is points above the threshold on a frame whose false rate is not controlled.";
+    expect(shown([BLACK_RECORD, nearBlack]).status.warnings).toEqual([BLACK_RECORD, nearBlack]);
     expect(onScreenWarning(nearBlack)).toBe(nearBlack);
-  });
-
-  it("cuts the job's own warning as the reveal shows it", () => {
-    const base = createSyntheticCalibratedSession();
-    const solution = { ...base.observationSolution, warnings: [`${SCREEN} ${RECORD}`] } as ObservationSolution;
-    const session: ObservationSession = { ...base, observationSolution: solution };
-    expect(revealStatus(session).warnings).toContain(SCREEN);
-    expect(revealStatus(session).warnings.join(' ')).not.toContain(RECORD);
-  });
-});
-
-// C25 (UIUX-nearblackwords-READY.md): the near-black count warning (services/science/detector.py
-// NOISE_LIMIT_WORDS["near_black_clip"]) in C14's shape shows its first sentence on screen; the second stays in the record (C5)
-describe("the near-black count warning's words on screen (C25)", () => {
-  const SCREEN =
-    "This photo's sky is so close to black that its faintest noise is cut off, so some of the points counted may be that noise, not stars.";
-  const RECORD =
-    "On such a sky the detector finds more points on pure noise than its stated rate, so the count's false rate is not controlled.";
-
-  it('shows the first sentence only of the near-black warning, and keeps it whole when it stands alone', () => {
-    expect(onScreenWarning(`${SCREEN} ${RECORD}`)).toBe(SCREEN);
-    expect(onScreenWarning(SCREEN)).toBe(SCREEN);
-  });
-
-  it('leaves the second sentence whole when it stands alone, since only the first opens the cut', () => {
-    expect(onScreenWarning(RECORD)).toBe(RECORD);
-  });
-
-  it("cuts the job's own warning as the reveal shows it, the record keeping both sentences", () => {
-    const base = createSyntheticCalibratedSession();
-    const solution = { ...base.observationSolution, warnings: [`${SCREEN} ${RECORD}`] } as ObservationSolution;
-    const session: ObservationSession = { ...base, observationSolution: solution };
-    expect(revealStatus(session).warnings).toContain(SCREEN);
-    expect(revealStatus(session).warnings.join(' ')).not.toContain(RECORD);
-    expect(solution.warnings).toEqual([`${SCREEN} ${RECORD}`]);
-  });
-});
-
-// On a clip both count warnings open "This clip's sky" (SCIENCE-INGEST's c25-words, the ruled noun): the same cut
-describe("the count warnings' clip forms on screen (C14 and C25)", () => {
-  const EVEN = "This clip's sky is so even that the smallest steps in its brightness can pass for points of light, so some of the points counted are those steps, not stars.";
-  const EVEN_RECORD = "The detector takes one brightness step as the sky's noise, so the count's false rate is not controlled.";
-  const BLACK = "This clip's sky is so close to black that its faintest noise is cut off, so some of the points counted may be that noise, not stars.";
-  const BLACK_RECORD = "On such a sky the detector finds more points on pure noise than its stated rate, so the count's false rate is not controlled.";
-
-  it('shows the first sentence only of each, and keeps a lone first sentence whole', () => {
-    expect(onScreenWarning(`${EVEN} ${EVEN_RECORD}`)).toBe(EVEN);
-    expect(onScreenWarning(`${BLACK} ${BLACK_RECORD}`)).toBe(BLACK);
-    expect(onScreenWarning(EVEN)).toBe(EVEN);
-    expect(onScreenWarning(BLACK)).toBe(BLACK);
-  });
-
-  it("cuts a clip's own warnings as the reveal shows them, the record keeping both sentences", () => {
-    const base = createSyntheticCalibratedSession();
-    const warnings = [`${EVEN} ${EVEN_RECORD}`, `${BLACK} ${BLACK_RECORD}`];
-    const solution = { ...base.observationSolution, warnings } as ObservationSolution;
-    const session: ObservationSession = { ...base, observationSolution: solution };
-    expect(revealStatus(session).warnings).toEqual([EVEN, BLACK]);
-    expect(solution.warnings).toEqual(warnings);
   });
 });
 

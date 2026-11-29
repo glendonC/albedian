@@ -206,7 +206,7 @@ describe('the no-match reveal at phone width', () => {
     const screen = q('[data-testid="reveal-phone-scroll"]')!;
     const status = screen.querySelector('[data-testid="reveal-status"]')!;
     expect(status.className).toBe('reveal-status is-unmatched is-phone');
-    expect(status.querySelector('.reveal-phone-lead .reveal-status__lead')!.textContent).toBe('Found 31,371 points of light, but could not match them to stars for sure.');
+    expect(status.querySelector('.reveal-phone-lead .reveal-status__lead')!.textContent).toBe('The points of light could not be matched to stars.');
     const button = status.querySelector('.reveal-phone-go button.look-main') as HTMLButtonElement;
     expect(button.textContent).toBe('Show predicted sky');
     expect(button.className).toContain('look-size-phone');
@@ -387,13 +387,14 @@ describe('RevealPhoto at phone width', () => {
     expect(q('[data-testid="reveal-leader"]')).toBeNull();
   });
 
-  it('puts the catalog matched count large with its tag, then the observed and predicted counts with theirs', () => {
+  // star-count-web-one (UIUX-starcount-READY.md F1): no count of measured points, and no second row with nothing in it
+  it('puts the catalog matched count large with its tag, and no second row when no other class is counted', () => {
     show(calibrated());
     const big = q('.reveal-phone-counts__big')!;
     expect(big.querySelector('b')!.textContent).toMatch(/^\d/);
     expect(big.querySelector('.look-tag')!.getAttribute('data-evidence-class')).toBe('catalog_matched');
-    const more = all('.reveal-phone-counts__more > span.reveal-phone-counts__item').map((item) => item.querySelector('.look-tag')!.getAttribute('data-evidence-class'));
-    expect(more).toEqual(['observed']);
+    expect(q('.reveal-phone-counts__more')).toBeNull();
+    expect(q('.reveal-phone-counts [data-evidence-class="observed"]')).toBeNull();
     expect(q('.reveal-legend')).toBeNull();
   });
 

@@ -100,7 +100,7 @@ describe('the upload banners say the layer in plain words (REQ-SKY-6.1)', () => 
         const many = buildSessionFromIngestReceipt(receipt, { ...options, solution: unmatched(40) });
         expect(many.lastStatusBanner).toMatch(
           new RegExp(
-            `\\)\\. Found 40 points of light, but could not match them to stars for sure\\. You can open the sky predicted for your ${kind}'s time and place\\.$`
+            `\\)\\. The points of light could not be matched to stars\\. You can open the sky predicted for your ${kind}'s time and place\\.$`
           )
         );
         // Nothing is drawn over the photo until the person opens the predicted sky (verdict note b)
@@ -119,7 +119,7 @@ describe('the upload banners say the layer in plain words (REQ-SKY-6.1)', () => 
       );
       expect(told(true), `count ${n}`).toBe(
         `Loaded "synthetic-pose.mov" (${JOB_ID}, ${STAGES}). ${
-          n < 6 ? 'Too few points of light to match to stars.' : `Found ${n} points of light, but could not match them to stars for sure.`
+          n < 6 ? 'Too few points of light to match to stars.' : 'The points of light could not be matched to stars.'
         } You can open the sky predicted for your clip's time and place.`
       );
     }

@@ -128,16 +128,19 @@ const PhoneCounts: React.FC<{ counts: ReturnType<typeof evidenceCounts>; hidden?
           <EvidenceTag evidenceClass={row.evidenceClass} />
         </p>
       ))}
-    <p className="reveal-phone-counts__more">
-      {counts
-        .filter((row) => row.evidenceClass !== 'catalog_matched')
-        .map((row) => (
-          <span key={row.evidenceClass} className="reveal-phone-counts__item">
-            <b>{row.text}</b>
-            <EvidenceTag evidenceClass={row.evidenceClass} />
-          </span>
-        ))}
-    </p>
+    {/* star-count-web-one (UIUX-starcount-READY.md F1): the second row is not drawn when nothing is left in it */}
+    {counts.some((row) => row.evidenceClass !== 'catalog_matched') && (
+      <p className="reveal-phone-counts__more">
+        {counts
+          .filter((row) => row.evidenceClass !== 'catalog_matched')
+          .map((row) => (
+            <span key={row.evidenceClass} className="reveal-phone-counts__item">
+              <b>{row.text}</b>
+              <EvidenceTag evidenceClass={row.evidenceClass} />
+            </span>
+          ))}
+      </p>
+    )}
   </div>
 );
 

@@ -180,11 +180,12 @@ describe('RevealPhoto: the approved screen, word for word', () => {
     ]);
     expect(q('.reveal-status .look-tag')).toBeNull();
     expect(q('.reveal-legend__title')!.textContent).toBe('In this photo');
-    expect(all('.reveal-legend__row').map((row) => row.textContent)).toEqual(['3Observed', '3Catalog matched']);
-    expect(all('.reveal-legend__row .look-tag').map((tag) => tag.getAttribute('data-evidence-class'))).toEqual(['observed', 'catalog_matched']);
+    // star-count-web-one (UIUX-starcount-READY.md F1): the measured points are not counted, their row left out whole
+    expect(all('.reveal-legend__row').map((row) => row.textContent)).toEqual(['3Catalog matched']);
+    expect(all('.reveal-legend__row .look-tag').map((tag) => tag.getAttribute('data-evidence-class'))).toEqual(['catalog_matched']);
     const warnings = sample('plate_calibrated').warnings ?? [];
     expect(q('[data-testid="reveal-photo"]')!.textContent).toBe(
-      ['BetelgeuseRigelAldebaran', 'albedian', all('.reveal-status__line').map((l) => l.textContent).join(''), warnings.join(''), 'In this photo3Observed3Catalog matched'].join('')
+      ['BetelgeuseRigelAldebaran', 'albedian', all('.reveal-status__line').map((l) => l.textContent).join(''), warnings.join(''), 'In this photo3Catalog matched'].join('')
     );
   });
 
@@ -268,7 +269,7 @@ describe('RevealPhoto: a sky that is not matched to stars', () => {
       expect(mark.querySelector('path')).toBeNull();
     }
     expect(all('.reveal-mark__may-be-off')).toHaveLength(marks.length);
-    expect(all('.reveal-legend__row .look-tag').map((t) => t.getAttribute('data-evidence-class'))).toEqual(['observed', 'predicted']);
+    expect(all('.reveal-legend__row .look-tag').map((t) => t.getAttribute('data-evidence-class'))).toEqual(['predicted']);
   });
 
   it('keeps a picked predicted object drawn as predicted: the dashed amber ring, never the picked star\'s ticks and outer ring (verdict unit-1d)', () => {
@@ -309,7 +310,7 @@ describe('RevealPhoto: a sky that is not matched to stars', () => {
     const solution = { ...base, warnings: ['First warning.', 'Second warning.'], quality: { ...base.quality!, detectedCandidateCount: 31371 } } as ObservationSolution;
     show(poseSession(solution), { onShowPredictedSky });
     expect(q('.reveal-status')!.className).toBe('reveal-status is-unmatched');
-    expect(q('.reveal-status__lead')!.textContent).toBe('Found 31,371 points of light, but could not match them to stars for sure.');
+    expect(q('.reveal-status__lead')!.textContent).toBe('The points of light could not be matched to stars.');
     expect(q('.reveal-status__line')).toBeNull();
     expect(q('.reveal-status__warning')).toBeNull();
     const main = all('button.look-main');

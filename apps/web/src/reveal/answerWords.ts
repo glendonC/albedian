@@ -65,11 +65,14 @@ function sourceWords(statement: AnswerStatement, solution: ObservationSolution |
  * The small line under an answer, beside a statement's evidence tag, in the approved form "value unit · source"
  * (ask, approved 2026-11-12: "7.68 parsecs · Hipparcos 2007 parallax"; every other kind as C7 decides). None for a
  * text value, or where its source has no words; nothing is written that the statement and the row it names do not
- * carry.
+ * carry. The count of measured points is written as its source alone (star-count-web-one, the lead's line stamped 17:00
+ * on 29 Nov, UIUX-starcount-READY.md): most measured points are glow and noise, so its number read as stars; an answer
+ * still carries the statement it rests on, with its Observed tag, and its line names where it comes from.
  */
 export function statementLine(statement: AnswerStatement, solution: ObservationSolution | undefined): string | null {
   if (statement.value.kind !== 'number') return null;
   const source = sourceWords(statement, solution);
   if (source === null) return null;
+  if (statement.quantity === 'detected_source_count') return source;
   return `${valueWords(statement.value.amount, statement.value.unit)} · ${source}`;
 }
