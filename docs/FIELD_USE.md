@@ -45,9 +45,13 @@ pnpm field
 - Open that address on the laptop. The laptop is the full experience.
 - Stop all three with Ctrl+C [tested]. If one stops on its own, the others stop too [inference from code].
 - If a port is taken, it says so and starts nothing [inference from code]. It waits for the API for as long as the
-  API's process runs, with no fixed end: from 5 seconds on it says `Starting the API. A first start prepares Python
-  and takes longer:` and the time passed (`37 s`, then `1 min 5 s`) [tested]. A first start on a fresh clone took 109 seconds under load
-  (SUBMISSION, 27 November); a later start answers in about 2 seconds.
+  API's process runs, with no fixed end, and also while the API makes the sample night at that start, so the first
+  page opened at `Albedian is ready` has Try a sample night [tested]: from 5 seconds on it says `Starting the API. A first start prepares Python
+  and takes longer:` and the time passed (`37 s`, then `1 min 5 s`) [tested], and once the API answers but is still
+  making the sample night, `Preparing the sample night. Each version of Albedian makes it once:` on the same clock
+  [tested], for at most 7 minutes, the solve job's own time limit; past it the start is ready with Upload alone
+  [tested], and a page opened once the sample is made has Try a sample night [inference]. A first start on a fresh clone took 109 seconds under load (SUBMISSION, 27 November); a later start
+  answers in about 2 seconds.
 - To keep the laptop awake while it runs, start it as `caffeinate -i pnpm field` (macOS) [inference: closing
   the lid still sleeps it].
 - Other ports: `pnpm field --api-port 8100 --web-port 5180 --music-port 5299`.

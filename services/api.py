@@ -44,7 +44,7 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
@@ -486,10 +486,15 @@ health_router = APIRouter()
 
 
 @health_router.get("/api/health")
-def get_health() -> dict[str, Any]:
+def get_health(request: Request) -> dict[str, Any]:
     """Return service health and pinned catalog summary."""
+    # sample-ready-at-start-one: "starting" while the step this server started at its own start is still making the
+    # sample night, "ok" once it has ended (made, kept or not made: nothing more comes of it) or when none was started.
+    # The field start waits for ok, so the first page a person opens at its ready line has the sample. The status code
+    # and every other field stay the same, so the phone's check of the laptop answers the same throughout
+    step = getattr(request.app.state, "sample_step", None)
     return {
-        "status": "ok",
+        "status": "starting" if step is not None and step.poll() is None else "ok",
         "service": "albedian-observation-media-runtime",
         "version": "0.2.0",
         "catalogStarCount": len(PINNED_CATALOG_STARS),
@@ -532,6 +537,8 @@ def create_app(
         from services.samples import make as samples_make
 
         making = samples_make.start_making_samples()
+        # The health route reads it: starting while it runs
+        started.state.sample_step = making
         try:
             yield
         finally:

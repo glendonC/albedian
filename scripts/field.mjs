@@ -130,6 +130,8 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
       // or place there, now or later, would put it on the screen
       args: ['run', 'uvicorn', 'services.api:app', '--host', API_HOST, '--port', String(apiPort), '--no-access-log'],
       env: apiEnv,
+      // Its output comes through this script (startStep), so the waiting line is cleared before each piece of it
+      stdio: ['inherit', 'pipe', 'pipe'],
     },
     web: {
       command: 'pnpm',
@@ -152,9 +154,11 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
         ALBEDIAN_MUSIC_TARGET: `http://${API_HOST}:${musicPort}`,
         VITE_ALBEDIAN_MUSIC_SOURCES: MUSIC_BASE,
       },
+      // Straight to the terminal: no pipe of its own that this script would have to drain
+      stdio: 'inherit',
     },
     // serveSources.mjs binds 127.0.0.1 itself; only the web app's /music-sources/ proxy reaches it
-    music: { command: process.execPath, args: [MUSIC_SERVER, '--port', String(musicPort)], env: { ...env } },
+    music: { command: process.execPath, args: [MUSIC_SERVER, '--port', String(musicPort)], env: { ...env }, stdio: 'inherit' },
     healthUrl: `http://${API_HOST}:${apiPort}/api/health`,
     laptopUrl: `http://localhost:${webPort}`,
     phoneUrl,
@@ -183,6 +187,12 @@ function portIsFree(port, host) {
 export const WAIT_LINE_AFTER_MS = 5_000;
 /** Seconds between the line's copies when the output is not a terminal, where it cannot be redrawn in place. */
 const WAIT_LINE_EVERY_S = 10;
+/**
+ * The longest the start waits for the sample night once the API answers: the solve job's own time limit
+ * (SOLVE_JOB_TIME_LIMIT_SEC in services/ingest/jobs.py, which field.test.mjs holds equal), since the make's fetch of
+ * the photo may take far longer (AUDIT-C's N1 on sample-ready-at-start-one, DECIDED-BY-LEAD 29 Nov 16:45).
+ */
+export const SAMPLE_WAIT_BOUND_MS = 420_000;
 
 /**
  * The one line shown while the API has not answered (field-cold-start-one; UIUX-phone-code-READY.md Q7, DECIDED-BY-LEAD
@@ -190,16 +200,31 @@ const WAIT_LINE_EVERY_S = 10;
  * plain Node script cannot import, so field.test.mjs holds the two equal.
  */
 export function waitingLine(seconds) {
+  return `Starting the API. A first start prepares Python and takes longer: ${passedWords(seconds)}`;
+}
+
+/**
+ * The line that takes Q7's place while the API answers but is still making the sample night (sample-ready-at-start-one;
+ * UIUX-phone-code-READY.md Q7a, DECIDED-BY-LEAD 29 Nov 07:30), on Q7's own clock and by its rules.
+ */
+export function sampleWaitingLine(seconds) {
+  return `Preparing the sample night. Each version of Albedian makes it once: ${passedWords(seconds)}`;
+}
+
+function passedWords(seconds) {
   const s = Math.max(0, Math.floor(seconds));
-  const passed = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
-  return `Starting the API. A first start prepares Python and takes longer: ${passed}`;
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 /**
  * Waits for the API's health route for as long as the API's process lives and no one pressed Ctrl+C (`isStopped`):
  * no fixed end, which a slow first import outran (109 s under load on a fresh clone against a 90 s wait, SUBMISSION's
  * cold-start note). Each try has its own 2 s bound. From WAIT_LINE_AFTER_MS on, `onWaiting` hears each whole second
- * passed, once. True once the route answers ok; false once stopped, whose reason the exit handler has already said.
+ * passed, once, with the wait it is in: 'api' until the route answers ok, 'sample' while it answers that the server is
+ * still starting (making the sample night, Q7a), heard again at once in the second the wait changes. True once the route answers ok with the status ok, which the server gives only once the sample night
+ * it makes at its own start has been made (sample-ready-at-start-one: until then it says starting, and a page opened
+ * at the ready line had Upload alone), or once it has said starting for SAMPLE_WAIT_BOUND_MS; false once stopped,
+ * whose reason the exit handler has already said.
  */
 export async function waitForApi({
   healthUrl,
@@ -211,19 +236,30 @@ export async function waitForApi({
 }) {
   const started = now();
   let told = -1;
+  let toldKind = null;
+  let sampleSince = null;
   while (!isStopped()) {
+    let kind = 'api';
     try {
       const res = await get(healthUrl, { signal: AbortSignal.timeout(2_000) });
-      if (res.ok) return true;
+      const status = res.ok ? (await res.json())?.status : undefined;
+      if (status === 'ok') return true;
+      if (status === 'starting') {
+        kind = 'sample';
+        sampleSince ??= now();
+        // Past the bound the API still answers: ready as before the sample's wait, with Upload alone until it is made
+        if (now() - sampleSince >= SAMPLE_WAIT_BOUND_MS) return true;
+      }
     } catch {
       // not up yet
     }
     if (isStopped()) break;
     const passed = now() - started;
     const seconds = Math.floor(passed / 1000);
-    if (passed >= WAIT_LINE_AFTER_MS && seconds !== told) {
+    if (passed >= WAIT_LINE_AFTER_MS && (seconds !== told || kind !== toldKind)) {
       told = seconds;
-      onWaiting(seconds);
+      toldKind = kind;
+      onWaiting(seconds, kind);
     }
     await sleep(500);
   }
@@ -231,20 +267,24 @@ export async function waitForApi({
 }
 
 /**
- * The waiting line on `out`: on a terminal one line redrawn in place as its seconds count, cleared for the API's own
- * output and ended once; elsewhere a whole line every WAIT_LINE_EVERY_S seconds, with nothing to clear.
+ * The waiting line on `out`, the API's or the sample night's (`kind`): on a terminal one line redrawn in place as its
+ * seconds count, cleared for the API's own output and ended once; elsewhere a whole line every WAIT_LINE_EVERY_S
+ * seconds, and at once when the sample night's line takes the API's place, with nothing to clear.
  */
 export function waitingReporter(out = process.stdout) {
   let open = false;
   let written = null;
+  let writtenKind = null;
   return {
-    show(seconds) {
+    show(seconds, kind = 'api') {
+      const line = kind === 'sample' ? sampleWaitingLine(seconds) : waitingLine(seconds);
       if (out.isTTY) {
-        out.write(`\r\x1b[K${waitingLine(seconds)}`);
+        out.write(`\r\x1b[K${line}`);
         open = true;
-      } else if (written === null || seconds - written >= WAIT_LINE_EVERY_S) {
-        out.write(`${waitingLine(seconds)}\n`);
+      } else if (written === null || kind !== writtenKind || seconds - written >= WAIT_LINE_EVERY_S) {
+        out.write(`${line}\n`);
         written = seconds;
+        writtenKind = kind;
       }
     },
     clear() {
@@ -258,6 +298,16 @@ export function waitingReporter(out = process.stdout) {
       open = false;
     },
   };
+}
+
+/**
+ * Starts one step of the plan from `cwd` with its own output (`step.stdio`), and passes a piped one through to this
+ * terminal by `reporter`: only the API's (AUDIT-C on field-cold-start-one: an undrained pipe could stall a server).
+ */
+export function startStep(step, cwd, reporter, { spawn: start = spawn, out = process.stdout, err = process.stderr } = {}) {
+  const child = start(step.command, step.args, { cwd, env: step.env, stdio: step.stdio });
+  if (step.stdio !== 'inherit') passOutputThrough(child, reporter, out, err);
+  return child;
 }
 
 /** Passes a child's output through to this terminal, clearing the waiting line before each piece of it. */
@@ -399,10 +449,7 @@ async function main() {
     ['music sources server', plan.music],
     ['web app', plan.web],
   ]) {
-    // The API's output comes through here, so the waiting line is cleared before each piece of it
-    const piped = step === plan.api;
-    const child = spawn(step.command, step.args, { cwd: REPO_ROOT, env: step.env, stdio: piped ? ['inherit', 'pipe', 'pipe'] : 'inherit' });
-    if (piped) passOutputThrough(child, waiting);
+    const child = startStep(step, REPO_ROOT, waiting);
     child.on('error', (error) => {
       waiting.end();
       console.error(`Could not start the ${name} (${step.command}): ${error.message}`);

@@ -8,6 +8,7 @@ import {
   DEFAULT_ORIGINS,
   MUSIC_BASE,
   MUSIC_PORT,
+  SAMPLE_WAIT_BOUND_MS,
   SCAN_LINE,
   WAIT_LINE_AFTER_MS,
   WEB_PORT,
@@ -18,6 +19,8 @@ import {
   readyLines,
   runBuild,
   passOutputThrough,
+  sampleWaitingLine,
+  startStep,
   terminalQrLines,
   waitForApi,
   waitingLine,
@@ -330,9 +333,16 @@ describe('waiting for the API', () => {
     return { now: () => t, sleep: async (ms) => { t += ms; } };
   }
   const HEALTH = 'http://127.0.0.1:8183/api/health';
+  /** A stream that keeps what is written to it. */
+  function stream(isTTY) {
+    const written = [];
+    return { isTTY, written, write: (text) => { written.push(text); return true; } };
+  }
+  /** The health route's answer as services/api.py gives it: 200 and the status the server is in. */
+  const answer = (status, ok = true) => ({ ok, json: async () => ({ status, service: 'albedian-observation-media-runtime' }) });
   const refusedUntil = (time, ms) => async () => {
     if (time.now() < ms) throw new Error('connection refused');
-    return { ok: true };
+    return answer('ok');
   };
 
   it('waits past any fixed time while the API process lives, until the health route answers', async () => {
@@ -402,10 +412,138 @@ describe('waiting for the API', () => {
     const time = clock();
     const signals = [];
     const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => false, now: time.now, sleep: time.sleep, onWaiting: () => {},
-      fetch: async (url, init) => { expect(url).toBe(HEALTH); signals.push(init?.signal); return { ok: time.now() >= 10_000 }; } });
+      fetch: async (url, init) => { expect(url).toBe(HEALTH); signals.push(init?.signal); return answer('ok', time.now() >= 10_000); } });
     expect(answered).toBe(true);
     expect(time.now()).toBeGreaterThanOrEqual(10_000);
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+
+  // sample-ready-at-start-one: the API answers within seconds of its start, but the sample night it makes at that start
+  // takes about 12 s more on a clean clone (UIUX's first minute on main f0b4a8047), and a page opened at the ready line
+  // before it showed Upload alone. The route says starting until that make has ended, and the start waits for ok.
+  it('waits while the health route says the server is still starting, the line counting on, and is ready at ok', async () => {
+    const time = clock();
+    const seconds = [];
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => false, now: time.now, sleep: time.sleep,
+      onWaiting: (s) => seconds.push(s),
+      fetch: async () => {
+        if (time.now() < 2_000) throw new Error('connection refused');
+        return answer(time.now() < 40_000 ? 'starting' : 'ok');
+      } });
+    expect(answered).toBe(true);
+    expect(time.now()).toBeGreaterThanOrEqual(40_000);
+    expect(time.now()).toBeLessThan(41_000);
+    expect(seconds[0]).toBe(5);
+    expect(seconds.at(-1)).toBe(39);
+  });
+
+  // Q7a (UIUX-phone-code-READY.md, DECIDED-BY-LEAD 29 Nov 07:30): while the API answers but is still making the sample
+  // night, Q7's line gives way to the sample's, on Q7's own clock from the field start, which never starts again
+  it('says which wait it is in: the API\'s until it answers, the sample night\'s while it says starting, one clock', async () => {
+    const time = clock();
+    const heard = [];
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => false, now: time.now, sleep: time.sleep,
+      onWaiting: (s, kind) => heard.push([s, kind]),
+      fetch: async () => {
+        if (time.now() < 12_200) throw new Error('connection refused');
+        return answer(time.now() < 30_000 ? 'starting' : 'ok');
+      } });
+    expect(answered).toBe(true);
+    const kinds = heard.map(([, kind]) => kind);
+    expect(heard[0]).toEqual([5, 'api']);
+    expect(heard.filter(([, kind]) => kind === 'api').at(-1)).toEqual([12, 'api']);
+    // The change is said at once, in the same second, and the clock carries on from there
+    expect(heard[kinds.indexOf('sample')]).toEqual([12, 'sample']);
+    expect(kinds.slice(kinds.indexOf('sample')).every((kind) => kind === 'sample')).toBe(true);
+    expect(heard.at(-1)).toEqual([29, 'sample']);
+    expect(heard.map(([s]) => s)).toEqual([...heard.map(([s]) => s)].sort((a, b) => a - b));
+    // Each second once for each kind it was in
+    expect(new Set(heard.map(([s, kind]) => `${s} ${kind}`)).size).toBe(heard.length);
+  });
+
+  // AUDIT-C's N1 on sample-ready-at-start-one, DECIDED-BY-LEAD 29 Nov 16:45: the make has an end but a loose one (the
+  // photo's fetch may take 7200 s), so the sample's wait ends at the solve job's own time limit, counted from the first
+  // starting answer, and the start is ready as it was before the wait was added: Upload alone until the make ends
+  it('ends the sample night\'s wait at the solve job\'s own time limit and is ready, the route still saying starting', async () => {
+    const time = clock();
+    const heard = [];
+    const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => time.now() >= 1_000_000,
+      now: time.now, sleep: time.sleep, onWaiting: (s, kind) => heard.push([s, kind]),
+      fetch: async () => {
+        if (time.now() < 3_000) throw new Error('connection refused');
+        return answer('starting');
+      } });
+    expect(answered).toBe(true);
+    expect(time.now()).toBe(3_000 + SAMPLE_WAIT_BOUND_MS);
+    expect(heard.at(-1)).toEqual([(3_000 + SAMPLE_WAIT_BOUND_MS) / 1000 - 1, 'sample']);
+  });
+
+  it('waits for the API itself with no such end, and holds the sample\'s bound to services/ingest/jobs.py', async () => {
+    const time = clock();
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => false, fetch: refusedUntil(time, 3 * SAMPLE_WAIT_BOUND_MS),
+      now: time.now, sleep: time.sleep, onWaiting: () => {} })).toBe(true);
+    expect(time.now()).toBe(3 * SAMPLE_WAIT_BOUND_MS);
+    const jobs = fs.readFileSync(path.join(REPO_ROOT, 'services', 'ingest', 'jobs.py'), 'utf8');
+    const limit = /^SOLVE_JOB_TIME_LIMIT_SEC = ([0-9.]+)$/m.exec(jobs);
+    expect(limit).not.toBeNull();
+    expect(SAMPLE_WAIT_BOUND_MS).toBe(Number(limit[1]) * 1000);
+  });
+
+  it('says nothing of the sample night for a start whose sample is made within the grace', async () => {
+    const time = clock();
+    const heard = [];
+    expect(await waitForApi({ healthUrl: HEALTH, isStopped: () => false, now: time.now, sleep: time.sleep,
+      onWaiting: (s, kind) => heard.push([s, kind]),
+      fetch: async () => answer(time.now() < 4_000 ? 'starting' : 'ok') })).toBe(true);
+    expect(heard).toEqual([]);
+  });
+
+  it('counts only the status starting as the sample night\'s wait; any other answer is the API\'s', async () => {
+    for (const reply of [answer('STARTING'), answer(undefined), answer('starting', false), { ok: true, json: async () => 'starting' }]) {
+      const time = clock();
+      const kinds = new Set();
+      await waitForApi({ healthUrl: HEALTH, isStopped: () => time.now() >= 8_000, now: time.now, sleep: time.sleep,
+        onWaiting: (s, kind) => kinds.add(kind), fetch: async () => reply });
+      expect([...kinds]).toEqual(['api']);
+    }
+  });
+
+  it('says the sample night is being prepared once for each version, with the time passed (Q7a)', () => {
+    expect(sampleWaitingLine(37)).toBe('Preparing the sample night. Each version of Albedian makes it once: 37 s');
+    expect(sampleWaitingLine(65)).toBe('Preparing the sample night. Each version of Albedian makes it once: 1 min 5 s');
+    expect(sampleWaitingLine(59.9)).toBe('Preparing the sample night. Each version of Albedian makes it once: 59 s');
+    for (let s = 0; s <= 3_700; s++) expect(sampleWaitingLine(s), String(s)).toBe(`Preparing the sample night. Each version of Albedian makes it once: ${elapsedWords(s)}`);
+  });
+
+  it('on a terminal the sample night\'s line takes the API\'s place in the same line', () => {
+    const out = stream(true);
+    const report = waitingReporter(out);
+    report.show(11, 'api');
+    report.show(12, 'api');
+    report.show(12, 'sample');
+    report.show(13, 'sample');
+    report.end();
+    expect(out.written).toEqual([`\r\x1b[K${waitingLine(11)}`, `\r\x1b[K${waitingLine(12)}`,
+      `\r\x1b[K${sampleWaitingLine(12)}`, `\r\x1b[K${sampleWaitingLine(13)}`, '\n']);
+  });
+
+  it('when the output is not a terminal writes the sample night\'s line at the change, then every ten seconds', () => {
+    const out = stream(false);
+    const report = waitingReporter(out);
+    for (let s = 5; s <= 12; s++) report.show(s, 'api');
+    for (let s = 12; s <= 33; s++) report.show(s, 'sample');
+    expect(out.written).toEqual([`${waitingLine(5)}\n`, `${sampleWaitingLine(12)}\n`, `${sampleWaitingLine(22)}\n`,
+      `${sampleWaitingLine(32)}\n`]);
+  });
+
+  it('counts an answer whose status is not ok, or that is not the route\'s JSON, as no answer yet', async () => {
+    for (const reply of [answer('starting'), answer(undefined), { ok: true, json: async () => { throw new SyntaxError('not JSON'); } },
+      { ok: true, json: async () => null }, { ok: true, json: async () => 'ok' }, { ok: true, json: async () => ({ status: 'OK' }) }]) {
+      const time = clock();
+      const answered = await waitForApi({ healthUrl: HEALTH, isStopped: () => time.now() >= 30_000, now: time.now,
+        sleep: time.sleep, onWaiting: () => {}, fetch: async () => reply });
+      expect(answered).toBe(false);
+    }
   });
 
   it('bounds each try at two seconds', async () => {
@@ -431,12 +569,6 @@ describe('waiting for the API', () => {
   it("writes the time passed in the app's own words (C19 item 1, apps/web/src/reveal/elapsedRows.ts)", () => {
     for (let s = 0; s <= 3_700; s++) expect(waitingLine(s), String(s)).toBe(`Starting the API. A first start prepares Python and takes longer: ${elapsedWords(s)}`);
   });
-
-  /** A stream that keeps what is written to it. */
-  function stream(isTTY) {
-    const written = [];
-    return { isTTY, written, write: (text) => { written.push(text); return true; } };
-  }
 
   it('on a terminal keeps the line in place, its seconds counting, and ends it once', () => {
     const out = stream(true);
@@ -500,5 +632,39 @@ describe('waiting for the API', () => {
 
   it("keeps the API's own output unbuffered, as it is when it writes to the terminal", () => {
     expect(fieldPlan({ lan: false, env: {} }).api.env.PYTHONUNBUFFERED).toBe('1');
+  });
+});
+
+// AUDIT-C's proposed test on field-cold-start-one (.lead/kiro/verdicts/field-cold-start-one.md, its surviving mutant
+// C1): only the API's output comes through this script, which clears the waiting line before each piece of it; the
+// web app and the music server write straight to the terminal, so no pipe of theirs can fill and stall them.
+describe('whose output the field start reads', () => {
+  it('plans a pipe for the API\'s stdout and stderr and the terminal itself for the other two, with --lan or not', () => {
+    for (const plan of [fieldPlan({ lan: false, env: {} }), fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {} })]) {
+      expect(plan.api.stdio).toEqual(['inherit', 'pipe', 'pipe']);
+      expect(plan.web.stdio).toBe('inherit');
+      expect(plan.music.stdio).toBe('inherit');
+    }
+  });
+
+  it('starts each step with its planned output and passes only a piped one through', () => {
+    const plan = fieldPlan({ lan: false, env: {} });
+    for (const step of [plan.api, plan.web, plan.music]) {
+      const calls = [];
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      const cleared = [];
+      const out = { write: (chunk) => calls.push(['out', String(chunk)]) };
+      const started = startStep(step, '/repo', { clear: () => cleared.push(true) }, {
+        spawn: (command, args, options) => { calls.push(['spawn', command, args, options.cwd, options.env, options.stdio]); return child; },
+        out, err: out,
+      });
+      expect(started).toBe(child);
+      expect(calls[0]).toEqual(['spawn', step.command, step.args, '/repo', step.env, step.stdio]);
+      child.stdout.emit('data', 'a line\n');
+      expect(calls.length > 1).toBe(step === plan.api);
+      expect(cleared.length).toBe(step === plan.api ? 1 : 0);
+    }
   });
 });
