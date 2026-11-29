@@ -26,7 +26,7 @@ Albedian is an observation-centered media restoration and 3D astronomy app built
 4. **Real sky.** For a photo whose solution passed the check, Real sky shows it inside ESO's Milky Way panorama (`apps/web/src/reveal/RealSkyLayer.tsx`).
 5. **3D.** Go there on a star's card flies to a *Catalog matched* star that has a catalog distance, or, from the predicted sky, to a *Predicted* star a catalog names, which stays *Predicted* (`flightRefusal` in `packages/contracts/src/astronomy.ts`); the flight is among the other stars at their Bailer-Jones (2021) or Hipparcos 2007 distances, all tagged *Simulated*. Your view puts the camera behind models of 41 spacecraft and suits from NASA's 3D Resources, each credited as its own page credits it (`apps/web/public/models/hangar/`, `apps/web/public/models/PROVENANCE.json`, `apps/web/src/spatial/flight/crafts.ts`); Your photo's view and Fly on your own are beside it. Back to Moment, or Esc, returns to the view you left (`apps/web/src/components/SpatialObservatoryViewport.tsx`).
 6. **Sound.** The Sound control plays an adaptive soundtrack of three pieces that changes with the moment (arriving, travel, a star's card, the reveal); the stars on screen play its data notes and everything else is composed (`apps/web/src/audio/music/soundtrack.ts`, `apps/web/src/audio/music/soundtrackMoment.ts`).
-7. **iPhone companion.** `apps/ios` aims with a predicted overlay, takes the photo exactly as the camera wrote it, records where the phone pointed as a hint, never as evidence, and sends both to the laptop over the local network ([`apps/ios/README.md`](apps/ios/README.md); `pnpm field --lan`).
+7. **iPhone companion.** `apps/ios` is written to aim with a predicted overlay, take the photo exactly as the camera wrote it, record where the phone pointed as a hint, never as evidence, and send both to the laptop over the local network ([`apps/ios/README.md`](apps/ios/README.md); `pnpm field --lan`). It was built and tested in the iOS Simulator against the laptop's service; it has not been run on an iPhone. The simulator has no camera or motion sensors, so capture and pointing were exercised with stand-ins, while connecting, sending, solving and the result ran for real.
 
 ---
 
@@ -91,7 +91,7 @@ The roadmap as it stood on 9 November is [`docs/ROADMAP.md`](docs/ROADMAP.md); h
 ## Quick Start
 
 ### 1. What You Need
-Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2. Built and walked on macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26 ([`apps/ios/README.md`](apps/ios/README.md)).
+Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2. Built and walked on macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26, and has been tested only in the iOS Simulator, not on an iPhone ([`apps/ios/README.md`](apps/ios/README.md)).
 
 ### 2. Install and Start
 ```bash
