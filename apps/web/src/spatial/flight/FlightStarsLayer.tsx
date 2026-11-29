@@ -6,9 +6,9 @@ import { STAR_CATALOG_BASE_URL } from '../catalogStars/field/fieldTypes.js';
 import { catalogStarTint } from '../catalogStars/catalogStarTint.js';
 import { usesBMinusV, type CatalogStarCoreTile } from '../catalogStars/tileCodec.js';
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
-import { FLIGHT_DRAW_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
+import { FLIGHT_DRAW_LIMIT_MAG, FLIGHT_LOAD_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
 import { ARRIVAL_BLOOM_FRAGMENT, ARRIVAL_BLOOM_VERTEX, FLIGHT_STAR_FRAGMENT, FLIGHT_STAR_VERTEX, flightStarUniforms } from './flightStarShader.js';
-import { arrivalBloomOf, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
+import { ROW_MATCH_RAD, arrivalBloomOf, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
 import type * as THREE from 'three';
 import { FlightCraftLayer, prepareCraftSky, type CraftRenderer } from './FlightCraftLayer.js';
 import { lightCandidateOfFinding, withDrawnStarColour, type LightCandidate } from './craftLight.js';
@@ -43,6 +43,11 @@ type LayerState = 'loading' | 'drawn' | 'failed' | 'unavailable';
 export interface FlightTileSource {
   setView(view: CatalogStarView): void;
   dispose(): void;
+  /**
+   * star-row-in-time-one: the tiles a small view overlaps, fetched ahead of the view's queue and given to `onTile` as
+   * they come; settles when all are in. A source without it has given every tile it holds once it has opened.
+   */
+  loadFirst?(view: CatalogStarView): Promise<unknown>;
 }
 
 export type OpenFlightTiles = (onTile: (tile: CatalogStarCoreTile) => void) => Promise<FlightTileSource>;
@@ -170,6 +175,26 @@ function tileTints(tile: CatalogStarCoreTile): Float32Array {
 }
 
 const keyOfReference = (r: Vec3) => r.join(',');
+
+/** A star flown to on its bare place, its light not known: no catalog row has been found for it (nearStarOf). */
+const bareStar = (s: NearStar | null): boolean => s !== null && !Number.isFinite(s.magnitude);
+
+/**
+ * star-row-in-time-one version two (the lead's answer of 16:45 on 29 Nov, on AUDIT-D's verdict): the longest a flight's
+ * pace waits on the star's row, seconds, held at its rest or steered; then the row's request is given up and the flight
+ * takes a failed request's path, the place flown to (a floor of 1 AU), while the tiles still come in the view's queue,
+ * so a row that comes later is still taken up. [inference] Eight times the slowest row seen on this laptop's own
+ * service (0.25 s on the dev server; the built page has it by the hand-over), and short enough that a row coming
+ * within about the next six seconds still finds the camera outside its own floor (the approach to 1 AU from a light
+ * year passes a Rigel-like star's floor of 224 au about halfway in).
+ */
+export const STAR_ROW_WAIT_S = 2;
+
+/** star-row-in-time-one: the small view round the place flown to that holds every tile its own row could be in. */
+export function rowViewOf(referencePc: Vec3): CatalogStarView | null {
+  const d = Math.hypot(referencePc[0], referencePc[1], referencePc[2]);
+  return d > 0 ? { centerIcrs: [referencePc[0] / d, referencePc[1] / d, referencePc[2] / d], radiusRad: ROW_MATCH_RAD, limitingMagnitude: FLIGHT_LOAD_LIMIT_MAG } : null;
+}
 
 /** The camera while the person steers: where it stands and its axes, its speed, and the chase camera's look. */
 type SteerNow = SteerState & { chase: WcsCameraRows };
@@ -463,12 +488,18 @@ export const FlightStarsLayer: React.FC<{
   const tau = useRef(NEAR_STAR_TAU_S);
   const autopilotRef = useRef(autopilot);
   autopilotRef.current = autopilot;
-  /** The approach's pace taken from where the camera stands (when `fresh`), and its set speed raised so it never holds it back. */
-  const pacePaced = (positionPc: Vec3, star: NearStar, fresh: boolean) => {
+  /**
+   * The approach's pace taken from where the camera stands (when `fresh`), and its set speed raised so it never holds it
+   * back (when `raise`: not under a person's hands, whose set speed is theirs).
+   */
+  const pacePaced = (positionPc: Vec3, star: NearStar, fresh: boolean, raise = true) => {
     const d = Math.hypot(positionPc[0] - star.positionPc[0], positionPc[1] - star.positionPc[1], positionPc[2] - star.positionPc[2]);
     if (fresh) tau.current = approachTauS(d, nearStarFloorPc(star));
-    if (autopilotRef.current) setSpeed.current = Math.max(STEER_START_SPEED_PC_S, d / tau.current);
+    if (autopilotRef.current && raise) setSpeed.current = Math.max(STEER_START_SPEED_PC_S, d / tau.current);
   };
+  // star-row-in-time-one (the lead's order of 29 Nov; LOOK's goflight-check-one.md section 1): whether the tiles that
+  // could hold the star flown to's own row are all in (askRow, below), so a star still on its bare place has no row
+  const rowKnown = useRef(false);
   const freeRef = useRef(freeFlight);
   freeRef.current = freeFlight;
   // phone-star-open-one: the photo's frame on the window while steering (heldStar.ts): the arrival's own shift at the
@@ -523,7 +554,13 @@ export const FlightStarsLayer: React.FC<{
     // the floor GO_THERE_APPROACH_S after its rest, whatever the star, for the whole flight (the steering taken or given
     // back keeps it), its set speed never holding the pace back; the steering's own 2.5 s pace otherwise
     tau.current = NEAR_STAR_TAU_S;
-    if (autopilotRef.current && pacedStar.current) pacePaced(start.positionPc, pacedStar.current, true);
+    // star-row-in-time-one: the approach never flies on a bare place while its row may yet come. Its pace is taken once
+    // the row is in hand (taken up in the loop whenever it comes, steering or not) or its tiles are in with none for it
+    // (the record's "else the place flown to", a floor of 1 AU); until then a flight flying on its own holds at its rest
+    let paceTaken = !(bareStar(pacedStar.current) && !rowKnown.current);
+    // (version two: how long this flight's pace has waited on the row, held at its rest or steered)
+    let waitedS = 0;
+    if (autopilotRef.current && pacedStar.current && paceTaken) pacePaced(start.positionPc, pacedStar.current, true);
     let handover = startHandover(start, pacedStar.current);
     // phone-orbit-one: the up the orbit goes round across, taken anew as each drag begins (below)
     orbitUp.current = [start.rows.y[0], start.rows.y[1], start.rows.y[2]];
@@ -562,6 +599,26 @@ export const FlightStarsLayer: React.FC<{
         taken.current = false;
       }
       wasSteering = steeringNow;
+      // star-row-in-time-one: the row taken up whenever it comes, with the turn to its own direction and the approach's
+      // pace from where the camera stands; with none, the pace taken once its tiles are in; version two: or once it has
+      // waited STAR_ROW_WAIT_S, the row's request given up as a failed one is (a row it brings later still taken up)
+      if (waitedS >= STAR_ROW_WAIT_S) rowKnown.current = true;
+      const flownTo = pacedStar.current;
+      if (was && flownTo && !freeRef.current && bareStar(flownTo)) {
+        const row = arrivalRef.current;
+        if (row) {
+          pacedStar.current = row;
+          handover = startHandover({ positionPc: was.positionPc, rows: was.rows }, row);
+          if (autopilotRef.current) pacePaced(was.positionPc, row, true, !steeringNow);
+          paceTaken = true;
+        } else if (!paceTaken && rowKnown.current) {
+          if (autopilotRef.current) pacePaced(was.positionPc, flownTo, true, !steeringNow);
+          paceTaken = true;
+        }
+      }
+      layerEl.current?.setAttribute('data-row', !pacedStar.current ? 'no star' : !bareStar(pacedStar.current) ? 'row' : paceTaken ? 'none' : 'waiting');
+      const holding = !paceTaken && autopilotRef.current && !steeringNow && !taken.current;
+      if (!paceTaken) waitedS += dt;
       loopNow.current = now;
       const hand = hands.current.frame(dt);
       const { input, speedDirection } = hand;
@@ -599,7 +656,7 @@ export const FlightStarsLayer: React.FC<{
           const yawRad = floorWeight.current * floorOrbitRadPerS(viewportWidthPx, pxPerRad) * dt;
           ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, 0));
         }
-        const next = nearStarStep({ positionPc: from, rows }, setSpeed.current, star ? keys : input, dt, star, tau.current);
+        const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keys : input, dt, star, tau.current);
         layerEl.current?.setAttribute('data-near', `${next.distancePc.toExponential(9)} ${next.floorPc.toExponential(9)} ${next.pacedPcPerS.toExponential(9)} ${setSpeed.current.toExponential(9)}`);
         atFloor.current = star !== null && next.distancePc <= next.floorPc * HOVER_WITHIN_FLOORS;
         // go-there-through-one: while it flies on its own the layer says so, and when it stands at the floor
@@ -613,7 +670,7 @@ export const FlightStarsLayer: React.FC<{
         const flownPcPerS = floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
         const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };
         // craft-alive-three version two: on the paced approach to a star the poses go by time to the hover (paceAsk); free flight as before
-        const pace = star ? paceAsk({ setPcPerS: setSpeed.current, floorPc: next.floorPc, distancePc: next.distancePc, speedDirection, tauS: tau.current }) : undefined;
+        const pace = star && !holding ? paceAsk({ setPcPerS: setSpeed.current, floorPc: next.floorPc, distancePc: next.distancePc, speedDirection, tauS: tau.current }) : undefined;
         alive.current = stepAlive(alive.current, aliveAsk(hand, next.speedPcPerS, reducedRef.current, pace), dt);
         // floor-alive-one: the weight eased in over the brake by the time to the hover; the suit rises and settles from its
         // framing point while it plays, and a rise a hand stops settles back on the brake's own smoothing, so it never jumps
@@ -783,6 +840,25 @@ export const FlightStarsLayer: React.FC<{
   finishMaker.current = makeFinish;
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
+  /**
+   * star-row-in-time-one: the tiles that could hold the star flown to's own row, asked of the source ahead of the view's
+   * queue; once they are all in (or one failed: the view's queue tries it again, and a row it brings is still taken up)
+   * the row is known, found or not. Nothing to wait for with no star at a distance, or a source that gives all at once.
+   */
+  const askRow = (src: FlightTileSource) => {
+    rowKnown.current = false;
+    const reference = cameraRef.current?.referencePc;
+    const around = reference ? rowViewOf(reference) : null;
+    if (!around || !src.loadFirst) {
+      rowKnown.current = true;
+      return;
+    }
+    const key = keyOfReference(reference!);
+    const known = () => {
+      if (source.current === src && cameraRef.current && keyOfReference(cameraRef.current.referencePc) === key) rowKnown.current = true;
+    };
+    src.loadFirst(around).then(known, known);
+  };
   const onDrag = useCallback((dx: number, dy: number) => setOrbit((o) => dragConeOrbit(o, dx, dy)), []);
   const onWheel = useCallback((dy: number) => setOrbit((o) => zoomConeOrbit(o, dy)), []);
 
@@ -792,6 +868,8 @@ export const FlightStarsLayer: React.FC<{
     const el = canvas.current;
     const made = el ? createGpu(el, (c, gl) => (finishMaker.current ?? createFlightFinish)(c, gl, viewportWidthPx, viewportHeightPx, dpr)) : null;
     if (!made) {
+      // (star-row-in-time-one: no catalog is asked here, so no row can come: the flight flies the place flown to)
+      rowKnown.current = true;
       setState('failed');
       return undefined;
     }
@@ -810,7 +888,11 @@ export const FlightStarsLayer: React.FC<{
       const entry = uploadTile(g, tile, v.referencePc, g.tiles.get(key));
       if (!entry) return;
       const found = arrivalStarOfTile(tile, v.referencePc);
-      if (found) setArrival(found);
+      // (star-row-in-time-one: in the flight's hands from this task on, not from the next render)
+      if (found) {
+        arrivalRef.current = found;
+        setArrival(found);
+      }
       // The flight's orientation is fixed, so the sky-sphere stars on screen are counted once per tile
       const flight = cameraRef.current;
       entry.noDistanceOnScreen = flight ? noDistanceStarsOnScreen(tile, starViewOfFlight(flight)) : 0;
@@ -851,11 +933,14 @@ export const FlightStarsLayer: React.FC<{
           return;
         }
         source.current = opened;
+        askRow(opened);
         if (photoCameraRef.current) opened.setView(arrivalViewCone(photoCameraRef.current, fullShiftRef.current));
       },
       () => {
         // No stand-in stars: an unavailable catalog leaves the panorama alone rather than invented stars over it
-        if (current) setState('unavailable');
+        if (!current) return;
+        rowKnown.current = true;
+        setState('unavailable');
       }
     );
     return () => {
@@ -884,10 +969,13 @@ export const FlightStarsLayer: React.FC<{
     if (photoCamera && source.current) source.current.setView(arrivalViewCone(photoCamera, fullShift));
   }, [photoCamera?.wcs, photoCamera?.storedToScreen, fullShift[0], fullShift[1]]);
 
-  // A new star flown to: its row among the tiles already loaded
+  // A new star flown to: its row among the tiles already loaded, and the tiles that could hold it asked for first
   useEffect(() => {
     const g = gpu.current;
-    setArrival(g && camera ? arrivalStarOfTiles(g, camera.referencePc) : null);
+    const found = g && camera ? arrivalStarOfTiles(g, camera.referencePc) : null;
+    arrivalRef.current = found;
+    setArrival(found);
+    if (source.current) askRow(source.current);
   }, [referenceKey]);
 
   // Every change of where the camera stands, or of the orbit, draws a frame

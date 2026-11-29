@@ -78,6 +78,7 @@ export class TileFetchStore {
   private readonly now: () => number;
   private readonly loaded = new Map<string, CatalogStarCoreTile>();
   private readonly inFlight = new Set<string>();
+  private readonly coreLoads = new Map<string, Promise<CatalogStarCoreTile>>();
   private readonly failed = new Map<string, number>();
   private readonly details = new Map<string, Promise<CatalogStarDetailTile>>();
   private readonly astro = new Map<string, Promise<CatalogStarAstroTile>>();
@@ -198,6 +199,46 @@ export class TileFetchStore {
     );
   }
 
+  /**
+   * One core tile, kept and announced (`onTileLoaded`) as the view's tiles are, whether the view's queue asked for it
+   * or a caller did ahead of the queue (star-row-in-time-one); a fetch already in flight is shared, never repeated.
+   */
+  loadCoreTile(key: CatalogStarTileKey): Promise<CatalogStarCoreTile> {
+    const id = formatTileKey(key.layer, key.pix);
+    const have = this.loaded.get(id);
+    if (have) return Promise.resolve(have);
+    const going = this.coreLoads.get(id);
+    if (going) return going;
+    this.inFlight.add(id);
+    const load = this.fetchCore(key).then(
+      (tile) => {
+        this.inFlight.delete(id);
+        this.coreLoads.delete(id);
+        if (this.disposed) return tile;
+        this.failed.delete(id);
+        // Kept even if the view moved on meanwhile; eviction trims the farthest tiles
+        this.loaded.set(id, tile);
+        this.options.onTileLoaded?.(tile);
+        this.evictIfNeeded();
+        this.pump();
+        return tile;
+      },
+      (error: unknown) => {
+        this.inFlight.delete(id);
+        this.coreLoads.delete(id);
+        if (!this.disposed) {
+          this.failed.set(id, this.now());
+          this.stats.failures += 1;
+          this.options.onError?.(error, key);
+          this.pump();
+        }
+        throw error;
+      }
+    );
+    this.coreLoads.set(id, load);
+    return load;
+  }
+
   private pump(): void {
     for (const { key } of this.wanted) {
       if (this.inFlight.size >= this.maxConcurrent) return;
@@ -205,26 +246,7 @@ export class TileFetchStore {
       if (this.loaded.has(id) || this.inFlight.has(id)) continue;
       const failedAt = this.failed.get(id);
       if (failedAt !== undefined && this.now() - failedAt < TILE_RETRY_AFTER_MS) continue;
-      this.inFlight.add(id);
-      this.fetchCore(key)
-        .then((tile) => {
-          this.inFlight.delete(id);
-          if (this.disposed) return;
-          this.failed.delete(id);
-          // Kept even if the view moved on meanwhile; eviction trims the farthest tiles
-          this.loaded.set(id, tile);
-          this.options.onTileLoaded?.(tile);
-          this.evictIfNeeded();
-          this.pump();
-        })
-        .catch((error: unknown) => {
-          this.inFlight.delete(id);
-          if (this.disposed) return;
-          this.failed.set(id, this.now());
-          this.stats.failures += 1;
-          this.options.onError?.(error, key);
-          this.pump();
-        });
+      this.loadCoreTile(key).catch(() => {});
     }
   }
 

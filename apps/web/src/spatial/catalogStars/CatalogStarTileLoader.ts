@@ -82,6 +82,15 @@ export class CatalogStarTileLoader {
     this.store.setView(view);
   }
 
+  /**
+   * Every non-empty tile a second view overlaps, fetched now, ahead of the current view's queue, and kept and announced
+   * as the view's tiles are; resolves when all are in, rejects if one fails. star-row-in-time-one: the flight asks this
+   * for the few tiles that could hold the star it flies to, so the star's own row is in hand before its approach.
+   */
+  loadFirst(view: CatalogStarView): Promise<CatalogStarCoreTile[]> {
+    return Promise.all(this.planner.planKeys(view).map((key) => this.store.loadCoreTile(key)));
+  }
+
   getLoadedTiles(): CatalogStarCoreTile[] {
     return this.store.getLoadedTiles();
   }

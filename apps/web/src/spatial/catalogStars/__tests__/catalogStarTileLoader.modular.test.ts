@@ -424,6 +424,7 @@ describe('CatalogStarTileLoader public module contract', () => {
       (view: CatalogStarView) => CatalogStarTileKey[]
     >();
     expectTypeOf<CatalogStarTileLoader['setView']>().toEqualTypeOf<(view: CatalogStarView) => void>();
+    expectTypeOf<CatalogStarTileLoader['loadFirst']>().toEqualTypeOf<(view: CatalogStarView) => Promise<CatalogStarCoreTile[]>>();
     expectTypeOf<CatalogStarTileLoader['getLoadedTiles']>().toEqualTypeOf<() => CatalogStarCoreTile[]>();
     expectTypeOf<CatalogStarTileLoader['getStats']>().toEqualTypeOf<() => CatalogStarLoaderStats>();
     expectTypeOf<CatalogStarTileLoader['loadNames']>().toEqualTypeOf<() => Promise<CatalogStarNameIndex>>();
@@ -1345,5 +1346,63 @@ describe('CatalogStarTileLoader disposal lifecycle', () => {
     loader.setView({ centerIcrs: [1, 0, 0], radiusRad: Math.PI, limitingMagnitude: 6.5 });
     expect(loader.getStats().tilesWanted).toBe(0);
     expect(vi.mocked(fetchMock).mock.calls.length).toBe(callsAfterDispose);
+  });
+});
+
+// star-row-in-time-one: the flight asks for the few tiles that could hold the star it flies to ahead of the view's queue
+describe('CatalogStarTileLoader loadFirst', () => {
+  it('fetches a small view\'s tiles at once, past the queue and its limit, sharing a fetch in flight, kept and announced once', async () => {
+    const manifest = buildManifest({ layers: [{ magMin: null, magMax: 6.5, order: 0, counts: { 0: 1, 1: 1, 2: 1, 4: 1 } }] });
+    const gates = new Map<string, ReturnType<typeof deferred<Response>>>();
+    for (const pix of [0, 1, 2, 4]) gates.set(`/stars/L0/${pix}.core.bin`, deferred<Response>());
+    const coreCalls: string[] = [];
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/stars/manifest.json') return Promise.resolve(new Response(JSON.stringify(manifest), { status: 200 }));
+      coreCalls.push(url);
+      return gates.get(url)?.promise ?? Promise.resolve(new Response(null, { status: 404 }));
+    }) as unknown as typeof fetch;
+    const announced: number[] = [];
+    const loader = await CatalogStarTileLoader.open('/stars', { fetch: fetchMock, maxConcurrent: 1, onTileLoaded: (tile) => announced.push(tile.pix) });
+    loader.setView({ centerIcrs: tileCenter(0, 4), radiusRad: Math.PI, limitingMagnitude: 6.5 });
+    const queue = loader.planTiles({ centerIcrs: tileCenter(0, 4), radiusRad: Math.PI, limitingMagnitude: 6.5 }).map((k) => k.pix);
+    expect(queue[0]).toBe(4);
+    const last = queue.at(-1)!;
+    expect(coreCalls).toEqual(['/stars/L0/4.core.bin']);
+
+    // The queue's last tile, asked for first: fetched now though the one fetch the queue allows is in flight
+    const first = loader.loadFirst({ centerIcrs: tileCenter(0, last), radiusRad: 1e-4, limitingMagnitude: 6.5 });
+    expect(coreCalls).toEqual(['/stars/L0/4.core.bin', `/stars/L0/${last}.core.bin`]);
+    // The queue's own tile in flight, asked for first too: the one fetch shared
+    const shared = loader.loadFirst({ centerIcrs: tileCenter(0, 4), radiusRad: 1e-4, limitingMagnitude: 6.5 });
+    expect(coreCalls).toHaveLength(2);
+
+    gates.get(`/stars/L0/${last}.core.bin`)!.resolve(new Response(encodeCoreBuffer({ layer: 0, order: 0, pix: last }, [{ magnitude: 4 }]), { status: 200 }));
+    const tiles = await first;
+    expect(tiles.map((t) => t.pix)).toEqual([last]);
+    expect(announced).toEqual([last]);
+    gates.get('/stars/L0/4.core.bin')!.resolve(new Response(encodeCoreBuffer({ layer: 0, order: 0, pix: 4 }, [{ magnitude: 4 }]), { status: 200 }));
+    expect((await shared).map((t) => t.pix)).toEqual([4]);
+    expect(announced).toEqual([last, 4]);
+    // The queue goes on to its other tiles and never fetches the one asked for first again
+    await vi.waitFor(() => expect(coreCalls).toHaveLength(3));
+    for (const pix of queue.slice(1, -1)) gates.get(`/stars/L0/${pix}.core.bin`)!.resolve(new Response(encodeCoreBuffer({ layer: 0, order: 0, pix }, [{ magnitude: 4 }]), { status: 200 }));
+    await vi.waitFor(() => expect(loader.getStats().tilesLoaded).toBe(4));
+    expect(coreCalls.filter((u) => u === `/stars/L0/${last}.core.bin`)).toHaveLength(1);
+    expect(announced.filter((p) => p === last)).toHaveLength(1);
+    // Already in: no fetch
+    expect((await loader.loadFirst({ centerIcrs: tileCenter(0, last), radiusRad: 1e-4, limitingMagnitude: 6.5 })).map((t) => t.pix)).toEqual([last]);
+    expect(coreCalls).toHaveLength(4);
+  });
+
+  it('rejects when one of its tiles fails, and resolves with none for a view over no stars', async () => {
+    const manifest = buildManifest({ layers: [{ magMin: null, magMax: 6.5, order: 0, counts: { 0: 1 } }] });
+    const fetchMock = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(String(input) === '/stars/manifest.json' ? new Response(JSON.stringify(manifest), { status: 200 }) : new Response(null, { status: 503 }))
+    ) as unknown as typeof fetch;
+    const loader = await CatalogStarTileLoader.open('/stars', { fetch: fetchMock });
+    await expect(loader.loadFirst({ centerIcrs: tileCenter(0, 0), radiusRad: 1e-4, limitingMagnitude: 6.5 })).rejects.toThrow('503');
+    expect(loader.getStats().failures).toBe(1);
+    await expect(loader.loadFirst({ centerIcrs: tileCenter(0, 9), radiusRad: 1e-4, limitingMagnitude: 6.5 })).resolves.toEqual([]);
   });
 });

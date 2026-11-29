@@ -129,7 +129,7 @@ export interface ArrivalStar {
 }
 
 /** How near a row must sit to the place flown to: about a minute of arc, and 3 percent of the distance. */
-const SAME_DIRECTION_RAD = 3e-4;
+export const ROW_MATCH_RAD = 3e-4;
 const SAME_DISTANCE_SHARE = 0.03;
 
 /** The picked star's row in a tile: a star placed at its catalog distance at the place the flight flies to. */
@@ -137,7 +137,7 @@ export function arrivalStarOfTile(tile: CatalogStarCoreTile, referencePc: Vec3):
   const refPc = Math.hypot(referencePc[0], referencePc[1], referencePc[2]);
   if (!(refPc > 0)) return null;
   let best: ArrivalStar | null = null;
-  let bestAngle = SAME_DIRECTION_RAD;
+  let bestAngle = ROW_MATCH_RAD;
   for (let i = 0; i < tile.count; i++) {
     const d = usableDistancePc({ medianPc: tile.distancePc[i] ?? Number.NaN, kind: distanceKindOf(tile.flags[i] ?? 0) });
     if (d === null || Math.abs(d - refPc) > SAME_DISTANCE_SHARE * refPc) continue;
