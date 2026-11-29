@@ -16,12 +16,21 @@ export const HINT_GAP_PX = 14;
  */
 export function markAtPress<T extends { xPx: number; yPx: number; kind: string }>(marks: readonly T[], press: { xPx: number; yPx: number }): T | null {
   const half = MARK_TARGET_PX / 2;
+  return nearestHolding(marks, press, (mark, dx, dy) => Math.abs(dx) <= half && Math.abs(dy) <= half);
+}
+
+/** Of the marks for which `holds` takes the press, the one whose centre is nearest, by markAtPress's order on a tie. */
+function nearestHolding<T extends { xPx: number; yPx: number; kind: string }>(
+  marks: readonly T[],
+  press: { xPx: number; yPx: number },
+  holds: (mark: T, dx: number, dy: number) => boolean
+): T | null {
   let best: T | null = null;
   let bestDistance = Infinity;
   for (const mark of marks) {
     const dx = press.xPx - mark.xPx;
     const dy = press.yPx - mark.yPx;
-    if (Math.abs(dx) > half || Math.abs(dy) > half) continue;
+    if (!holds(mark, dx, dy)) continue;
     const distance = Math.hypot(dx, dy);
     if (distance < bestDistance || (distance === bestDistance && best !== null && isPredictedMark(best) && !isPredictedMark(mark))) {
       best = mark;
@@ -32,20 +41,35 @@ export function markAtPress<T extends { xPx: number; yPx: number; kind: string }
 }
 
 /**
- * The mark a pointer's press opens (version two, AUDIT-C's D4): the first mark whose drawn name holds the press (its
- * edge included), as a name is its mark's own even where another mark's square is drawn over it; else the nearest mark
- * whose target holds it (markAtPress). `nameBoxOf` gives a mark's name as laid out, none where it has no name drawn.
+ * The mark a pointer's press opens. names-ring-clear-one (N5 in UIUX-first-use-wow-READY.md, DECIDED-BY-LEAD 17:23 on 29
+ * Nov): a press inside a mark's own ring (its centre to `ringPxOf`'s reach, the edge included) opens that mark, also where
+ * a brighter neighbour's name is drawn across it, the nearest centre where two rings hold it (markAtPress's order on a
+ * tie). Else (version two, AUDIT-C's D4) the first mark whose drawn name holds the press (its edge included), as a name
+ * is its mark's own even where another mark's square is drawn over it; else the nearest mark whose target holds it
+ * (markAtPress). `nameBoxOf` gives a mark's name as laid out, none where it has no name drawn.
  */
 export function pressedMark<T extends { xPx: number; yPx: number; kind: string }>(
   marks: readonly T[],
   press: { xPx: number; yPx: number },
-  nameBoxOf: (mark: T) => Box | null
+  nameBoxOf: (mark: T) => Box | null,
+  ringPxOf: (mark: T) => number
 ): T | null {
+  const ringed = nearestHolding(marks, press, (mark, dx, dy) => Math.hypot(dx, dy) <= ringPxOf(mark));
+  if (ringed) return ringed;
   const named = marks.find((mark) => {
     const name = nameBoxOf(mark);
     return name !== null && name.x1 > name.x0 && press.xPx >= name.x0 && press.xPx <= name.x1 && press.yPx >= name.y0 && press.yPx <= name.y1;
   });
   return named ?? markAtPress(marks, press);
+}
+
+/**
+ * How far a mark's own ring reaches from its centre as MarkGlyph draws it in RevealPhoto.tsx: a star's ring with its
+ * ticks, 9 px at phone width and 12 on the laptop; a deep-sky symbol 6 (12 across); a predicted ring 7; a picked mark
+ * its halo, 22. A may-be-off ring drawn around a predicted mark is not its own ring.
+ */
+export function markRingPx(mark: { kind: string; picked: boolean; deepSky: unknown }, phone: boolean): number {
+  return mark.picked ? 22 : mark.kind === 'catalog' ? (phone ? 9 : 12) : mark.deepSky !== null ? 6 : 7;
 }
 
 /** Whether a reveal mark is a predicted one (its kind), the last at an equal distance. */

@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ObservationSolutionSchema, type ObservationSession, type SampleAsset } from '@albedian/contracts';
 import { buildSessionFromSampleAsset } from '../../services/apiClient.js';
 import { DEEP_SKY_CATALOG_URL, forgetDeepSkyTable, parseDeepSkyTable } from '../deepSky.js';
-import { pressedMark, type Box } from '../markPress.js';
+import { markRingPx, pressedMark, type Box } from '../markPress.js';
 import { revealMarks, type RevealMark } from '../revealMarks.js';
 import { RevealPhoto } from '../RevealPhoto.js';
 
@@ -100,7 +100,7 @@ describe('the sample night on each name\'s drawn width (names-drawn-width-one)',
     it(`opens Altair on a press at Altair's own centre at ${size.w} by ${size.h}`, () => {
       const marks = marksAt(size);
       const altair = byTitle(marks, 'Altair');
-      const pressed = pressedMark(marks, { xPx: altair.xPx, yPx: altair.yPx }, (m) => drawnNameBox(m, size.phone));
+      const pressed = pressedMark(marks, { xPx: altair.xPx, yPx: altair.yPx }, (m) => drawnNameBox(m, size.phone), (m) => markRingPx(m, size.phone));
       expect(pressed?.finding.title).toBe('Altair');
     });
   }

@@ -40,7 +40,7 @@ import { placeFinding } from '../spatial/flight/flightFrame.js';
 import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
 import { phonePillsFit } from './phonePillsRow.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
-import { hintPlace, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
+import { hintPlace, markRingPx, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
 
@@ -73,12 +73,11 @@ const HINT_CLASS: Readonly<Record<HintPlace, string>> = {
 };
 
 /**
- * How far a mark's drawing reaches from its centre (MarkGlyph): a star's ring with its ticks, 9 px at phone width and 12 on
- * the laptop; a deep-sky symbol 6 (12 across); a predicted ring 7; a picked mark its halo, 22; and any may-be-off ring
- * around it (mark-press-nearest-one: the hint keeps clear of these).
+ * How far a mark's drawing reaches from its centre: its own ring as MarkGlyph draws it (markRingPx) and any may-be-off
+ * ring around it (mark-press-nearest-one: the hint keeps clear of these).
  */
 function drawnRingOf(mark: RevealMark, phone: boolean): DrawnRing {
-  const glyph = mark.picked ? 22 : mark.kind === 'catalog' ? (phone ? 9 : 12) : mark.deepSky !== null ? 6 : 7;
+  const glyph = markRingPx(mark, phone);
   return { xPx: mark.xPx, yPx: mark.yPx, rPx: Math.max(glyph, mark.uncertaintyPx === null ? 0 : mark.uncertaintyPx + 1) };
 }
 
@@ -1694,10 +1693,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               aria-pressed={mark.picked}
               style={{ left: `${mark.xPx}px`, top: `${mark.yPx}px`, '--mark-i': arrival.get(mark.finding.id) } as React.CSSProperties}
               onClick={(event) => {
-                // mark-press-nearest-one: a key press (no pointer) opens this mark; a pointer's press on a mark's name
-                // opens that mark (version two, AUDIT-C's D4: a name is its mark's own, even where another mark's square
-                // is drawn over it), read from the names' laid-out boxes; else the nearest mark whose target holds it,
-                // matched before predicted at an equal distance (markPress.ts)
+                // mark-press-nearest-one: a key press (no pointer) opens this mark; a pointer's press inside a mark's own
+                // ring opens that mark, also under a neighbour's drawn name (names-ring-clear-one, N5); else a press on a
+                // mark's name opens that mark (version two, AUDIT-C's D4: a name is its mark's own, even where another
+                // mark's square is drawn over it), read from the names' laid-out boxes; else the nearest mark whose target
+                // holds it, matched before predicted at an equal distance (markPress.ts)
                 const layerEl = event.currentTarget.parentElement;
                 const layer = layerEl?.getBoundingClientRect();
                 const pressable = drawnMarks.filter((m) => !coveredByPhoneCardAt(m.xPx, m.yPx));
@@ -1706,7 +1706,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   return n && layer ? { x0: n.left - layer.left, y0: n.top - layer.top, x1: n.right - layer.left, y1: n.bottom - layer.top } : null;
                 };
                 const pressed =
-                  event.detail > 0 && layer ? pressedMark(pressable, { xPx: event.clientX - layer.left, yPx: event.clientY - layer.top }, nameBoxOf) : null;
+                  event.detail > 0 && layer
+                    ? pressedMark(pressable, { xPx: event.clientX - layer.left, yPx: event.clientY - layer.top }, nameBoxOf, (m) => markRingPx(m, phone))
+                    : null;
                 const chosen = pressed ?? mark;
                 onSelectFinding(chosen.finding.id, { xPx: chosen.xPx, yPx: chosen.yPx });
               }}
