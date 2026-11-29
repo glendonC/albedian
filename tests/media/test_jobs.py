@@ -993,6 +993,116 @@ def test_the_playback_copys_encoder_takes_its_own_threads_not_the_pools_size(tmp
     assert threads == [3], threads
 
 
+def under_black_clip(path: Path, count: int = 12, size: int = 128) -> None:
+    """A limited range clip whose luma runs from under its black code (16) to above it, with noise at every sample:
+    the darkest flat blocks' mean light is under black, as on the 10 bit 4:4:4 cut that crashed the job
+    (noise-below-black-one, .lanetools/memory/run_stages.zsh)."""
+    rng = np.random.default_rng(31)
+    ramp = np.linspace(4.0, 40.0, size)[None, :].repeat(size, axis=0)
+    frames = []
+    for _ in range(count):
+        y = np.clip(np.rint(ramp + rng.normal(0.0, 3.0, ramp.shape)), 0, 255).astype(np.uint8)
+        half = size // 2
+        frames.append((y, np.full((half, half), 128, np.uint8), np.full((half, half), 128, np.uint8)))
+    lossless_clip(path, frames, width=size, height=size)
+
+
+def clip_in_child(tmp_path: Path, make, name: str) -> tuple[dict, Path, Path]:
+    """A clip made by `make` restored as the job's child restores it with one worker: its result, its upload's folder
+    and the store's root."""
+    root = tmp_path / f"store-{name}"
+    source = tmp_path / f"{name}.mov"
+    make(source)
+    sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    folder = root / sha[:2] / sha
+    folder.mkdir(parents=True)
+    original = folder / "original.mov"
+    original.write_bytes(source.read_bytes())
+    (root / ".partial").mkdir()
+    partials = [str(root / ".partial" / f"{JOB_ID}-clip_encoded.mov.part"), str(root / ".partial" / f"{JOB_ID}-variant.mov.part")]
+    probe = clip_io.probe_clip(original)
+    facts = {"mimeType": "video/quicktime", "durationMs": probe.frame_count * 1000.0 / 30, "audioStreams": []}
+    out = media_jobs.clip_restoration_in_child(str(root), str(folder), str(original), sha, JOB_ID, {"kind": "restoration"},
+                                               None, facts, partials, no_progress, workers=1)
+    return out, folder, root
+
+
+def test_a_clip_whose_darkest_blocks_lie_under_black_keeps_its_attempt_with_a_table_at_or_above_black(tmp_path) -> None:
+    # noise-below-black-one: the table's darkest bins are pooled with the next until their mean light is at or above
+    # black, so the attempt's record holds and is kept; before, the contract refused the record and the child died
+    out, folder, root = clip_in_child(tmp_path, under_black_clip, "under-black")
+    assert out["status"] in ("ready", "rejected"), out
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    contracts.ProcessingAttempt.model_validate(kept)
+    table = kept["measured"]["noise"]
+    assert table is not None and min(table["intensities"]) >= 0, kept["measured"].get("noiseNotMeasured")
+    assert list((root / ".partial").iterdir()) == []
+
+
+def test_whatever_stops_a_clips_restore_its_attempt_is_kept_and_says_why(tmp_path, monkeypatch) -> None:
+    # noise-below-black-one: the job's child never dies without an attempt record; one the contract refuses, or any
+    # error no step names, ends as a failed attempt with the internal error's sentence and no partial file
+    def broken(*args, **kwargs):
+        raise RuntimeError("a step that no sentence names")
+
+    monkeypatch.setattr(clip_frames, "measure_clip", broken)
+    out, folder, root = clip_in_child(tmp_path, black_clip, "broken")
+    assert out == {"status": "failed", "attemptId": out["attemptId"], "failureReason": decode.INTERNAL_ERROR}
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    contracts.ProcessingAttempt.model_validate(kept)
+    assert (kept["status"], kept["failureReason"]) == ("failed", decode.INTERNAL_ERROR)
+    assert list((root / ".partial").iterdir()) == [] and not (folder / "variants").exists()
+
+    real = media_jobs._clip_measured
+
+    def refused(*args, **kwargs):
+        # a measure the attempt's contract refuses, as the table under black was
+        return {**real(*args, **kwargs), "peakMemoryBytes": 1024.5}
+
+    monkeypatch.undo()
+    monkeypatch.setattr(media_jobs, "_clip_measured", refused)
+    out, folder, root = clip_in_child(tmp_path, black_clip, "refused")
+    assert (out["status"], out["failureReason"]) == ("failed", decode.INTERNAL_ERROR), out
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    assert (kept["status"], kept["failureReason"]) == ("failed", decode.INTERNAL_ERROR)
+    assert list((root / ".partial").iterdir()) == [] and not (folder / "variants").exists()
+
+
+def test_a_clip_whose_stored_original_is_gone_keeps_a_failed_attempt(tmp_path) -> None:
+    # noise-below-black-one version two (AUDIT's case): the original's hash is read inside the guard, so an original
+    # that is gone before the child reads it ends as a failed attempt with the internal error's sentence too
+    root = tmp_path / "store"
+    sha = "ab" + "0" * 62
+    folder = root / sha[:2] / sha
+    folder.mkdir(parents=True)
+    (root / ".partial").mkdir()
+    partials = [str(root / ".partial" / f"{JOB_ID}-clip_encoded.mov.part"), str(root / ".partial" / f"{JOB_ID}-variant.mov.part")]
+    out = media_jobs.clip_restoration_in_child(str(root), str(folder), str(folder / "original.mov"), sha, JOB_ID,
+                                               {"kind": "restoration"}, None, {"mimeType": "video/quicktime"}, partials,
+                                               no_progress, workers=1)
+    assert out == {"status": "failed", "attemptId": out["attemptId"], "failureReason": decode.INTERNAL_ERROR}
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    contracts.ProcessingAttempt.model_validate(kept)
+    assert (kept["status"], kept["failureReason"]) == ("failed", decode.INTERNAL_ERROR)
+    assert list((root / ".partial").iterdir()) == []
+
+
+def test_an_error_once_the_variant_is_published_is_not_made_a_failed_attempt(tmp_path, monkeypatch) -> None:
+    # A published variant names its attempt as ready: an error after it is the runner's, never a failed attempt of
+    # the same id beside it
+    real = media_jobs.variants.publish_variant
+
+    def published_then_broken(*args, **kwargs):
+        real(*args, **kwargs)
+        raise OSError("after the publish")
+
+    monkeypatch.setattr(media_jobs.variants, "publish_variant", published_then_broken)
+    with pytest.raises(OSError, match="after the publish"):
+        clip_in_child(tmp_path, black_clip, "published")
+    attempts = list((tmp_path / "store-published").rglob("attempts/*.json"))
+    assert attempts == []
+
+
 def test_a_refused_or_failed_clip_leaves_no_partial_file_and_no_variant(tmp_path, monkeypatch) -> None:
     root = tmp_path / "store"
     source = tmp_path / "black.mov"

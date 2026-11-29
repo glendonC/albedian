@@ -257,6 +257,11 @@ Per channel:
    samples for a variance, larger ones are rarely flat]. A block touching a footprint or a clipped region is left
    out. Per block: its mean of `B3(plane)` and its energy, the mean of `w1^2`.
 3. Twelve intensity bins of equal block count [proposed]; a bin with fewer than 20 blocks is dropped [proposed].
+   The darkest bins whose mean light is under black are pooled with the next brighter until it is not, so every
+   intensity in the table is the measured mean of its blocks and at or above black: a limited range clip's
+   codes under its black decode to light under zero, and noise at black puts the darkest blocks' mean there
+   [decided by the lead at the 06:36 stamp of 29 Nov, noise-below-black-one; tested: a 10 bit 4:4:4 cut
+   whose table read -0.00043 at its darkest bin, which the attempt's contract refused].
 4. Per bin: the 25th percentile of the block energies, times the factor that turns that percentile into the mean
    for white normal noise through this same estimator. The factor is computed once by a seeded simulation in a
    test and kept as a named constant with that test as its source. The lowest quarter follows the flattest blocks,
@@ -964,6 +969,10 @@ would. A unit that cannot show an improvement there says "unsolved on real data"
   made for a clip."; "The frame times could not be kept."; "An audio stream could not be copied unchanged.";
   "The original changed while the job ran."; "The restoration stopped at its time limit."; "The restoration
   stopped on an internal error."
+  A clip's restoration that stops on an error no step names, a record the contract refuses among them, keeps
+  a failed attempt with the internal-error sentence, so its child never ends without one; once its variant
+  is being published the error is the runner's [decided by the lead at the 06:36 stamp of 29 Nov,
+  noise-below-black-one].
 
 ### 12. Export and the manifest (`services/media/router.py`, `services/media/variants.py`)
 

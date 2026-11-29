@@ -172,6 +172,12 @@ def measure_noise(frame: np.ndarray, codes: np.ndarray, footprint: np.ndarray, c
             pooled[-1] = np.concatenate([pooled[-1], group])
         else:
             pooled.append(group)
+    # The darkest bins whose mean light is under black are pooled with the next brighter until it is not: a limited
+    # range clip's codes under its black decode to light under zero, so noise at black puts the darkest blocks' mean
+    # there, and the table names only levels at or above black, each the measured mean of its blocks
+    # [decided by the lead at the 06:36 stamp of 29 Nov, noise-below-black-one]
+    while len(pooled) > 1 and float(level[pooled[0]].mean()) < 0.0:
+        pooled[:2] = [np.concatenate(pooled[:2])]
     if len(pooled) < MIN_BINS:
         return NoiseMeasurement("too_few_flat_blocks")
     intensities = np.array([float(level[group].mean()) for group in pooled])

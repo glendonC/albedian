@@ -344,3 +344,87 @@ def test_zero_intensity_bin_with_infinite_slope_at_black_keeps_positive_floor_an
     guide_zero = noise.stabilised(luma, all_zero)
     assert np.array_equal(guide_zero, np.zeros_like(luma))
     assert np.all(np.isfinite(spatial.edge_avoiding(frame, guide_zero, footprint).frame))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# A bin under black (noise-below-black-one, decided by the lead at the 06:36 stamp of 29 Nov): a limited range clip's
+# codes under its black decode to light under zero, and noise at black puts the darkest blocks' mean there; the darkest
+# bins are pooled with the next brighter until their mean light is at or above black, so every value in the table is
+# a measured mean and the contract's floor of zero holds
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def detailed_codes(shape: tuple[int, ...], seed: int) -> np.ndarray:
+    """Codes with fine detail everywhere, so the exact zero rule passes whatever the light."""
+    return np.random.default_rng(seed).integers(1000, 60000, shape).astype(np.uint16)
+
+
+def pooled_under_black(intensities, counts, shift: float) -> tuple[list[float], list[int]]:
+    """The rule by hand on a table measured `shift` higher: its bins less the shift, the darkest pooled into their
+    weighted mean with the next until it is at or above black."""
+    levels, counts = [v - shift for v in intensities], list(counts)
+    while len(levels) > 1 and levels[0] < 0:
+        total = counts[0] + counts[1]
+        levels[:2] = [(levels[0] * counts[0] + levels[1] * counts[1]) / total]
+        counts[:2] = [total]
+    return levels, counts
+
+
+@pytest.mark.parametrize("seed,low", [(5, -0.006), (6, -0.02), (7, -0.004)])
+def test_the_darkest_bins_under_black_are_pooled_with_the_next_until_their_mean_light_is_not(seed: int,
+                                                                                            low: float) -> None:
+    frame, _, _ = ramp_frame(seed, low=low, high=0.06)
+    codes = detailed_codes(frame.shape, seed)
+    shift = 0.05
+    plain = measure(frame + shift, codes)
+    pooled = measure(frame, codes)
+    assert plain.reason is None and pooled.reason is None
+    # the case itself: measured without the rule, the darkest bin's mean light is under black
+    assert plain.intensities[0] - shift < 0
+    levels, counts = pooled_under_black(plain.intensities, plain.block_counts, shift)
+    assert pooled.block_counts == tuple(counts)
+    assert pooled.intensities == pytest.approx(levels, abs=1e-12)
+    assert pooled.intensities[0] >= 0
+    contracts.NoiseTable.model_validate(pooled.table(), by_name=False)
+
+
+def test_a_frame_whose_blocks_all_lie_under_black_has_too_few_bins() -> None:
+    frame, _, _ = ramp_frame(8, low=-0.03, high=-0.001)
+    assert measure(frame, detailed_codes(frame.shape, 8)).reason == "too_few_flat_blocks"
+
+
+def test_a_table_with_no_bin_under_black_is_measured_as_before() -> None:
+    # The rule acts only on a bin whose mean light is under black: twelve bins of a ramp above it stay twelve
+    frame, _, _ = ramp_frame(9, low=0.0005, high=0.06)
+    measured = measure(frame, detailed_codes(frame.shape, 9))
+    assert measured.reason is None and len(measured.intensities) == noise.BINS and measured.intensities[0] > 0
+
+
+@settings(max_examples=15, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(seed=st.integers(0, 2**16), low=st.floats(-0.03, 0.02), span=st.floats(0.002, 0.3))
+@example(seed=5, low=-0.006, span=0.066)
+def test_every_table_holds_light_at_or_above_black_and_is_a_noise_table_record(seed: int, low: float,
+                                                                               span: float) -> None:
+    frame, _, _ = ramp_frame(seed, low=low, high=low + span)
+    measured = measure(frame, detailed_codes(frame.shape, seed))
+    if measured.reason is None:
+        assert all(v >= 0 for v in measured.intensities)
+        assert all(b > a for a, b in zip(measured.intensities, measured.intensities[1:]))
+        contracts.NoiseTable.model_validate(measured.table(), by_name=False)
+    else:
+        assert measured.reason in contracts.NOISE_NOT_MEASURED_REASONS
+
+
+def test_a_bin_exactly_at_black_is_kept_as_measured() -> None:
+    # Blocks at black itself are a level the table names (the contract's floor is zero, inclusive): three exact levels,
+    # 0, 1/16 and 1/8, of 120 flat blocks each fill the twelve bins of 30 four by four, so three bins, the darkest at 0
+    height, width = 176, 160
+    rows = np.arange(height)[:, None]
+    level = np.where(rows < 56, 0.0, np.where(rows < 120, 0.0625, 0.125)) * np.ones((1, width))
+    frame = np.repeat(level[..., None], 3, axis=-1)
+    footprint = np.zeros((height, width))
+    # the two block rows at each step are left out, so every bin holds one level
+    footprint[48:64] = footprint[112:128] = 1.0
+    table = exact_measure(frame, footprint)
+    assert table.reason is None
+    assert table.intensities == (0.0, 0.0625, 0.125)

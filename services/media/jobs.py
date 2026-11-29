@@ -370,6 +370,8 @@ class _Recorder:
         self.sha256, self.job_id, self.request, self.folder = sha256, job_id, request, folder
         self.graph_ref = variants.graph_id(sha256, "restoration", request)
         self.attempt_ref = variants.attempt_id(self.graph_ref, self.started)
+        # Set once the variant, which names this attempt as ready, is being published
+        self.published = False
 
     def record(self, status: str, **fields: Any) -> dict:
         record = {"id": self.attempt_ref, "sourceSha256": self.sha256, "graphId": self.graph_ref, "jobId": self.job_id,
@@ -501,9 +503,10 @@ def clip_restoration_in_child(store_root: str, folder: str, original: str, sha25
     original_path = Path(original)
     encoded_path, variant_path = Path(partials[0]), Path(partials[1])
     playback_paths = (Path(partials[2]), Path(partials[3])) if len(partials) > 3 else None
-    if _sha256(original_path) != sha256:
-        return recorder.failed(CHANGED)
     try:
+        # Inside the guard, so an original that is gone ends as a failed attempt too (noise-below-black-one, AUDIT)
+        if _sha256(original_path) != sha256:
+            return recorder.failed(CHANGED)
         return _restore_clip(recorder, Path(store_root), original_path, request, orientation, facts, encoded_path,
                              variant_path, progress, workers or frame_pool.default_workers(), playback_paths,
                              threads=workers or frame_pool.encoder_threads())
@@ -512,6 +515,14 @@ def clip_restoration_in_child(store_root: str, folder: str, original: str, sha25
     except clip_frames.ClipRefusal as refusal:
         return recorder.failed(refusal.sentence)
     except clip_frames.ClipFramesError:
+        return recorder.failed(decode.INTERNAL_ERROR)
+    except Exception:
+        # Whatever else stops it, a record the contract refuses among them, ends as a failed attempt with the internal
+        # error's sentence, so the child never dies without one; once the variant is being published it names its
+        # attempt as ready, and the error is the runner's [decided by the lead at the 06:36 stamp of 29 Nov,
+        # noise-below-black-one]
+        if recorder.published:
+            raise
         return recorder.failed(decode.INTERNAL_ERROR)
     finally:
         _remove(encoded_path)
@@ -686,6 +697,7 @@ def _restore_clip(recorder: _Recorder, store_root: Path, original_path: Path, re
     if orientation is not None:
         variant["displayOrientation"] = orientation
     MediaVariant.model_validate(variant)
+    recorder.published = True
     variants.publish_variant(store_root, recorder.folder, None, {"variant": variant, "graph": graph, "attempt": record},
                              file_path=stored, playback=copy)
     variants.keep_attempt(recorder.folder, record)

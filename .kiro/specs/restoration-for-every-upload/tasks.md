@@ -239,6 +239,10 @@ pictures under `.cache/restore-review/<unit>/`.
     noise table keeps each kept region as a core over the samples it reaches, so it is stored as the original lifted
     and gated as that; the kept rims' blend had drawn dark lines that changed every frame on lit ground and beside
     bright stars (clip-motion-measure).
+  - [x] noise-below-black-one [decided 2026-11-29 06:36 by the lead]: the noise table's darkest bins under black
+    are pooled with the next until their mean light is at or above it, and a clip's child that stops on an
+    error no step names keeps a failed attempt saying so; no stored result changes (restore revision 22,
+    digest only).
   - _Requirements: REQ-RST-6.10, 6.11, 7.1 to 7.10, 8.1 to 8.5, 8.9, 12.2 to 12.4_
 
 - [x] 8. restore-8: export and the manifest (REQ-RST-9; P-RST-21)
