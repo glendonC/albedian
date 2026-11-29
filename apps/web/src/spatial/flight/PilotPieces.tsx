@@ -21,7 +21,9 @@ const EYE =
 
 const INK = 'var(--look-ink, #f4f3ef)';
 const INK_66 = 'rgba(244, 243, 239, 0.66)';
-const INK_44 = 'rgba(244, 243, 239, 0.44)';
+// The design system's faint ink (look-tokens.css --look-ink-3, 0.48 since kind one; words-on-flight-two, DECIDED-BY-LEAD
+// at the line stamped 17:00 on 29 Nov): the trip's fine line measured 4.06 over black at the old 0.44
+const INK_3 = 'var(--look-ink-3, rgba(244, 243, 239, 0.48))';
 const HAIR = 'rgba(244, 243, 239, 0.14)';
 
 /**
@@ -83,7 +85,7 @@ const Caret: React.FC<{ down?: boolean; sizePx?: number }> = ({ down = false, si
 const OverAskBar: React.FC<{ children: React.ReactNode }> = ({ children }) => (typeof document === 'undefined' ? <>{children}</> : createPortal(children, document.body));
 
 /** D35 items 1 and 3: the kinds' headings, Geist 12 px at ink 44 percent, 14 px above and 6 below, not pressable. */
-const heading: React.CSSProperties = { margin: '14px 10px 6px', font: '400 12px/1.3 var(--look-font-sans)', color: INK_44 };
+const heading: React.CSSProperties = { margin: '14px 10px 6px', font: '400 12px/1.3 var(--look-font-sans)', color: INK_3 };
 
 /** D35 item 3: the list's last 28 px fading, to show it scrolls. */
 const LIST_FADE = 'linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%)';
@@ -322,7 +324,7 @@ export const CraftPicker: React.FC<{ craft: Craft | null; onPick: (craft: Craft 
       >
         {tile}
         <span>{choice.name}</span>
-        <span style={{ fontSize: 12, color: INK_44, fontVariantNumeric: 'tabular-nums' }}>{choice.detail}</span>
+        <span style={{ fontSize: 12, color: INK_3, fontVariantNumeric: 'tabular-nums' }}>{choice.detail}</span>
         <span style={{ width: 15, height: 15, color: INK }} aria-hidden="true">
           {chosen && <LookIcon name="check" />}
         </span>
@@ -384,7 +386,7 @@ export const CraftPicker: React.FC<{ craft: Craft | null; onPick: (craft: Craft 
               <EvidenceTag evidenceClass="simulated" />
             </div>
             {rows}
-            <p style={{ margin: '8px 10px 4px', fontSize: 11, lineHeight: 1.4, color: INK_44 }}>{CRAFT_PICKER_FOOT}</p>
+            <p style={{ margin: '8px 10px 4px', fontSize: 11, lineHeight: 1.4, color: INK_3 }}>{CRAFT_PICKER_FOOT}</p>
           </div>
         </OverAskBar>
       )}
@@ -414,7 +416,7 @@ export const CraftPicker: React.FC<{ craft: Craft | null; onPick: (craft: Craft 
           }}
         >
           {rows}
-          <p style={{ margin: '8px 10px 4px', fontSize: 11, lineHeight: 1.4, color: INK_44 }}>{CRAFT_PICKER_FOOT}</p>
+          <p style={{ margin: '8px 10px 4px', fontSize: 11, lineHeight: 1.4, color: INK_3 }}>{CRAFT_PICKER_FOOT}</p>
         </div>
       )}
       <button
@@ -454,7 +456,7 @@ export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistanceP
           </b>
           {first && <span style={{ fontSize: 13, color: INK_66 }}>{first}</span>}
           {fine.map((line) => (
-            <p key={line} style={{ margin: phone ? '4px 0 0' : '10px 0 0', fontSize: 12, lineHeight: 1.45, color: INK_44 }}>
+            <p key={line} style={{ margin: phone ? '4px 0 0' : '10px 0 0', fontSize: 12, lineHeight: 1.45, color: INK_3 }}>
               {line}
             </p>
           ))}
