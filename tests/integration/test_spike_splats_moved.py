@@ -51,9 +51,7 @@ def test_baseline_pins_exactly_the_open_gaps_and_cached_copies_keep_their_bytes(
     vp = _verify_provenance()
     gaps = {g["path"] for g in json.loads((ROOT / "scripts" / "provenance_gaps.json").read_text(encoding="utf-8"))["gaps"]}
     assert set(vp.BASELINE_GAPS) == gaps
-    assert gaps == {
-        "apps/web/public/textures/bruneton_atmo_lut.png",
-    }
+    assert gaps == set()
     for name in MOVED:
         assert f"apps/web/public/splats/{name}" not in vp.BASELINE_GAPS
     for name in STALE_EARTH:

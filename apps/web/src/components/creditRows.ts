@@ -88,6 +88,8 @@ export const SOURCE_ROW: Readonly<Record<string, CreditRowName>> = {
   'nasa-blue-marble-2002-clouds': 'The Earth',
   'noaa-etopo-2022-60s': 'The Earth',
   'nasa-bmng-2004-03-base': 'The Earth',
+  'hillaire-2020-sky-atmosphere-demo': 'The Earth',
+  'bruneton-2017-atmosphere-demo': 'The Earth',
   'oneill-2024-local-bubble': 'The Local Bubble',
   'nasa-3d-resources': 'Spacecraft and spacesuit',
   'nasa-3d-models-digitalspace-corporation': 'Spacecraft and spacesuit',

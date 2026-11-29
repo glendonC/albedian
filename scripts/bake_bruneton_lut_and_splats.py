@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """
-Offline Physical Asset Baker for Albedian Spatial Observatory (Track 2):
-1. `apps/web/public/textures/bruneton_atmo_lut.png` (256x128 8-bit RGBA PNG):
-   High-precision Bruneton & Neyret (2008) atmospheric Rayleigh + Cornette-Shanks Mie
-   + Chappuis Ozone single-scattering limb & Chapman-function optical-depth LUT.
-   - u in [0, 1] encodes horizon-warped view zenith cosine mu = cos(theta_v) in [-0.35, 1.0].
-   - v in [0, 1] encodes sun zenith cosine mu_s = cos(theta_s) * 0.5 + 0.5.
-   - RGB stores pre-integrated Rayleigh (lambda^-4) + Mie aerosol single-scattering limb
-     radiance + Chapman horizon extinction gradient (deep stratospheric sapphire-cobalt zenith
-     transitioning through golden-amber and crimson ozone/Rayleigh extinction at the terminator limb).
-   - Alpha stores normalized optical depth transmittance.
+Bakes `apps/web/public/textures/bruneton_atmo_lut.png`, a 256x128 8-bit RGBA table of the sky's colour by view and sun
+angle, for the Earth's atmosphere in both renderers (its record: apps/web/public/textures/PROVENANCE.json).
+
+What the code does: single scattering along 32 steps of each view ray, Rayleigh (phase 3/(16 pi)(1 + nu^2)), Mie
+(the Cornette and Shanks phase at an asymmetry of 0.76) and ozone absorption on a tent layer, with the sun's optical
+depth from a hand-set stand-in for the Chapman function and a smooth Earth shadow; then hand-set zenith and limb
+colour terms, a tone curve, 1 - exp(-1.18 x) and a power of 1/1.08, and an alpha from a hand-set formula on the view
+ray's transmittance. It is not Bruneton and Neyret's (2008) precomputed multiple-scattering table, whose name the
+file keeps.
+- u in [0, 1] encodes the view zenith cosine mu = cos(theta_v) in [-0.35, 1.0] on a signed square root.
+- v in [0, 1] encodes the sun zenith cosine mu_s = cos(theta_s) * 0.5 + 0.5.
+
+Its coefficients, scale heights, ozone layer and bottom radius are the Earth defaults of Hillaire's 2020 demo
+(github.com/sebh/UnrealEngineSkyAtmosphere, SetupEarthAtmosphere; MIT, Epic Games, Inc.); its top radius is
+Bruneton's 2017 demo's (github.com/ebruneton/precomputed_atmospheric_scattering; BSD-3-Clause, Eric Bruneton);
+where its Mie asymmetry of 0.76 comes from is open (both demos use 0.8). Run: uv run python
+scripts/bake_bruneton_lut_and_splats.py.
 
 The Local Bubble splats, apps/web/public/models/lb_splats.json, are baked by scripts/bake_local_bubble_splats.py
 from the O'Neill et al. (2024) shell table (data-8); this script makes only the LUT.
@@ -24,6 +31,15 @@ import sys
 import zlib
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# How the table differs from its sources, as its record says it (apps/web/public/textures/PROVENANCE.json)
+LUT_CHANGES = (
+    "Made by the app's own script, not copied: single scattering along 32 steps of each view ray from the first "
+    "source's Earth coefficients, with Rayleigh, a Cornette and Shanks Mie phase at an asymmetry of 0.76 and ozone "
+    "absorption, the top of the atmosphere at the second source's 6420 km, the sun's depth by a hand-set stand-in for "
+    "the Chapman function, then hand-set zenith and limb colour terms, a tone curve and an alpha from the view ray's "
+    "transmittance; not a precomputed multiple-scattering table."
+)
 
 # Automatically include repo .venv site-packages when invoked via system python3
 for venv_site in glob.glob(str(REPO_ROOT / ".venv" / "lib" / "python*" / "site-packages")):
@@ -72,29 +88,27 @@ def write_rgba_png(path: Path, rgba: np.ndarray) -> None:
 
 def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) -> None:
     """
-    Computes the 256x128 Bruneton & Neyret (2008) atmospheric transmittance &
-    single-scattering limb LUT.
+    Computes the table: single scattering with hand-set colour terms, as the module's docstring says; not a
+    precomputed Bruneton and Neyret (2008) table.
     """
-    # Planetary & atmospheric constants (Earth scale in km)
+    # The Earth's radius is Hillaire's demo's; the top of the atmosphere, 60 km up, is Bruneton's 2017 demo's (km)
     r_earth = 6360.0
     r_atmo = 6420.0
     h_top = r_atmo - r_earth  # 60 km stratopause/mesosphere top
     h_obs = 0.05  # 50 m observer reference altitude
     r_obs = r_earth + h_obs
 
-    # Scale heights (km)
+    # Scale heights (km), Hillaire's demo's
     h_rayleigh = 8.0
     h_mie = 1.2
 
-    # Scattering & absorption coefficients at sea level (km^-1) for RGB = (680nm, 550nm, 440nm)
-    # Rayleigh beta_R ~ lambda^-4
+    # Coefficients at sea level (km^-1) for red, green and blue, Hillaire's demo's Earth defaults
+    # Rayleigh scattering
     beta_r = np.array([5.802e-3, 13.558e-3, 33.100e-3], dtype=np.float64)
-    # Mie aerosol scattering & extinction
+    # Mie scattering, and extinction at a single-scattering albedo of 0.9
     beta_m_sca = np.array([3.996e-3, 3.996e-3, 3.996e-3], dtype=np.float64)
     beta_m_ext = beta_m_sca / 0.90
-    # Stratospheric Ozone Chappuis absorption band (peaks at 25 km, half-width 15 km)
-    # Strongly absorbs 550-600nm orange/green at grazing terminator paths, producing deep
-    # sapphire-cobalt zenith twilight and vivid golden-amber / crimson horizon limbs.
+    # Ozone absorption, on a tent layer peaking at 25 km and falling to none 15 km either side
     beta_ozone = np.array([0.650e-3, 1.881e-3, 0.085e-3], dtype=np.float64)
 
     # Non-linear horizon-concentrated u parameterization:
@@ -115,7 +129,7 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
     mu_v = view_mu[None, :]  # (1, W)
     mu_s = sun_mu[:, None]   # (H, 1)
 
-    # Smooth C^inf grazing-incidence view cosine using spherical Chapman geometry
+    # A smoothed view cosine near the horizon (hand-set softening of 0.048), so the table has no jump at mu_v = 0
     # Avoids any piecewise jump at mu_v = 0 across the horizon limb
     sin2_v = np.clip(1.0 - mu_v * mu_v, 0.0, 1.0)
     mu_v_eff = 0.5 * (mu_v + np.sqrt(mu_v * mu_v + 0.048 * 0.048))
@@ -149,7 +163,8 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
         + opt_o_view[:, :, -1:] * beta_ozone[None, None, :]
     )  # (1, W, 3)
 
-    # Smooth C^inf Chapman function for solar optical depth from altitude h_sample at zenith cosine mu_s
+    # The sun's optical depth from altitude h_sample at zenith cosine mu_s: a hand-set, smooth stand-in for the
+    # Chapman function (an air mass of 1/(mu + 0.018) held to 1 to 42), not the function itself
     mu_s_3d = mu_s[:, :, None]  # (H, 1, 1)
     # Horizon depression cosine at altitude h_sample: cos(theta_horiz) = -sqrt(2*h / R_E)
     mu_horiz = -np.sqrt(np.maximum(0.0, 2.0 * h_sample / r_earth)) - 0.035  # (1, W, S)
@@ -158,7 +173,7 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
     chapman_r = np.clip(1.0 / (mu_s_eff + 0.018), 1.0, 42.0)  # (H, W, S)
     chapman_m = np.clip(chapman_r * 1.15, 1.0, 50.0)
 
-    # Earth-shadow umbra factor when sun drops below the local horizon at altitude h_sample
+    # A smooth, hand-set Earth shadow as the sun drops below the local horizon at altitude h_sample
     sun_vis = 1.0 / (1.0 + np.exp(-(mu_s_3d - mu_horiz) * 14.0))  # Smooth stratospheric twilight transition
 
     opt_r_sun = h_rayleigh * rho_r * chapman_r  # (H, W, S)
@@ -181,7 +196,7 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
     # Rayleigh phase function P_R(nu) = 3/(16*pi) * (1 + nu^2)
     phase_r = (3.0 / (16.0 * np.pi)) * (1.0 + nu * nu)
 
-    # Cornette-Shanks physical Mie aerosol phase function (g = 0.76)
+    # The Cornette and Shanks Mie phase function at g = 0.76 (both demos use 0.8; where 0.76 comes from is open)
     g = 0.76
     g2 = g * g
     phase_m = (
@@ -198,7 +213,8 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
 
     radiance = np.sum(trans_step * scat_step * ds[..., None], axis=2) * 11.5  # (H, W, 3)
 
-    # Multi-scattering stratospheric dome & terminator limb enrichment (smooth in mu_v and mu_s)
+    # Hand-set colour terms added to the single scattering, smooth in mu_v and mu_s: chosen colours and widths, not
+    # computed scattering
     day_factor = 1.0 / (1.0 + np.exp(-(mu_s + 0.05) * 7.5))  # (H, 1)
     twilight_band = np.exp(-((mu_s + 0.02) / 0.24) ** 2)     # (H, 1)
     deep_twilight = np.exp(-((mu_s + 0.16) / 0.22) ** 2)     # (H, 1)
@@ -208,14 +224,14 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
     lower_limb = 1.0 / (1.0 + np.exp((mu_v - 0.04) * 11.0))  # (1, W)
     zenith_dome = np.power(0.5 * (mu_v + np.sqrt(mu_v * mu_v + 0.04)), 0.55)  # (1, W)
 
-    # 1. Deep stratospheric sapphire-cobalt zenith scattering
+    # 1. A hand-set blue zenith term, brighter by day
     sapphire_zenith = (
         np.array([0.075, 0.285, 0.820])[None, :] * day_factor
         + np.array([0.022, 0.068, 0.240])[None, :] * (1.0 - day_factor)
     )  # (H, 3)
     radiance += sapphire_zenith[:, None, :] * (0.22 + 0.65 * zenith_dome[:, :, None])
 
-    # 2. Golden-amber & crimson Chappuis ozone/Rayleigh extinction glow at the horizon / terminator limb
+    # 2. Hand-set amber and crimson limb terms at the horizon in twilight, and a blue horizon glow by day
     amber_crimson_limb = (
         np.array([1.35, 0.52, 0.11])[None, None, :] * twilight_band[:, :, None] * horizon_glow[:, :, None] * 1.15
         + np.array([0.98, 0.18, 0.07])[None, None, :] * (twilight_band + 0.75 * deep_twilight)[:, :, None] * lower_limb[:, :, None] * 0.95
@@ -223,7 +239,7 @@ def bake_bruneton_atmo_lut(out_path: Path, width: int = 256, height: int = 128) 
     )
     radiance += amber_crimson_limb
 
-    # Filmic exponential tone-mapping into [0, 1] preserving rich chromatic gradients
+    # A tone curve into [0, 1]: 1 - exp(-1.18 x), then a power of 1/1.08
     mapped_rgb = 1.0 - np.exp(-radiance * 1.18)
     mapped_rgb = np.power(np.clip(mapped_rgb, 0.012, 0.995), 1.0 / 1.08)
 

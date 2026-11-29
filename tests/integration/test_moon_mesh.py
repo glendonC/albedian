@@ -193,7 +193,8 @@ def test_the_record_rebuilds_without_the_cache() -> None:
 
 def test_the_gap_for_the_moon_is_closed() -> None:
     gaps = {g["path"] for g in json.loads((ROOT / "scripts" / "provenance_gaps.json").read_text(encoding="utf-8"))["gaps"]}
-    assert gaps == set(vp.BASELINE_GAPS) == {"apps/web/public/textures/bruneton_atmo_lut.png"}
+    # bruneton-record-one closed the last gap, the atmosphere table's
+    assert gaps == set(vp.BASELINE_GAPS) == set()
 
 
 def test_doc_states_source_scale_conventions_and_caveat() -> None:

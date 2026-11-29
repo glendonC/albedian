@@ -183,6 +183,34 @@
       "credit": "NASA's Scientific Visualization Studio",
       "sha256": "45a2b32d56e81ed30db07fead8abc842b249b6511219d9ca2c53f81bc2dc5d62",
       "note": "From the Lunar Orbiter Laser Altimeter, LOLA. SVS says the elevation map \"was taken directly from the latest (as of spring 2019) gridded data products of the Lunar Orbiter Laser Altimeter instrument team\", and that the kit's \"color and elevation maps are designed for use in 3D rendering software\"."
+    },
+    {
+      "id": "hillaire-2020-sky-atmosphere-demo",
+      "title": "UnrealEngineSkyAtmosphere, the demo of Sébastien Hillaire's A Scalable and Production Ready Sky and Atmosphere Rendering Technique (EGSR 2020): its Earth atmosphere defaults",
+      "url": "https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/master/Application/SkyAtmosphereCommon.cpp",
+      "retrieved": "2026-11-29",
+      "license": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://opensource.org/license/mit",
+        "conditions": "Copyright (c) 2020 Epic Games, Inc. (the repository's LICENSE). Its notice travels with copies of the software; the app copies none of it, only values it publishes, so no notice is served."
+      },
+      "credit": "Sébastien Hillaire, Epic Games, Inc.",
+      "note": "Read on 29 Nov 2026 on its master branch, and no commit is pinned, which is open. Its SetupEarthAtmosphere gives the values the bake takes: Rayleigh scattering 0.005802, 0.013558, 0.033100 per km; Mie scattering 0.003996 per km and Mie extinction 0.004440 per km; ozone absorption 0.000650, 0.001881, 0.000085 per km; scale heights 8 and 1.2 km; an ozone layer rising to 25 km and falling over 15 km; the bottom radius 6360 km. Its own top radius, 6460 km, and Mie asymmetry, 0.8, are not the bake's."
+    },
+    {
+      "id": "bruneton-2017-atmosphere-demo",
+      "title": "Precomputed Atmospheric Scattering: a New Implementation, Eric Bruneton's demo (2017): its Earth model",
+      "url": "https://github.com/ebruneton/precomputed_atmospheric_scattering/blob/master/atmosphere/demo/demo.cc",
+      "retrieved": "2026-11-29",
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "name": "BSD 3-Clause License",
+        "url": "https://opensource.org/license/bsd-3-clause",
+        "conditions": "Copyright (c) 2017 Eric Bruneton (the header of demo.cc). Its notice travels with redistributed source or binaries; the app redistributes none of it, only one value it publishes, so no notice is served."
+      },
+      "credit": "Eric Bruneton",
+      "note": "Read on 29 Nov 2026 on its master branch, and no commit is pinned, which is open. The bake takes one value from it, the top of the atmosphere at 6420 km (kTopRadius = 6420000.0). Its bottom radius, scale heights and ozone layer agree with the first source's; it computes its coefficients over 36 wavelengths and holds none of the bake's red, green and blue values."
     }
   ],
   "files": [
@@ -374,6 +402,21 @@
         "changes": "The starless glow scaled to half its width and height (3000 by 1500) with a Lanczos filter, the same picture and projection, and saved again as a lossless WebP, for a phone's memory."
       },
       "note": "Made from this folder's eso_milkyway_diffuse_6k.webp (4572986 bytes, SHA-256 726af416fc491c865bbf3b907bb87fec7c55481d55c7caa805f9727503e99b56) at 3000 by 1500; the phone's loader keeps it in place of the full-size picture. Same projection, so eso0932a_registration.json applies unchanged; the credit is the source's."
+    },
+    {
+      "path": "bruneton_atmo_lut.png",
+      "sha256": "9747ec7c4555cba7bc7fbee4ae5839e09196e9d75d23023aec5ff76b3f36c4dd",
+      "sources": [
+        "hillaire-2020-sky-atmosphere-demo",
+        "bruneton-2017-atmosphere-demo"
+      ],
+      "producedBy": {
+        "method": "script",
+        "script": "scripts/bake_bruneton_lut_and_splats.py",
+        "command": "uv run python scripts/bake_bruneton_lut_and_splats.py",
+        "changes": "Made by the app's own script, not copied: single scattering along 32 steps of each view ray from the first source's Earth coefficients, with Rayleigh, a Cornette and Shanks Mie phase at an asymmetry of 0.76 and ozone absorption, the top of the atmosphere at the second source's 6420 km, the sun's depth by a hand-set stand-in for the Chapman function, then hand-set zenith and limb colour terms, a tone curve and an alpha from the view ray's transmittance; not a precomputed multiple-scattering table."
+      },
+      "note": "A 256 by 128 RGBA table of the sky's colour, u the view zenith cosine on a signed square root over -0.35 to 1, v the sun zenith cosine, read by the WebGL sky dome and the WebGPU Earth and its atmosphere shell. Where its Mie asymmetry of 0.76 comes from is open: neither source uses it. It stands until a real precomputation replaces it. Its command remade it byte for byte on macOS on 29 Nov 2026."
     }
   ],
   "fileSets": []

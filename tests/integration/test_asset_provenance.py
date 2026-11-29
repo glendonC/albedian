@@ -210,4 +210,4 @@ def test_this_repository_passes():
     assert result.errors == [], "\n".join(result.errors)
     assert result.files == result.recorded + result.gaps + result.records
     assert result.recorded > 7000  # the catalog star tiles alone are 7,672 files
-    assert 0 < result.gaps <= len(vp.BASELINE_GAPS)
+    assert result.gaps == len(vp.BASELINE_GAPS) == 0  # the last gap, the atmosphere table, has its record

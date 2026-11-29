@@ -51,9 +51,8 @@ GAPS_FORMAT = "albedian.asset-provenance-gaps"
 
 # The assets under apps/web/public that had no provenance record on 2026-11-04, when this check
 # arrived, each pinned by its SHA-256 then. provenance_gaps.json may drop entries, never add one.
-BASELINE_GAPS: dict[str, str] = {
-    "apps/web/public/textures/bruneton_atmo_lut.png": "9747ec7c4555cba7bc7fbee4ae5839e09196e9d75d23023aec5ff76b3f36c4dd",
-}
+# None is left: the last, textures/bruneton_atmo_lut.png, has had its record since bruneton-record-one.
+BASELINE_GAPS: dict[str, str] = {}
 
 
 class Gap(BaseModel):

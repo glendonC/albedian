@@ -1,10 +1,5 @@
 {
   "format": "albedian.asset-provenance-gaps",
   "formatVersion": 1,
-  "gaps": [
-    {
-      "path": "apps/web/public/textures/bruneton_atmo_lut.png",
-      "reason": "Made by scripts/bake_bruneton_lut_and_splats.py: hand-set single scattering with no outside data, to be replaced by a real Bruneton precomputation. A record needs at least one source."
-    }
-  ]
+  "gaps": []
 }

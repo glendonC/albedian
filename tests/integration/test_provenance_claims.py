@@ -1655,6 +1655,121 @@ def _(f: Files) -> None:
 
 
 # =============================================================================================
+# The sky's atmosphere table (scripts/bake_bruneton_lut_and_splats.py): its values are set in the script, so no row
+# compares with a source; the ray's 32 steps, the 6420 km top and the stand-in for the Chapman function are steps the
+# file cannot show
+# =============================================================================================
+
+LUT = "textures/bruneton_atmo_lut.png"
+
+
+def _rgba(data: bytes) -> np.ndarray:
+    im = image(data)
+    assert im.format == "PNG" and im.mode == "RGBA"
+    return np.asarray(im).astype(np.int16)
+
+
+def _lut_with(f: Files, change: Callable[[np.ndarray], Any], mode: str = "RGBA") -> None:
+    """Hold a changed copy of the table in f: change edits its RGBA bytes in place; mode "RGB" drops the alpha."""
+    rgba = _rgba(f.bytes(LUT)).astype(np.uint8)
+    change(rgba)
+    buffer = io.BytesIO()
+    Image.fromarray(rgba if mode == "RGBA" else rgba[:, :, :3].copy(), mode).save(buffer, "PNG")
+    f.set_bytes(LUT, buffer.getvalue())
+
+
+@lru_cache(maxsize=1)
+def _lut_remade() -> bytes:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "lut.png"
+        bake("bake_bruneton_lut_and_splats").bake_bruneton_atmo_lut(out, width=256, height=128)
+        return out.read_bytes()
+
+
+@claim(LUT, "Made by the app's own script, not copied")
+def _lut_made(f: Files) -> None:
+    served, made = _rgba(f.bytes(LUT)), _rgba(_lut_remade())
+    # Within one step of eight bits in all but one byte in a thousand: floating point may round a value across a step
+    # on another platform (test_bruneton_record.py's remake holds the same bound on both Linux jobs)
+    diff = np.abs(served - made)
+    assert diff.max() <= 1 and int((diff > 0).sum()) <= served.size // 1000
+
+
+def _two_steps_off(rgba: np.ndarray) -> None:
+    rgba[0, 0, 0] = int(rgba[0, 0, 0]) + 2 if rgba[0, 0, 0] < 254 else int(rgba[0, 0, 0]) - 2
+
+
+@_lut_made.wrong
+def _(f: Files) -> None:
+    # One byte two steps off: the nearest change past the bound
+    _lut_with(f, _two_steps_off)
+
+
+@claim(LUT, "an alpha from the view ray's transmittance")
+def _lut_alpha(f: Files) -> None:
+    alpha = _rgba(f.bytes(LUT))[:, :, 3]
+    # Along each row the view ray rises from a view cosine of minus 0.35, below the horizon (the first column), to the
+    # zenith (the last); the bake's alpha falls with the ray's optical depth, which only shrinks as the ray rises, so
+    # alpha never falls along a row and ends higher
+    assert np.all(np.diff(alpha, axis=1) >= 0) and np.all(alpha[:, -1] > alpha[:, 0])
+    # Some light is lost on every ray
+    assert alpha.max() < 255
+
+
+def _alpha_reversed(rgba: np.ndarray) -> None:
+    rgba[:, :, 3] = rgba[:, ::-1, 3].copy()
+
+
+@_lut_alpha.wrong
+def _(f: Files) -> None:
+    _lut_with(f, _alpha_reversed)
+
+
+def _one_step_more_per_thousand(rgba: np.ndarray) -> None:
+    flat = rgba.reshape(-1)
+    made = _rgba(_lut_remade()).astype(np.uint8).reshape(-1)
+    same = np.flatnonzero((flat == made) & (flat < 255))[: flat.size // 1000 + 1]
+    assert same.size == flat.size // 1000 + 1
+    flat[same] += 1
+
+
+def _alpha_one_step_fall(rgba: np.ndarray) -> None:
+    rows, cols = np.nonzero(np.diff(rgba[:, :, 3].astype(np.int16), axis=1) == 1)
+    r, c = int(rows[0]), int(cols[0])
+    rgba[r, c, 3], rgba[r, c + 1, 3] = rgba[r, c + 1, 3], rgba[r, c, 3]
+
+
+def _alpha_flat(rgba: np.ndarray) -> None:
+    rgba[:, :, 3] = rgba[0, 0, 3]
+
+
+def _alpha_full_at_zenith(rgba: np.ndarray) -> None:
+    rgba[:, -1, 3] = 255
+
+
+@pytest.mark.parametrize(
+    ("check", "change", "mode"),
+    [
+        pytest.param(_lut_made, _two_steps_off, "RGBA", id="made: one byte two steps off"),
+        pytest.param(_lut_made, _one_step_more_per_thousand, "RGBA", id="made: one step off in one byte more per thousand"),
+        pytest.param(_lut_alpha, _alpha_reversed, "RGBA", id="alpha: reversed along the rows"),
+        pytest.param(_lut_alpha, _alpha_one_step_fall, "RGBA", id="alpha: one fall of one step"),
+        pytest.param(_lut_alpha, _alpha_flat, "RGBA", id="alpha: the same everywhere"),
+        pytest.param(_lut_alpha, _alpha_full_at_zenith, "RGBA", id="alpha: full at the zenith"),
+        pytest.param(_lut_alpha, lambda rgba: None, "RGB", id="alpha: none"),
+    ],
+)
+def test_the_atmosphere_table_rows_fail_on_each_nearest_wrong_table(check, change, mode) -> None:
+    """Each row's one wrong copy shows it bites; these are the copies nearest each of its bounds, one bound broken each."""
+    files = Files()
+    _lut_with(files, change, mode)
+    with pytest.raises(AssertionError):
+        check(files)
+
+
+# =============================================================================================
 # The rows, and that every script-made file has some
 # =============================================================================================
 
@@ -1687,4 +1802,4 @@ def test_every_script_made_file_has_its_claims_here() -> None:
             if entry["producedBy"]["method"] == "script":
                 made.add(str((record.parent / (entry.get("path") or entry["checksums"])).relative_to(PUBLIC)))
     # The hangar's files get their rows from the record itself, so only the others are counted here
-    assert made == {c.file for c in CLAIMS} and len({m for m in made if not m.startswith("models/hangar/")}) == 27
+    assert made == {c.file for c in CLAIMS} and len({m for m in made if not m.startswith("models/hangar/")}) == 28
