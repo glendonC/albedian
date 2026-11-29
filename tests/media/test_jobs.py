@@ -1473,6 +1473,21 @@ def test_a_still_whose_darkest_quarter_is_a_flat_band_succeeds_as_dark_level_fla
     assert measured["notes"][0] == tone.NOTE_NOISE_NOT_MEASURED and media_jobs.NOTE_BLACK not in measured["notes"]
 
 
+def test_a_still_restored_at_restore_revision_twenty_three_reads_the_band_beside_its_kept_regions(client) -> None:
+    # band-rule-one [decided 2026-11-29 06:36 by the lead]: a still's gate and passes read the band beside every kept
+    # region by its own rule; the number is the next free revision when it was built, 22 being clip-unchanged-rims-one's
+    from services.media import variants
+
+    assert media_jobs.MEDIA_PRODUCER.revision >= 23
+    assert variants.PIPELINE_VERSION == f"1.{media_jobs.MEDIA_PRODUCER.revision}.0"
+    scene = star_field(11, size=192, count=10, noise_sigma=0.0015, peaks=(0.01, 0.2))
+    sha = upload(client, png16.write_png16(scene.codes.astype(np.uint16), None))
+    job = finished(client, client.post(f"/api/media/{sha}/restore", json={"kind": "restoration"}).json())
+    assert job["state"] == "succeeded", job
+    record = client.get(f"/api/media/{sha}/variants/{job['variantId']}").json()
+    assert record["graph"]["pipelineVersion"] == "1.23.0"
+
+
 def test_a_restored_still_records_the_share_of_its_own_grain_it_keeps_at_restore_revision_fifteen(client) -> None:
     # fine-noise-floor-one [decided 2026-11-24 and 2026-11-25 by the lead]: the spatial step names the share of the
     # photo's own finest noise the sky keeps (asked 0.35, lowered by the cap in places or not), and the fine noise left

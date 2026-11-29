@@ -438,6 +438,21 @@ centroid, counted among the variant's points and its unconfirmed points; the con
 A star of 4 codes, or of 2, painted with its centre in a kept region's 2 px edge changes a core sample by far more
 than that, so the search may leave the edge out [tested: P-RST-11's edge property, radii 2 to 12].
 
+**The band beside a kept region** [decided 2026-11-29 by the lead, band-rule-one; values proposed]. The store sets a
+kept core to the original and blends a kept edge from the stored sky round it, so a star the restore made 1 to 3 px
+beside a kept region reaches the stored file cut where its footprint meets a kept sample, and the detector's shape
+tests can miss it: on main a star of 4 codes painted in the notch of rp-b-16's crown, 1 px from a kept sample, and
+stored as the job stores it passed the whole gate [tested: tests/media/test_band_rule.py on a 768 px crop]. A still's
+gate, its trials and its dissolve passes therefore also read every free sample within 4 px of a kept one: it is a
+place where it stands 2 codes over the original's own free sky there (the original lifted and stored, averaged over
+its free samples by two B3 levels) and 2 codes beyond the farthest residual over a fit of the free samples of its
+3 px ring (a quadratic where 12 of the ring's 24 are free, a plane where 3 are, their mean where they lie on one side
+of it). A sample the original holds is never such a place. The passes take the original back over each such place, and
+after them settle the band in at most 8 rounds, the original taken back over a 3 px disc round every place still
+unconfirmed. A clip's frames do not read the band (RESTORE-CLIP's). Unsolved on real data [tested]: rp-a-01's place
+(2098, 52), where the restore's own light beside the kept region is not separable from a star of 4 codes by the rings
+round it; where the gate cannot see such a star is blind-place-one's.
+
 **Kept edges** [proposed for restore-4f]. The job stores each kept edge sample (weight between 0 and 1) as its weight
 times the original lifted and stored, plus the rest times the B3 average over 3 levels of the stored samples around
 it outside every kept region, rounded; where no such sample lies within the average's 14 px reach, as the original's.

@@ -331,7 +331,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
     lap("stars")
     measurement = noise.measure_noise(linear, codes, field.footprint, field.clipped,
                                       encode_slope=transfer.luma_encode_slope, code_steps=int(top))
-    kept = gate.kept_regions(field, codes, top, luminance, measurement)
+    kept = gate.kept_regions(field, codes, top, luminance, measurement, beside=True)
     lap("noise_and_kept")
     steps = [{"kind": "decode", "version": STEP_VERSION, "parameters": still.parameters},
              {"kind": "find_stars", "version": stars.STEP_VERSION, "parameters": stars.parameters() + _settings(
@@ -354,7 +354,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
             # stays measured, by the clip's flat test [decided 2026-11-24 13:25, 13:59, 17:23 and 19:36 by the lead,
             # photo-flatband-one]; the whole-frame reasons above are given first, as before
             measurement = noise.NoiseMeasurement("dark_level_flat")
-            kept = gate.kept_regions(field, codes, top, luminance, measurement)
+            kept = gate.kept_regions(field, codes, top, luminance, measurement, beside=True)
     send("measure")  # Measured: the stars, the noise and the kept regions, the dark level's band tested
     if measurement.reason is None:
         measured["noise"] = measurement.table()
@@ -623,8 +623,12 @@ class Trials:
                                                     > gate.UNCHANGED_TOLERANCE_CODES16))
         # A raised sample or cluster: its ring is 2 px around it, read from the same window
         luma_window = gate.stored_luma(stored)
-        places = gate.raised_places(luma_window, gate.stored_luma(context.expected[b0:b1, a0:a1]),
-                                    kept.left_out[b0:b1, a0:a1], context.field.clipped[b0:b1, a0:a1])
+        expected_window = gate.stored_luma(context.expected[b0:b1, a0:a1])
+        places = gate.raised_places(luma_window, expected_window, kept.left_out[b0:b1, a0:a1],
+                                    context.field.clipped[b0:b1, a0:a1])
+        if kept.beside:
+            places += gate.beside_raised(luma_window, expected_window, kept.left_out[b0:b1, a0:a1],
+                                         context.field.clipped[b0:b1, a0:a1])
         inside = [p for p in places if rows.start <= p.y_px + b0 < rows.stop and columns.start <= p.x_px + a0 < columns.stop]
         raised = False
         if inside:

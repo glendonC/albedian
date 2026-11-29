@@ -161,6 +161,9 @@ pictures under `.cache/restore-review/<unit>/`.
   - [x] photo-child-attempt-one [decided 2026-11-29 18:04 by the lead]: a still's child keeps a failed attempt with the
     internal error's sentence for any error no step names before its variant is published, as a clip's child does
     (`jobs.restoration_in_child`, design section 11, the states).
+  - [x] band-rule-one [decided 2026-11-29 06:36 by the lead; re-formed alone 2026-11-30 07:01]: a still's gate and
+    passes read the band beside every kept region by its own rule (`gate.beside_raised`) and take the original back
+    where it finds made light there, at restore revision 23 (design section 7, the band beside a kept region).
 
 - [x] 5. restore-5: clip input and output (REQ-RST-3.7, REQ-RST-7.5 to 7.7, 7.9, 7.10; P-RST-15, 16, 17)
   - New: `services/media/clip_io.py` (probe, the streamed decode with each frame's time, the streamed encode with

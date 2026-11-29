@@ -508,6 +508,131 @@ def raised_places(luma: np.ndarray, original_luma: np.ndarray, left_out: np.ndar
     return places
 
 
+# The band beside every kept region where the detector cannot see a star the restore made: the store sets a kept core
+# to the original and blends a kept edge from the stored sky round it (`kept_samples`), so such a star reaches the
+# stored file only on its free samples, cut where its footprint meets a kept sample, and the detector's shape tests ask
+# for the whole star [proposed for band-rule-one, the lead's ruling of 2026-11-29 06:36: AUDIT-B's verdict on
+# keep-dark-one, a star of 4 codes painted 1 to 3 px beside a kept region and stored as the job stores it passed the
+# whole gate on public photos, its kept neighbours read 0, three of four in a notch of rp-b-16's crown; main's own
+# restore passed 17 of 40 such places measured on six crops, rp-b-16's and rp-a-01's among them,
+# .lead/kiro/reports/RESTORE-PHOTO/keep-dark-two-question-2.md; a footprint of sigma 1.3 px keeps under a code of 255
+# past 4 px]
+KEPT_BAND_PX = 4.0
+# A band sample is read against the original's own free sky there: the original lifted and stored, its luma averaged
+# over the free samples round it by the B3 kernel at this many levels [proposed: a reach of 6 px, past a star's
+# footprint, so the original's grain at one sample neither hides a star nor raises one]
+BESIDE_SKY_LEVELS = 2
+# Its ring is the 24 samples 3 px round it (RAISE_OFFSETS_OUTER), where a star of sigma 1.3 px leaves under 0.3 codes
+# of its 4 [proposed: with the 2 px ring too, a quadratic took 1.2 codes of a star on rp-c-10's crop into the sky]
+BESIDE_OFFSETS = RAISE_OFFSETS_OUTER
+# The free ones are fitted with a quadratic surface where this many are free [proposed: half the ring, twice the
+# surface's six terms; it takes in a silhouette's shoulder, which a plane leaves as a residual of 2 codes on rp-c-10]
+BESIDE_QUAD_LEAST = 12
+# with a plane where this many are [proposed: the plane's three terms]
+BESIDE_PLANE_LEAST = 3
+# and only where the free ones lie round the sample, their centroid within this distance of it; a ring free on one side
+# only gives their mean [proposed: a plane through one side of a star's flank stands at its centre over half the star,
+# rp-b-16's notch]
+BESIDE_CENTRED_PX = 1.0
+
+
+def beside_band(left_out: np.ndarray) -> np.ndarray:
+    """The free samples within KEPT_BAND_PX of a left-out sample."""
+    region = np.asarray(left_out, dtype=bool)
+    if not region.any():
+        return np.zeros(region.shape, dtype=bool)
+    return ~region & (ndimage.distance_transform_edt(~region) <= KEPT_BAND_PX)
+
+
+def free_sky(luma: np.ndarray, left_out: np.ndarray, levels: int = BESIDE_SKY_LEVELS) -> np.ndarray:
+    """The B3 cascade of `levels` levels of the luma's free samples, each average divided by its free weight; the luma
+    itself where no free sample lies within reach."""
+    luma = np.asarray(luma, dtype=np.float64)
+    keep = (~np.asarray(left_out, dtype=bool)).astype(np.float64)
+    total, weight = luma * keep, keep
+    for level in range(levels):
+        total, weight = noise.b3_smooth(total, 2**level), noise.b3_smooth(weight, 2**level)
+    enough = weight >= FILL_WEIGHT_FLOOR
+    return np.where(enough, total / np.where(enough, weight, 1.0), luma)
+
+
+def _ring_fit(stack: np.ndarray, valid: np.ndarray, terms: int) -> tuple[np.ndarray, np.ndarray]:
+    """For each row of `stack` (values at BESIDE_OFFSETS, `valid` where free), the least-squares surface of `terms`
+    terms (1, x, y, x^2, xy, y^2) through its free values: its value at the centre and the farthest free value from it;
+    with one term, their mean."""
+    dy = np.array([d for d, _ in BESIDE_OFFSETS], dtype=np.float64)
+    dx = np.array([d for _, d in BESIDE_OFFSETS], dtype=np.float64)
+    basis = np.stack([np.ones_like(dx), dx, dy, dx * dx, dx * dy, dy * dy][:terms], axis=1)
+    weight = valid.astype(np.float64)
+    values = np.where(valid, stack, 0.0)
+    normal = np.einsum("nk,ki,kj->nij", weight, basis, basis)
+    right = np.einsum("nk,ki->ni", weight * values, basis)
+    coefficients = np.einsum("nij,nj->ni", np.linalg.pinv(normal), right)
+    fitted = coefficients @ basis.T
+    return coefficients[:, 0], np.where(valid, np.abs(values - fitted), 0.0).max(axis=1)
+
+
+def _band_raised(luma: np.ndarray, original_luma: np.ndarray, region: np.ndarray, band: np.ndarray,
+                 star: float) -> np.ndarray:
+    """Which samples of `band` the band's rule raises (`beside_raised`) with a star of `star` codes peak (sigma
+    STAR_SIGMA_PX) added at each one on its own, its light on the free samples of the ring as on the sample: 0 for the
+    stored file as it is."""
+    # A sample the original recorded (the passes take it back beside a point) is no made light, whatever its grain
+    asked = band & (luma + star - free_sky(original_luma, region) >= RAISE_CODES) & (
+        luma + star - original_luma > UNCHANGED_TOLERANCE_CODES16 / CODES_PER_8_BIT)
+    raised = np.zeros(luma.shape, dtype=bool)
+    reach = 3
+    padded = np.pad(np.where(region, np.nan, luma), reach, mode="edge")
+    dys = np.array([d for d, _ in BESIDE_OFFSETS], dtype=np.float64)
+    dxs = np.array([d for _, d in BESIDE_OFFSETS], dtype=np.float64)
+    light = star * np.exp(-(dxs**2 + dys**2) / (2 * STAR_SIGMA_PX**2))
+    ys, xs = np.nonzero(asked)
+    for i0 in range(0, ys.size, 1 << 16):
+        y, x = ys[i0:i0 + (1 << 16)], xs[i0:i0 + (1 << 16)]
+        stack = np.stack([padded[reach + y + dy, reach + x + dx] for dy, dx in BESIDE_OFFSETS], axis=1) + light
+        valid = np.isfinite(stack)
+        count = valid.sum(axis=1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            centred = (np.abs((valid * dxs).sum(axis=1) / count) <= BESIDE_CENTRED_PX) & (
+                np.abs((valid * dys).sum(axis=1) / count) <= BESIDE_CENTRED_PX)
+        quadratic = centred & (count >= BESIDE_QUAD_LEAST)
+        plane = centred & ~quadratic & (count >= BESIDE_PLANE_LEAST)
+        mean = ~quadratic & ~plane & (count >= 1)
+        rise = np.full(y.size, -np.inf)
+        for pick, terms in ((quadratic, 6), (plane, 3), (mean, 1)):
+            if pick.any():
+                centre, farthest = _ring_fit(stack[pick], valid[pick], terms)
+                rise[pick] = luma[y[pick], x[pick]] + star - centre - farthest
+        raised[y, x] = rise >= RAISE_CODES
+    return raised
+
+
+def beside_raised(luma: np.ndarray, original_luma: np.ndarray, left_out: np.ndarray, clipped: np.ndarray, *,
+                  only_tiles: set[int] | None = None) -> list[stars.Point]:
+    """The places in the band beside a kept region (`beside_band`, outside clipped regions) where a sample stands
+    RAISE_CODES over the original's own free sky there (`free_sky` of `original_luma`, the original lifted and stored)
+    and RAISE_CODES beyond the farthest residual over the fit of the free samples of its 3 px ring (a quadratic
+    surface where BESIDE_QUAD_LEAST are free round it, a plane where BESIDE_PLANE_LEAST are, their mean where they lie
+    on one side, BESIDE_CENTRED_PX): what a star the restore made there leaves on the free samples, where the detector
+    cannot see it. Each connected group (eight neighbours) is one place at its highest sample (snr 0)."""
+    luma = np.asarray(luma, dtype=np.float64)
+    region = np.asarray(left_out, dtype=bool)
+    band = beside_band(region) & ~np.asarray(clipped, dtype=bool)
+    if not band.any():
+        return []
+    height, width = luma.shape
+    reach = 3
+    band[:reach], band[height - reach:], band[:, :reach], band[:, width - reach:] = False, False, False, False
+    raised = _band_raised(luma, np.asarray(original_luma, dtype=np.float64), region, band, 0.0)
+    if not raised.any():
+        return []
+    labels, count = ndimage.label(raised, structure=np.ones((3, 3), dtype=bool))
+    highest = ndimage.maximum_position(np.where(raised, luma, -np.inf), labels, range(1, count + 1))
+    first = stars.first_tiles(height, width, np.array([c for _, c in highest]), np.array([r for r, _ in highest]))
+    return [stars.Point(float(c), float(r), 0.0, int(tile)) for (r, c), tile in zip(highest, first)
+            if only_tiles is None or int(tile) in only_tiles]
+
+
 def kept_changed(variant: np.ndarray, expected: np.ndarray, core: np.ndarray) -> list[stars.Point]:
     """The places inside `core` (a kept region's samples) where the stored file is not what it must be (`expected`:
     `kept_samples`, or the original lifted and stored for a core alone): each connected group (eight neighbours) of
@@ -692,10 +817,12 @@ KEPT_EDGE_PX = stars.FOOTPRINT_EDGE_PX
 @dataclass(frozen=True)
 class Kept:
     """The stars of criterion 1 and every region the pipeline keeps as the original recorded it: `weight` 0 to 1, 1
-    inside a star's radius, a clipped component's bloom or a bright region."""
+    inside a star's radius, a clipped component's bloom or a bright region. `beside` (a still's): the gate and the
+    passes also read the band beside every kept region by its own rule (`beside_raised`)."""
 
     field: stars.StarField
     weight: np.ndarray
+    beside: bool = False
 
     @property
     def core(self) -> np.ndarray:
@@ -861,13 +988,13 @@ def bright_regions(luminance: np.ndarray, measurement: noise.NoiseMeasurement) -
 
 
 def kept_regions(field: stars.StarField, codes: np.ndarray, peak: float, luminance: np.ndarray,
-                 measurement: noise.NoiseMeasurement | None) -> Kept:
+                 measurement: noise.NoiseMeasurement | None, beside: bool = False) -> Kept:
     """The stars' footprints, the clipped components' blooms and, where the noise table is measured, the bright
-    regions, the largest weight where they meet."""
+    regions, the largest weight where they meet; `beside` (a still's) reads the band beside them by its own rule."""
     weight = np.maximum(field.footprint, stars.footprint_map(field.footprint.shape, bloom_discs(codes, peak)))
     if measurement is not None and measurement.reason is None:
         weight = np.maximum(weight, bright_regions(luminance, measurement))
-    return Kept(field, weight)
+    return Kept(field, weight, beside)
 
 
 def smooth_without(frame: np.ndarray, core: np.ndarray, levels: int) -> np.ndarray:
@@ -1007,8 +1134,10 @@ def dissolve(working: np.ndarray, *, linear: np.ndarray, to_stored, to_original_
                                   kept=kept, searches=searches)
         at_gate, _ = variant_points(luma, kept.field.clipped, threshold=VARIANT_THRESHOLD_SNR, only_tiles=dirty,
                                     kept=kept, searches=searches)
+        beside = (beside_raised(luma, expected_luma, left_out, kept.field.clipped, only_tiles=dirty) if kept.beside
+                  else [])
         points = stars._merged(lower + at_gate + raised_places(luma, expected_luma, left_out, kept.field.clipped,
-                                                               only_tiles=dirty))
+                                                               only_tiles=dirty) + beside)
         del luma
         ok = confirmed(points, original, stored, expected, left_out)
         del stored
@@ -1031,8 +1160,13 @@ def dissolve(working: np.ndarray, *, linear: np.ndarray, to_stored, to_original_
             placed.append(stars.Star(point.x_px, point.y_px, point.snr,
                                      max(radius, DISSOLVE_MIN_RADIUS_PX) + DISSOLVE_GROW_PX * index))
         del luma, measured_on
-        smoothed = [p for p in placed if not near_core[min(core.shape[0] - 1, int(round(p.y_px))), min(core.shape[1] - 1, int(round(p.x_px)))]]
-        kept_back = [p for p in placed if near_core[min(core.shape[0] - 1, int(round(p.y_px))), min(core.shape[1] - 1, int(round(p.x_px)))]]
+        # A point the band's rule found beside a kept region (`beside_raised`) takes the original too: the sky there
+        # is smoothed from one side, and smoothing it again leaves the light that made the point
+        taken = [near_core[min(core.shape[0] - 1, int(round(p.y_px))), min(core.shape[1] - 1, int(round(p.x_px)))]
+                 or any(math.hypot(p.x_px - b.x_px, p.y_px - b.y_px) <= stars.MATCH_RADIUS_PX for b in beside)
+                 for p in placed]
+        smoothed = [p for p, back in zip(placed, taken) if not back]
+        kept_back = [p for p, back in zip(placed, taken) if back]
         # The fill and the discs give a kept region's edge no weight, as its core: a fill that took the edge's light
         # in kept a point 3.2 px from a lit region's core, in a bay the region wraps round, through three passes on
         # rp-b-03 [tested: restore-4e]. Blending channel by channel into the fresh `fill` array avoids holding three
@@ -1059,7 +1193,49 @@ def dissolve(working: np.ndarray, *, linear: np.ndarray, to_stored, to_original_
         per_pass.append(len(unconfirmed))
         dirty = {i for i, tile in enumerate(grid) if changed[tile.y0:tile.y1, tile.x0:tile.x1].any()}
         del changed
+    if kept.beside:
+        working = settle_beside(working, linear=linear, to_stored=to_stored, read_luma=read_luma,
+                                expected_luma=expected_luma, original=original, kept=kept, expected=expected,
+                                searches=searches)
     return Dissolved(working, per_pass)
+
+
+# After the passes, the band beside the kept regions is settled in at most this many rounds, each taking the original
+# back over every place there the band's rule still finds unconfirmed (`settle_beside`) [proposed: a sample the
+# original recorded is never asked again, so each round only adds samples the original holds]
+BESIDE_SETTLE_ROUNDS = 8
+# over a disc of this radius round each [proposed: the dissolve's least disc, past the 3 x 3 the confirmation reads]
+BESIDE_TAKE_PX = DISSOLVE_MIN_RADIUS_PX
+
+
+def settle_beside(working: np.ndarray, *, linear: np.ndarray, to_stored, read_luma, expected_luma: np.ndarray,
+                  original: Original, kept: Kept, expected: np.ndarray, searches: Searches | None = None) -> np.ndarray:
+    """The working image with the original taken back, outside the kept cores, over a disc of BESIDE_TAKE_PX round
+    every place the band's rule finds (`beside_raised`) that the original does not confirm, round after round, at most
+    BESIDE_SETTLE_ROUNDS: the restore's own light beside a kept region (a sky smoothed from one side, a texture the
+    denoise flattened) that the passes' smoothing leaves where it is."""
+    core = kept.core
+    band = beside_band(kept.left_out)
+    height, width = band.shape
+    for _ in range(BESIDE_SETTLE_ROUNDS):
+        stored = to_stored(working)
+        luma = read_luma(stored)
+        found, _ = variant_points(luma, kept.field.clipped, kept=kept, searches=searches)
+        places = stars._merged(found + raised_places(luma, expected_luma, kept.left_out, kept.field.clipped)
+                               + beside_raised(luma, expected_luma, kept.left_out, kept.field.clipped))
+        del luma
+        places = [p for p, good in zip(places, confirmed(places, original, stored, expected, kept.left_out))
+                  if not good and band[min(height - 1, int(round(p.y_px))), min(width - 1, int(round(p.x_px)))]]
+        del stored
+        if not places:
+            break
+        back = disc_map(core.shape, [stars.Star(p.x_px, p.y_px, 0.0, BESIDE_TAKE_PX) for p in places], edge=0)
+        back *= 1.0 - core.astype(np.float64)
+        rest = 1.0 - back
+        for c in range(working.shape[-1]):
+            working[..., c] = back * linear[..., c] + rest * working[..., c]
+        del back, rest
+    return working
 
 
 # =============================================================================================
@@ -1156,7 +1332,9 @@ def run_gate(stored: np.ndarray, *, original: Original, kept: Kept, expected: np
     read_luma = stored_luma if luma_of is None else luma_of
     luma = read_luma(stored)
     points, left_out = variant_points(luma, kept.field.clipped, kept=kept, searches=searches)
-    points = stars._merged(points + raised_places(luma, read_luma(expected), kept.left_out, kept.field.clipped))
+    expected_luma = read_luma(expected)
+    points = stars._merged(points + raised_places(luma, expected_luma, kept.left_out, kept.field.clipped)
+                           + (beside_raised(luma, expected_luma, kept.left_out, kept.field.clipped) if kept.beside else []))
     ok = confirmed(points, original, stored, expected, kept.left_out)
     changed = kept_changed(stored, kept_samples(stored, expected, kept.weight, code_step), kept.left_out)
     unconfirmed_points = [p for p, good in zip(points, ok) if not good] + changed
