@@ -38,3 +38,5 @@
   - Traced to: `apps/web/src/spatial/flight/__tests__/floorAlive.test.ts`, `floorAliveLayer.test.tsx`
 - [x] 19. The laptop's speed line stands while the flight flies on its own (speed-line-own-one; DECIDED-BY-LEAD 27 Nov 23:34, UIUX F4): through the approach and at the floor, under the Simulated tag, telling the speed the star layer reports (the orbit's whole way flown at the floor); the phone shows none, as before
   - Traced to: `apps/web/src/reveal/__tests__/revealPhoto.test.tsx`
+- [x] 20. On the phone no craft is cut by the window's sides and none stands over the star flown to at the arrival (craft-phone-frame-two; DECIDED-BY-LEAD 27 Nov 21:39 and 28 Nov 05:37, UIUX-arrivalstar 15:50 and 16:32): the band gains the window's sides 8 px in, a box too large either way drawn at the largest size that fits both ways and moved only as far as it must; at the arrival's resting place the box then keeps clear of the star's mark by the arrival's clearance, moved up first and drawn smaller only where up is not enough, the craft moving toward that place on the arrival's own share
+  - Traced to: `apps/web/src/spatial/flight/__tests__/craftPhoneFrame.test.tsx`

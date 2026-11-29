@@ -324,6 +324,13 @@ export function arrivalCraftFraming(base: CraftFraming, viewportWidthPx: number,
     const markLeft = ARRIVAL_REST_SHARE.phone[0] * viewportWidthPx - ARRIVAL_MARK_HALF_PX;
     x = Math.min(ARRIVAL_CRAFT_SHARE.phone[0] * viewportWidthPx, markLeft - ARRIVAL_CLEAR_PX - half);
     y = Math.min(PHONE_SKY_TOP_PX + ARRIVAL_CRAFT_SHARE.phone[1] * band, PHONE_SKY_TOP_PX + band - half - ARRIVAL_CLEAR_PX);
+    // craft-phone-frame-two: the move and the star's mark at its resting point, for the craft layer to fit the resting
+    // place to the craft as drawn (whole inside the window's sides, then clear of the mark)
+    const [mx, my] = [ARRIVAL_REST_SHARE.phone[0] * viewportWidthPx, ARRIVAL_REST_SHARE.phone[1] * viewportHeightPx];
+    const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
+    const to: CraftFraming = { ...base, xPx: x, yPx: y };
+    const clearOfPx = { x0: mx - reach, y0: my - reach, x1: mx + reach, y1: my + reach };
+    return { ...base, xPx: base.xPx + (x - base.xPx) * p, yPx: base.yPx + (y - base.yPx) * p, arrival: { from: base, to, share: p, clearOfPx } };
   } else {
     x = ARRIVAL_CRAFT_SHARE.laptop[0] * viewportWidthPx;
     y = ARRIVAL_CRAFT_SHARE.laptop[1] * viewportHeightPx;

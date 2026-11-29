@@ -13,9 +13,11 @@ import { fileURLToPath } from 'node:url';
 import hangar from '../../../../public/models/hangar/hangar.json';
 import { FlightCraftLayer, type CraftRenderer } from '../FlightCraftLayer.js';
 import { ALIVE_AT_REST, type AliveSignals } from '../craftAlive.js';
-import { arrivalCraftFraming } from '../arrival.js';
+import { ARRIVAL_CLEAR_PX, ARRIVAL_MARK_HALF_PX, arrivalCraftFraming } from '../arrival.js';
+import { restPointPx } from '../heldStar.js';
+import { FLOOR_RISE_HALF_REACH } from '../floorAlive.js';
 import { CRAFTS } from '../crafts.js';
-import { PHONE_BAND_CLEAR_PX, PHONE_SKY_TOP_PX, fitFramingToBand, phoneBandFit, phoneBandOf, phoneCraftFraming, type CraftFraming } from '../craftScene.js';
+import { PHONE_BAND_CLEAR_PX, PHONE_SKY_TOP_PX, fitFramingClearOf, fitFramingToBand, phoneBandFit, phoneBandOf, phoneCraftFraming, type CraftFraming } from '../craftScene.js';
 import { flightCameraOf } from '../flightFrame.js';
 import { steerStartOf } from '../starView.js';
 
@@ -27,16 +29,18 @@ import { steerStartOf } from '../starView.js';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('phoneBandFit', () => {
-  const band = { topPx: 112, bottomPx: 264 };
+  const band = { topPx: 112, bottomPx: 264, leftPx: 8, rightPx: 382 };
   const base: CraftFraming = { xPx: 120, yPx: 180, diameterPx: 184, frameHeightPx: 168 };
+  const across = { x0: 60, x1: 180 };
 
   it('leaves a craft whose box stands inside the band as it is', () => {
-    expect(phoneBandFit(base, { y0: 112, y1: 264 }, band)).toEqual(base);
-    expect(phoneBandFit(base, { y0: 130, y1: 230 }, band)).toEqual(base);
+    expect(phoneBandFit(base, { ...across, y0: 112, y1: 264 }, band)).toEqual(base);
+    expect(phoneBandFit(base, { ...across, y0: 130, y1: 230 }, band)).toEqual(base);
+    expect(phoneBandFit(base, { x0: 8, y0: 130, x1: 382, y1: 230 }, band)).toEqual(base);
   });
 
   it('moves a craft over the top bar down only as far as it must, its size kept', () => {
-    const fit = phoneBandFit(base, { y0: 92, y1: 200 }, band);
+    const fit = phoneBandFit(base, { ...across, y0: 92, y1: 200 }, band);
     expect(fit.yPx).toBeCloseTo(200, 9);
     expect(fit.diameterPx).toBe(184);
     expect(fit.xPx).toBe(120);
@@ -44,23 +48,70 @@ describe('phoneBandFit', () => {
   });
 
   it('moves a craft over the readout up only as far as it must, its size kept', () => {
-    const fit = phoneBandFit(base, { y0: 140, y1: 270 }, band);
+    const fit = phoneBandFit(base, { ...across, y0: 140, y1: 270 }, band);
     expect(fit.yPx).toBeCloseTo(174, 9);
     expect(fit.diameterPx).toBe(184);
+    expect(fit.xPx).toBe(120);
   });
 
   it('draws a craft taller than the band smaller by the band over its height, its top at the band\'s top', () => {
     // 190 px tall in a band of 152: drawn at 152 / 190 of its size; about its framing point its top moves from 80 to
     // 180 - 100 * 0.8 = 100, then down to 112
-    const fit = phoneBandFit(base, { y0: 80, y1: 270 }, band);
+    const fit = phoneBandFit(base, { ...across, y0: 80, y1: 270 }, band);
     expect(fit.diameterPx).toBeCloseTo((184 * 152) / 190, 9);
     expect(fit.yPx).toBeCloseTo(180 + (112 - (180 - 100 * (152 / 190))), 9);
+    // across, its box scaled about the framing point (from 60 to 72, and to 168) stands inside, so it keeps its place
+    expect(fit.xPx).toBe(120);
   });
 
-  it('reads the band from a phone\'s framing: from the top bar\'s foot to the readout\'s top, each 8 px in', () => {
-    expect(phoneBandOf(phoneCraftFraming(390, 448))).toEqual({ topPx: 112, bottomPx: 440 });
-    expect(phoneBandOf({ xPx: 1, yPx: 2, diameterPx: 3 })).toBeNull();
-    expect(phoneBandOf({ xPx: 1, yPx: 2, diameterPx: 3, frameHeightPx: 0 })).toBeNull();
+  // craft-phone-frame-two (DECIDED-BY-LEAD 27 Nov 21:39, on AUDIT-D's Dawn cut by the sides at 402 by 714)
+  it('moves a craft over the window\'s left side right only as far as it must, its size and height kept', () => {
+    const fit = phoneBandFit(base, { x0: -30, y0: 130, x1: 200, y1: 230 }, band);
+    expect(fit.xPx).toBeCloseTo(158, 9);
+    expect(fit.yPx).toBe(180);
+    expect(fit.diameterPx).toBe(184);
+  });
+
+  it('moves a craft over the window\'s right side left only as far as it must, its size and height kept', () => {
+    const fit = phoneBandFit(base, { x0: 100, y0: 130, x1: 400, y1: 230 }, band);
+    expect(fit.xPx).toBeCloseTo(102, 9);
+    expect(fit.yPx).toBe(180);
+    expect(fit.diameterPx).toBe(184);
+  });
+
+  it('draws a craft wider than the band smaller by the band over its width, then moves it in as far as it must', () => {
+    // 500 px wide in a band of 374: drawn at 374 / 500; about the framing point at 120 its box runs from
+    // 120 - 160 * 0.748 = 0.32 to 120 + 340 * 0.748 = 374.32, then right by 7.68 to the band's left side
+    const fit = phoneBandFit(base, { x0: -40, y0: 150, x1: 460, y1: 210 }, band);
+    const k = 374 / 500;
+    expect(fit.diameterPx).toBeCloseTo(184 * k, 9);
+    expect(fit.xPx).toBeCloseTo(120 + (8 - (120 - 160 * k)), 9);
+    // its height (60 px, now 44.88) stands inside about the framing point, so it keeps its height
+    expect(fit.yPx).toBe(180);
+  });
+
+  it('draws a craft too large both ways smaller by whichever share is less', () => {
+    // 200 px tall in 152 (0.76) and 400 px wide in 374 (0.935): the height's
+    const fit = phoneBandFit(base, { x0: 0, y0: 80, x1: 400, y1: 280 }, band);
+    expect(fit.diameterPx).toBeCloseTo(184 * 0.76, 9);
+    // and the width's where it is less: 160 px tall in 152 (0.95) and 500 wide (0.748)
+    expect(phoneBandFit(base, { x0: -40, y0: 100, x1: 460, y1: 260 }, band).diameterPx).toBeCloseTo(184 * (374 / 500), 9);
+  });
+
+  it('leaves the framing as it is for a box it cannot measure across or down (no width, or not a number)', () => {
+    expect(phoneBandFit(base, { x0: Number.NaN, y0: 80, x1: 180, y1: 270 }, band)).toBe(base);
+    expect(phoneBandFit(base, { x0: 200, y0: 80, x1: 200, y1: 270 }, band)).toBe(base);
+    expect(phoneBandFit(base, { x0: -30, y0: Number.NaN, x1: 200, y1: 230 }, band)).toBe(base);
+    expect(phoneBandFit(base, { x0: -30, y0: 130, x1: 200, y1: 230 }, { ...band, rightPx: 8 })).toBe(base);
+  });
+
+  it('reads the band from a phone\'s framing and window: the top bar\'s foot to the readout\'s top, side to side, each 8 px in', () => {
+    expect(phoneBandOf(phoneCraftFraming(390, 448), 390)).toEqual({ topPx: 112, bottomPx: 440, leftPx: 8, rightPx: 382 });
+    expect(phoneBandOf(phoneCraftFraming(402, 317), 402)).toEqual({ topPx: 112, bottomPx: 309, leftPx: 8, rightPx: 394 });
+    expect(phoneBandOf({ xPx: 1, yPx: 2, diameterPx: 3 }, 390)).toBeNull();
+    expect(phoneBandOf({ xPx: 1, yPx: 2, diameterPx: 3, frameHeightPx: 0 }, 390)).toBeNull();
+    expect(phoneBandOf(phoneCraftFraming(390, 448), 16)).toBeNull();
+    expect(phoneBandOf(phoneCraftFraming(390, 448), 17)).toEqual({ topPx: 112, bottomPx: 440, leftPx: 8, rightPx: 9 });
   });
 
   it('is the band\'s top and foot each 8 px clear of the top bar\'s foot and the readout\'s top', () => {
@@ -70,7 +121,7 @@ describe('phoneBandFit', () => {
 });
 
 describe('fitFramingToBand: the craft as drawn brought whole into the band', () => {
-  const band = { topPx: 112, bottomPx: 440 };
+  const band = { topPx: 112, bottomPx: 440, leftPx: 8, rightPx: 382 };
   const base: CraftFraming = { xPx: 150, yPx: 300, diameterPx: 400, frameHeightPx: 344 };
   // A box that grows with the framed size as a craft near the camera does: faster than the size (a part close to the
   // camera), centred a little above the framing point
@@ -104,6 +155,110 @@ describe('fitFramingToBand: the craft as drawn brought whole into the band', () 
 
   it('is none when the craft cannot be placed at all', () => {
     expect(fitFramingToBand(base, band, () => null)).toBeNull();
+  });
+
+  // craft-phone-frame-two: across as up and down. A box that turns with its framing point as a near craft's does (the
+  // point moved across is another ray, so its box moves a little more than the point)
+  const turning = (f: CraftFraming) => {
+    const s = f.diameterPx / 200;
+    const dx = 1.05 * (f.xPx - 150);
+    return { x0: 150 + dx - 90 * s, y0: f.yPx - 80 * s, x1: 150 + dx + 150 * s, y1: f.yPx + 80 * s };
+  };
+
+  it('moves a box over the left side right only as far as it must, its size and height kept', () => {
+    const r = fitFramingToBand({ ...base, xPx: 60, diameterPx: 200 }, band, turning)!;
+    expect(r.framing.diameterPx).toBe(200);
+    expect(r.framing.yPx).toBe(300);
+    expect(r.box.x0).toBeGreaterThanOrEqual(band.leftPx - 0.25);
+    expect(r.box.x0).toBeLessThan(band.leftPx + 0.25);
+  });
+
+  it('moves a box over the right side left only as far as it must, its size kept', () => {
+    const r = fitFramingToBand({ ...base, xPx: 300, diameterPx: 200 }, band, turning)!;
+    expect(r.framing.diameterPx).toBe(200);
+    expect(r.box.x1).toBeLessThanOrEqual(band.rightPx + 0.25);
+    expect(r.box.x1).toBeGreaterThan(band.rightPx - 0.25);
+  });
+
+  it('draws a box wider than the band, though not taller, at the largest size whose box fits across, not smaller', () => {
+    // A wide craft near the camera: its width grows faster than the size, its height stays well inside the band
+    const wideNear = (f: CraftFraming) => {
+      const s = f.diameterPx / 400;
+      const wide = 250 * s + 600 * s * s * s;
+      return { x0: f.xPx - 0.3 * wide, y0: f.yPx - 60 * s, x1: f.xPx + 0.7 * wide, y1: f.yPx + 60 * s };
+    };
+    const r = fitFramingToBand(base, band, wideNear)!;
+    expect(r.box.x0).toBeGreaterThanOrEqual(band.leftPx - 0.25);
+    expect(r.box.x1).toBeLessThanOrEqual(band.rightPx + 0.25);
+    expect(r.box.y0).toBeGreaterThanOrEqual(band.topPx - 0.25);
+    expect(r.box.y1).toBeLessThanOrEqual(band.bottomPx + 0.25);
+    // Its box fills the band's width within a pixel, and a size one percent larger would not fit
+    expect(r.box.x1 - r.box.x0).toBeGreaterThan(band.rightPx - band.leftPx - 1);
+    const larger = wideNear({ ...r.framing, diameterPx: r.framing.diameterPx * 1.01 });
+    expect(larger.x1 - larger.x0).toBeGreaterThan(band.rightPx - band.leftPx);
+  });
+});
+
+describe('fitFramingClearOf: whole in the band, then clear of the star\'s mark (craft-phone-frame-two)', () => {
+  const band = { topPx: 112, bottomPx: 440, leftPx: 8, rightPx: 382 };
+  const clear = { x0: 195, y0: 334.6, x1: 255, y1: 394.6 };
+  const linear = (tall: number, wide: number) => (f: CraftFraming) => {
+    const s = f.diameterPx / 184;
+    return { x0: f.xPx - (wide / 2) * s, y0: f.yPx - (tall / 2) * s, x1: f.xPx + (wide / 2) * s, y1: f.yPx + (tall / 2) * s };
+  };
+  const at: CraftFraming = { xPx: 103, yPx: 348, diameterPx: 184, frameHeightPx: 344 };
+
+  it('leaves a box clear of the mark where the band fit puts it', () => {
+    const left = fitFramingClearOf(at, band, clear, linear(120, 160))!;
+    expect(left.framing).toEqual(at);
+    // over the left side: moved right as far as it must and, still left of the clear line, not raised
+    const r = fitFramingClearOf({ ...at, xPx: 60 }, band, clear, linear(120, 160))!;
+    expect(r.box.x0).toBeCloseTo(8, 6);
+    expect(r.framing.yPx).toBe(348);
+  });
+
+  it('moves a box the sides push into the mark\'s clearance up only as far as it must, its size kept', () => {
+    // 240 wide from 60: the sides move it to 8 to 248, into the clearance; 140 tall fits above it, so its foot goes to 334.6
+    const r = fitFramingClearOf({ ...at, xPx: 60 }, band, clear, linear(140, 240))!;
+    expect(r.framing.diameterPx).toBe(184);
+    expect(r.box.x0).toBeCloseTo(8, 6);
+    expect(r.box.y1).toBeCloseTo(334.6, 6);
+    expect(r.box.y0).toBeCloseTo(194.6, 6);
+  });
+
+  it('draws a box taller than the room above the mark smaller, to the largest size that fits there', () => {
+    // 250 tall against the 222.6 above the clearance
+    const r = fitFramingClearOf({ ...at, xPx: 60 }, band, clear, linear(250, 240))!;
+    expect(r.box.y0).toBeGreaterThanOrEqual(112 - 0.25);
+    expect(r.box.y1).toBeLessThanOrEqual(334.6 + 0.25);
+    expect(r.box.y1 - r.box.y0).toBeGreaterThan(222.6 - 1);
+    expect(r.framing.diameterPx).toBeLessThan(184);
+    expect(r.framing.diameterPx).toBeGreaterThan(184 * (221.6 / 250));
+    expect(r.box.x0).toBeGreaterThanOrEqual(8 - 0.25);
+  });
+
+  it('keeps the box whole where the band leaves no room above the mark, and is none where the craft cannot be placed', () => {
+    const low = { x0: 0, y0: 100, x1: 400, y1: 500 };
+    const r = fitFramingClearOf(at, band, low, linear(120, 160))!;
+    expect(r.box.y0).toBeGreaterThanOrEqual(112 - 0.25);
+    expect(r.box.y1).toBeLessThanOrEqual(440 + 0.25);
+    expect(fitFramingClearOf(at, band, clear, () => null)).toBeNull();
+  });
+});
+
+describe('the arrival\'s framing on the phone carries its move and the star\'s mark (craft-phone-frame-two)', () => {
+  it('says where the craft moves from, its ruled resting place, the share made and the mark\'s clearance about the resting point', () => {
+    const base = phoneCraftFraming(390, 448);
+    const half = arrivalCraftFraming(base, 390, 844, true, 0.5);
+    const [mx, my] = restPointPx(390, 844, true);
+    const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
+    expect(half.arrival!.from).toEqual(base);
+    expect(half.arrival!.to).toEqual({ ...arrivalCraftFraming(base, 390, 844, true, 1), arrival: undefined });
+    expect(half.arrival!.share).toBe(0.5);
+    expect(half.arrival!.clearOfPx).toEqual({ x0: mx - reach, y0: my - reach, x1: mx + reach, y1: my + reach });
+    expect(arrivalCraftFraming(base, 390, 844, true, 2).arrival!.share).toBe(1);
+    // the laptop's ruled place clears the mark at every craft (UIUX-arrivalstar 16:32, item 4): nothing carried
+    expect(arrivalCraftFraming({ xPx: 720, yPx: 558, diameterPx: 320, frameHeightPx: 900 }, 1440, 900, false, 1).arrival).toBeUndefined();
   });
 });
 
@@ -226,6 +381,8 @@ describe('every craft in the hangar on the phone', () => {
   for (const phone of PHONES) {
     const top = PHONE_SKY_TOP_PX + PHONE_BAND_CLEAR_PX;
     const foot = phone.readoutTop - PHONE_BAND_CLEAR_PX;
+    const left = PHONE_BAND_CLEAR_PX;
+    const right = phone.w - PHONE_BAND_CLEAR_PX;
     const label = `${phone.w} by ${phone.h}, readout at ${phone.readoutTop}`;
 
     it(`stands whole between the top bar and the readout at rest, at the floor and while steered: ${label}`, async () => {
@@ -235,34 +392,108 @@ describe('every craft in the hangar on the phone', () => {
       const rows: WcsCameraRows = steerStartOf(camera).rows;
       const at: Vec3 = camera.observerPc;
       const out: string[] = [];
+      const marks: string[] = [];
+      const [mx, my] = restPointPx(phone.w, phone.h, true);
       const check = (id: string, state: string) => {
-        const [, y0, , y1] = boxOf();
+        const [x0, y0, x1, y1] = boxOf();
         if (!(y0 >= top - 0.5)) out.push(`${id} ${state}: top ${y0.toFixed(1)} above ${top}`);
         if (!(y1 <= foot + 0.5)) out.push(`${id} ${state}: foot ${y1.toFixed(1)} below ${foot}`);
+        if (!(x0 >= left - 0.5)) out.push(`${id} ${state}: left ${x0.toFixed(1)} past ${left}`);
+        if (!(x1 <= right + 0.5)) out.push(`${id} ${state}: right ${x1.toFixed(1)} past ${right}`);
+        const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
+        const overMark = x1 > mx - reach + 0.5 && x0 < mx + reach - 0.5 && y1 > my - reach + 0.5 && y0 < my + reach - 0.5;
+        // craft-phone-frame-two (DECIDED-BY-LEAD 28 Nov 05:37): at the arrival's resting place, with the star at its resting
+        // point, the craft's box keeps clear of the star's mark by the arrival's clearance as well
+        if (overMark && state === 'floor') out.push(`${id} ${state}: ${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(',')} inside the mark's clearance at ${mx.toFixed(1)},${my.toFixed(1)}`);
+        if (overMark) marks.push(`${id} ${state}: ${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(',')} over the mark at ${mx.toFixed(1)},${my.toFixed(1)}`);
       };
       for (const id of ids) {
         const craft = CRAFTS[id]!;
         const load = boxModel(id);
-        for (const [state, framing] of [['rest', rest], ['floor', floor]] as const) {
+        for (const [state, framing] of [['rest', rest], ['arriving', arrivalCraftFraming(rest, phone.w, phone.h, true, 0.5)], ['floor', floor]] as const) {
           await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft, load, makeRenderer, framing, phone: true })));
           await act(async () => await new Promise((r) => setTimeout(r, 0)));
           check(id, state);
           act(() => root.unmount());
           root = createRoot(container);
         }
-        const drawRef: { current: ((s: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals }) => void) | null } = { current: null };
+        const drawRef: { current: ((s: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; riseShare?: number }) => void) | null } = { current: null };
         await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft, load, makeRenderer, framing: rest, phone: true, drawRef })));
         await act(async () => await new Promise((r) => setTimeout(r, 0)));
         for (const [i, alive] of STEERED.entries()) {
           act(() => drawRef.current!({ positionPc: at, rows, craftRows: rows, alive }));
           check(id, `steered ${i}`);
         }
+        // floor-alive-one: at the floor on its own, the suit at the top of its rise (twice the half reach)
+        act(() => drawRef.current!({ positionPc: at, rows, craftRows: rows, alive: ALIVE_AT_REST, riseShare: 2 * FLOOR_RISE_HALF_REACH }));
+        check(id, 'risen');
         act(() => root.unmount());
         root = createRoot(container);
       }
+      if (process.env.CPF_PROBE) console.log(`${label}\n${out.join('\n')}\nMARKS\n${marks.join('\n')}`);
       expect(out).toEqual([]);
     }, 60_000);
   }
+
+  // craft-phone-frame-two (DECIDED-BY-LEAD 28 Nov 05:37): the four craft whose boxes, made whole inside the sides at the
+  // arrival's resting place on the 390 by 844 phone, reached over the star flown to: the sides first, then up above the
+  // mark's clearance as the rule of 24 Nov 16:32 allows, drawn smaller only where up is not enough (Cassini and the Van
+  // Allen Probes, taller than the room above the mark)
+  for (const readoutTop of [448, 414])
+  it(`keeps NEAR Shoemaker, Cassini, IBEX and the Van Allen Probes whole and clear of the star at the arrival's resting place: 390 by 844, readout at ${readoutTop}`, async () => {
+    const camera = flightCameraOf(there(), 390, 844)!;
+    const framing = arrivalCraftFraming(phoneCraftFraming(390, readoutTop), 390, 844, true, 1);
+    const [mx, my] = restPointPx(390, 844, true);
+    const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
+    const top = PHONE_SKY_TOP_PX + PHONE_BAND_CLEAR_PX;
+    const got: Record<string, number[]> = {};
+    for (const id of ['near-shoemaker', 'cassini', 'ibex', 'van-allen-probes']) {
+      await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS[id]!, load: boxModel(id), makeRenderer, framing, phone: true })));
+      await act(async () => await new Promise((r) => setTimeout(r, 0)));
+      got[id] = [...boxOf(), Number(container.querySelector('[data-testid="flight-craft"]')!.getAttribute('data-diameter'))];
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+    const size = framing.diameterPx;
+    for (const [id, [x0, y0, x1, y1, d]] of Object.entries(got)) {
+      expect(x0, id).toBeGreaterThanOrEqual(PHONE_BAND_CLEAR_PX - 0.5);
+      expect(x1, id).toBeLessThanOrEqual(390 - PHONE_BAND_CLEAR_PX + 0.5);
+      expect(y0, id).toBeGreaterThanOrEqual(top - 0.5);
+      // each still reaches across past the mark's clear line, so it stands above the clearance, its foot there: moved up
+      // only as far as it must
+      expect(x1!, id).toBeGreaterThan(mx - reach);
+      expect(y1!, id).toBeLessThanOrEqual(my - reach + 0.5);
+      expect(y1!, id).toBeGreaterThan(my - reach - 0.5);
+      // drawn smaller only where up is not enough, and then at the largest size that fits there: its top at the band's
+      expect(d!, id).toBeLessThanOrEqual(size + 0.01);
+      if (d! < size - 0.01) expect(y0!, id).toBeLessThan(top + 0.5);
+    }
+    // Cassini and the Van Allen Probes are taller than the room above the mark; NEAR Shoemaker fits there at its size
+    for (const id of ['cassini', 'van-allen-probes']) expect(got[id]![4]!, id).toBeLessThan(size - 1);
+    expect(got['near-shoemaker']![4]!).toBeCloseTo(size, 2);
+  });
+
+  it('moves the craft toward its fitted resting place on the arrival\'s own share: from where it starts, halfway at half, so it never jumps', async () => {
+    const camera = flightCameraOf(there(), 390, 844)!;
+    const base = phoneCraftFraming(390, 448);
+    const drawnAt = async (framing: CraftFraming) => {
+      await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS['cassini']!, load: boxModel('cassini'), makeRenderer, framing, phone: true })));
+      await act(async () => await new Promise((r) => setTimeout(r, 0)));
+      const el = container.querySelector('[data-testid="flight-craft"]')!;
+      const got = { box: boxOf(), d: Number(el.getAttribute('data-diameter')) };
+      act(() => root.unmount());
+      root = createRoot(container);
+      return got;
+    };
+    const start = await drawnAt(arrivalCraftFraming(base, 390, 844, true, 0));
+    const plain = await drawnAt({ ...base });
+    expect(start.box).toEqual(plain.box);
+    expect(start.d).toBeCloseTo(base.diameterPx, 2);
+    const end = await drawnAt(arrivalCraftFraming(base, 390, 844, true, 1));
+    expect(end.d).toBeLessThan(base.diameterPx - 1);
+    const half = await drawnAt(arrivalCraftFraming(base, 390, 844, true, 0.5));
+    expect(half.d).toBeCloseTo((base.diameterPx + end.d) / 2, 1);
+  });
 
   it('draws every craft at rest on the 390 by 844 phone with a craft\'s readout exactly as before: its parts already stand in the band', async () => {
     const camera = flightCameraOf(there(), 390, 844)!;

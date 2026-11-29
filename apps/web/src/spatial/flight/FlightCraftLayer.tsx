@@ -7,7 +7,7 @@ import dracoWasmUrl from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
 import type { FlightCamera } from './flightFrame.js';
 import { craftModelUrl, type Craft } from './crafts.js';
-import { craftFrameRadiusM, craftSceneOf, fitFramingToBand, laptopCraftFraming, phoneBandOf, type CraftFraming } from './craftScene.js';
+import { craftFrameRadiusM, craftSceneOf, fitFramingClearOf, fitFramingToBand, laptopCraftFraming, phoneBandOf, type CraftFraming } from './craftScene.js';
 import { addEdgeLight, craftFrameLighting, createEdgeLightUniforms, type EdgeLightUniforms } from './craftEdgeLight.js';
 import { markFillOcclusion } from './craftFillOcclusion.js';
 import { poseWeights, posesOf, posesReport, sceneWithClips, setPoses, type CraftPoses } from './craftPoses.js';
@@ -155,6 +155,8 @@ interface CachedModel {
 interface CraftGpu {
   /** craft-alive-shoulder-one: where the craft drawn last stands on screen, CSS pixels. */
   lastBox?: { x0: number; y0: number; x1: number; y1: number } | null;
+  /** craft-phone-frame-two: the framed size the craft drawn last was drawn at, CSS pixels across. */
+  lastDiameterPx?: number | null;
   /** craft-alive-two: the poses the craft drawn last was drawn in (posesReport). */
   lastPoses?: string;
   renderer: CraftRenderer;
@@ -326,7 +328,7 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   const seen = axes ? { ...shown.craft, modelForward: axes.forward, modelUp: axes.up } : shown.craft;
   const framed = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up) }) : framing;
   // floor-alive-one: at the floor the suit rises and settles above its framing point, before the phone's band fits it
-  const frameNow = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
+  let frameNow = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
   const rotation = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;
   const fitParts = fitPartsOf(shown);
   const place = (f: CraftFraming | undefined) => {
@@ -335,11 +337,24 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
     const m = rotation ? rotatedAboutCentre(s.modelMatrix, shown.cached.centre, rotation) : s.modelMatrix;
     return { scene: s, modelMatrix: m, box: screenBoxOfParts(m, s.clipMatrix, fitParts, camera.viewportWidthPx, camera.viewportHeightPx) };
   };
+  // craft-phone-frame-two (DECIDED-BY-LEAD 28 Nov 05:37): on the phone the craft takes its arrival place fitted to the
+  // craft as drawn there, whole inside the window's sides and then clear of the star's mark at its resting point (up,
+  // and smaller only where up is not enough), moving toward that place on the arrival's own share, so it never jumps
+  const arrival = phone && !steer && frameNow?.arrival ? frameNow.arrival : null;
+  if (arrival) {
+    const restBand = phoneBandOf(arrival.to, camera.viewportWidthPx);
+    const fitted = restBand ? fitFramingClearOf(arrival.to, restBand, arrival.clearOfPx, (f) => place(f)?.box ?? null) : null;
+    const to = fitted ? fitted.framing : arrival.to;
+    const s = arrival.share;
+    const from = arrival.from;
+    frameNow = { ...from, xPx: from.xPx + (to.xPx - from.xPx) * s, yPx: from.yPx + (to.yPx - from.yPx) * s, diameterPx: from.diameterPx + (to.diameterPx - from.diameterPx) * s };
+  }
   let placed = place(frameNow);
   if (!placed) return false;
   // craft-phone-frame-one (DECIDED-BY-LEAD 27 Nov 17:48): on the phone the craft stands whole between the top bar and
   // the readout, at rest, at the arrival and while steered, measured from its parts' boxes as drawn (its pose included)
-  const band = phone && frameNow ? phoneBandOf(frameNow) : null;
+  const band = phone && frameNow ? phoneBandOf(frameNow, camera.viewportWidthPx) : null;
+  let drawnFraming = frameNow;
   if (band && frameNow && placed.box) {
     const tried = new Map<CraftFraming, NonNullable<ReturnType<typeof place>>>();
     const fit = fitFramingToBand(frameNow, band, (f) => {
@@ -348,7 +363,10 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
       return at?.box ?? null;
     });
     const at = fit ? tried.get(fit.framing) : undefined;
-    if (at) placed = at;
+    if (at && fit) {
+      placed = at;
+      drawnFraming = fit.framing;
+    }
   }
   const { scene, modelMatrix } = placed;
   if (gpu.holder.children.length !== 1 || gpu.holder.children[0] !== shown.cached.model) {
@@ -357,6 +375,7 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   }
   gpu.holder.matrix.fromArray(modelMatrix);
   gpu.lastBox = placed.box;
+  gpu.lastDiameterPx = drawnFraming?.diameterPx ?? null;
   gpu.holder.matrixWorldNeedsUpdate = true;
   gpu.camera.projectionMatrix.fromArray(scene.clipMatrix);
   gpu.camera.projectionMatrixInverse.copy(gpu.camera.projectionMatrix).invert();
@@ -451,6 +470,7 @@ export const FlightCraftLayer: React.FC<{
   const tellDrawn = (g: CraftGpu, s: Steer | undefined) => {
     const b = g.lastBox;
     if (b) root.current?.setAttribute('data-box', [b.x0, b.y0, b.x1, b.y1].map((v) => v.toFixed(1)).join(','));
+    if (typeof g.lastDiameterPx === 'number') root.current?.setAttribute('data-diameter', g.lastDiameterPx.toFixed(2));
     root.current?.setAttribute('data-pose', s?.alive && s.craftRows ? 'chase' : 'rest');
     if (g.shown) root.current?.setAttribute('data-fill-ao', g.shown.cached.fillAo);
     if (g.lastPoses) root.current?.setAttribute('data-poses', g.lastPoses);

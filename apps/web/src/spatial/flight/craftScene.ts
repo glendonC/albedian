@@ -28,6 +28,13 @@ export interface CraftFraming {
   readonly diameterPx: number;
   /** The height of the frame the craft is framed in, px: the window on the laptop, the sky above the readout on a phone. */
   readonly frameHeightPx?: number;
+  /**
+   * craft-phone-frame-two: on the phone, while the craft takes its arrival place (arrivalCraftFraming): where it moves
+   * from, its ruled resting place, the share of the move made, and the box about the star's resting point its own box
+   * keeps clear of there (the mark's half and the arrival's clearance), so the layer can fit the resting place to the
+   * craft as drawn and move toward that.
+   */
+  readonly arrival?: { readonly from: CraftFraming; readonly to: CraftFraming; readonly share: number; readonly clearOfPx: ScreenBox };
 }
 
 /** The laptop window D26's frame was approved at, CSS px. */
@@ -79,48 +86,78 @@ export function phoneCraftFraming(viewportWidthPx: number, readoutTopPx: number)
  */
 export const PHONE_BAND_CLEAR_PX = 8;
 
-/** The band a phone's craft stands whole in: from the top bar's foot to the readout's top, each PHONE_BAND_CLEAR_PX clear. */
-export function phoneBandOf(framing: CraftFraming): { topPx: number; bottomPx: number } | null {
-  if (!(framing.frameHeightPx !== undefined && framing.frameHeightPx > 0)) return null;
-  return { topPx: PHONE_SKY_TOP_PX + PHONE_BAND_CLEAR_PX, bottomPx: PHONE_SKY_TOP_PX + framing.frameHeightPx - PHONE_BAND_CLEAR_PX };
+/** The band a phone's craft stands whole in, CSS px: its top, foot and sides. */
+export interface PhoneBand {
+  readonly topPx: number;
+  readonly bottomPx: number;
+  readonly leftPx: number;
+  readonly rightPx: number;
 }
 
 /**
- * craft-phone-frame-one: the framing that brings a craft whose box on screen spans `box` (CSS px, as drawn at
- * `framing`) whole into `band`: moved down or up only as far as it must, its size kept; where the box is taller than the
- * band, drawn smaller by the band over its height (its box scaling about the framing point with the framed size) and
- * its top at the band's top. Unchanged where the box already stands inside the band. Across, it keeps its place.
+ * The band a phone's craft stands whole in: from the top bar's foot to the readout's top and from the window's left side
+ * to its right (craft-phone-frame-two, DECIDED-BY-LEAD 27 Nov 21:39), each PHONE_BAND_CLEAR_PX clear.
  */
-export function phoneBandFit(framing: CraftFraming, box: { y0: number; y1: number }, band: { topPx: number; bottomPx: number }): CraftFraming {
-  const tall = box.y1 - box.y0;
-  const room = band.bottomPx - band.topPx;
-  if (!(tall > 0) || !(room > 0)) return framing;
-  if (tall > room) {
-    const k = room / tall;
-    const top = framing.yPx + (box.y0 - framing.yPx) * k;
-    return { ...framing, yPx: framing.yPx + (band.topPx - top), diameterPx: framing.diameterPx * k };
-  }
-  if (box.y0 < band.topPx) return { ...framing, yPx: framing.yPx + (band.topPx - box.y0) };
-  if (box.y1 > band.bottomPx) return { ...framing, yPx: framing.yPx - (box.y1 - band.bottomPx) };
-  return framing;
+export function phoneBandOf(framing: CraftFraming, viewportWidthPx: number): PhoneBand | null {
+  if (!(framing.frameHeightPx !== undefined && framing.frameHeightPx > 0)) return null;
+  if (!(viewportWidthPx > 2 * PHONE_BAND_CLEAR_PX)) return null;
+  return {
+    topPx: PHONE_SKY_TOP_PX + PHONE_BAND_CLEAR_PX,
+    bottomPx: PHONE_SKY_TOP_PX + framing.frameHeightPx - PHONE_BAND_CLEAR_PX,
+    leftPx: PHONE_BAND_CLEAR_PX,
+    rightPx: viewportWidthPx - PHONE_BAND_CLEAR_PX,
+  };
 }
 
-type ScreenBox = { x0: number; y0: number; x1: number; y1: number };
+export type ScreenBox = { x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * craft-phone-frame-one and two: the framing that brings a craft whose box on screen spans `box` (CSS px, as drawn at
+ * `framing`) whole into `band`: moved down or up, and left or right, only as far as it must, its size kept; where the
+ * box is taller or wider than the band, drawn smaller by the band over its height or width, whichever is less (its box
+ * scaling about the framing point with the framed size), then moved as far as it must. Unchanged where the box already
+ * stands inside the band.
+ */
+export function phoneBandFit(framing: CraftFraming, box: ScreenBox, band: PhoneBand): CraftFraming {
+  const tall = box.y1 - box.y0;
+  const wide = box.x1 - box.x0;
+  const room = band.bottomPx - band.topPx;
+  const across = band.rightPx - band.leftPx;
+  if (!(tall > 0) || !(room > 0) || !(wide > 0) || !(across > 0)) return framing;
+  const k = Math.min(1, room / tall, across / wide);
+  const scaled: ScreenBox = k < 1
+    ? { x0: framing.xPx + (box.x0 - framing.xPx) * k, y0: framing.yPx + (box.y0 - framing.yPx) * k, x1: framing.xPx + (box.x1 - framing.xPx) * k, y1: framing.yPx + (box.y1 - framing.yPx) * k }
+    : box;
+  const dy = scaled.y0 < band.topPx ? band.topPx - scaled.y0 : scaled.y1 > band.bottomPx ? band.bottomPx - scaled.y1 : 0;
+  const dx = scaled.x0 < band.leftPx ? band.leftPx - scaled.x0 : scaled.x1 > band.rightPx ? band.rightPx - scaled.x1 : 0;
+  if (k === 1 && dx === 0 && dy === 0) return framing;
+  return { ...framing, xPx: framing.xPx + dx, yPx: framing.yPx + dy, diameterPx: framing.diameterPx * k };
+}
 
 /** How far past the band a fitted box may stand, CSS px (a quarter pixel: what the drawn box's rounding allows). */
 export const PHONE_FIT_TOLERANCE_PX = 0.25;
 
 /**
- * craft-phone-frame-one: the framing whose drawn box (`boxAt`: the craft placed at a framing and measured from its own
- * parts, as drawn) stands whole in `band`. A box that fits the band's height is moved only (phoneBandFit, again on the
- * box as drawn there, since a framing point moved is another ray). A box taller than the band is drawn at the largest
- * size whose box fits, found by halving (a part near the camera makes the box grow faster than the size, so one scale
- * by the band over the height would draw it smaller than it must), then moved. None when the craft cannot be placed.
+ * craft-phone-frame-one and two: the framing whose drawn box (`boxAt`: the craft placed at a framing and measured from
+ * its own parts, as drawn) stands whole in `band`. A box that fits the band's height and width is moved only
+ * (phoneBandFit, again on the box as drawn there, since a framing point moved is another ray). A box taller or wider
+ * than the band is drawn at the largest size whose box fits both ways, found by halving (a part near the camera makes
+ * the box grow faster than the size, so one scale by the band over the box would draw it smaller than it must), then
+ * moved. None when the craft cannot be placed.
  */
-export function fitFramingToBand(framing: CraftFraming, band: { topPx: number; bottomPx: number }, boxAt: (f: CraftFraming) => ScreenBox | null): { framing: CraftFraming; box: ScreenBox } | null {
+export function fitFramingToBand(framing: CraftFraming, band: PhoneBand, boxAt: (f: CraftFraming) => ScreenBox | null): { framing: CraftFraming; box: ScreenBox } | null {
   const tol = PHONE_FIT_TOLERANCE_PX;
   const room = band.bottomPx - band.topPx;
-  const inside = (b: ScreenBox) => b.y0 >= band.topPx - tol && b.y1 <= band.bottomPx + tol;
+  const across = band.rightPx - band.leftPx;
+  const inside = (b: ScreenBox) => b.y0 >= band.topPx - tol && b.y1 <= band.bottomPx + tol && b.x0 >= band.leftPx - tol && b.x1 <= band.rightPx + tol;
+  const fitsSize = (b: ScreenBox) => b.y1 - b.y0 <= room && b.x1 - b.x0 <= across;
+  // The edge a box crossed on each axis and the band's edge it must stand at: where a framing point moved draws its box
+  // further than the point (another ray), the first move takes it past that edge into the band, so it is brought back
+  // by the move's own measured share, only as far as it must stand
+  const crossed = (b: ScreenBox) => ({
+    x: b.x0 < band.leftPx - tol ? { at: (c: ScreenBox) => c.x0, edge: band.leftPx } : b.x1 > band.rightPx + tol ? { at: (c: ScreenBox) => c.x1, edge: band.rightPx } : null,
+    y: b.y0 < band.topPx - tol ? { at: (c: ScreenBox) => c.y0, edge: band.topPx } : b.y1 > band.bottomPx + tol ? { at: (c: ScreenBox) => c.y1, edge: band.bottomPx } : null,
+  });
   const moved = (f: CraftFraming, b: ScreenBox) => {
     let at = { framing: f, box: b };
     for (let pass = 0; pass < 4 && !inside(at.box); pass++) {
@@ -129,25 +166,84 @@ export function fitFramingToBand(framing: CraftFraming, band: { topPx: number; b
       if (!box) break;
       at = { framing: next, box };
     }
+    const sides = crossed(b);
+    for (let pass = 0; pass < 3 && inside(at.box); pass++) {
+      let back = at.framing;
+      for (const [axis, side] of [['x', sides.x], ['y', sides.y]] as const) {
+        if (!side) continue;
+        const off = side.edge - side.at(at.box);
+        const was = axis === 'x' ? f.xPx : f.yPx;
+        const now = axis === 'x' ? at.framing.xPx : at.framing.yPx;
+        const share = now === was ? 0 : (side.at(at.box) - side.at(b)) / (now - was);
+        if (!(Math.abs(off) > tol) || !(share > 0)) continue;
+        back = axis === 'x' ? { ...back, xPx: now + off / share } : { ...back, yPx: now + off / share };
+      }
+      if (back === at.framing) break;
+      const box = boxAt(back);
+      if (!box || !inside(box)) break;
+      at = { framing: back, box };
+    }
     return at;
   };
   const first = boxAt(framing);
   if (!first) return null;
   if (inside(first)) return { framing, box: first };
-  if (first.y1 - first.y0 <= room) return moved(framing, first);
-  let lo = 0;
-  let hi = 1;
-  let best: { framing: CraftFraming; box: ScreenBox } | null = null;
-  for (let step = 0; step < 12; step++) {
-    const k = (lo + hi) / 2;
-    const f = { ...framing, diameterPx: framing.diameterPx * k };
-    const b = boxAt(f);
-    if (b && b.y1 - b.y0 <= room) {
-      lo = k;
-      best = { framing: f, box: b };
-    } else hi = k;
+  // The largest share of the framed size, from `from` up, whose box fits the band both ways at `at`'s framing point
+  const largest = (at: CraftFraming, from: number) => {
+    let lo = from;
+    let hi = 1;
+    let best: { framing: CraftFraming; box: ScreenBox } | null = null;
+    for (let step = 0; step < 12; step++) {
+      const k = (lo + hi) / 2;
+      const f = { ...at, diameterPx: framing.diameterPx * k };
+      const b = boxAt(f);
+      if (b && fitsSize(b)) {
+        lo = k;
+        best = { framing: f, box: b };
+      } else hi = k;
+    }
+    return best;
+  };
+  // A framing point moved is another ray, so a box that fitted before a move may be drawn smaller by it (its box grew)
+  // or the size that fitted before it may no longer be the largest after it: the largest found again where the box was
+  // moved to, and moved again, until it grows no more
+  const refined = (from: { framing: CraftFraming; box: ScreenBox }) => {
+    let at = from;
+    for (let round = 0; round < 4; round++) {
+      const again = largest(at.framing, at.framing.diameterPx / framing.diameterPx);
+      if (!again || !(again.framing.diameterPx > at.framing.diameterPx)) break;
+      const next = moved(again.framing, again.box);
+      if (!inside(next.box)) break;
+      at = next;
+    }
+    return at;
+  };
+  if (fitsSize(first)) {
+    const at = moved(framing, first);
+    return at.framing.diameterPx < framing.diameterPx ? refined(at) : at;
   }
-  return best ? moved(best.framing, best.box) : { framing, box: first };
+  const best = largest(framing, 0);
+  if (!best) return { framing, box: first };
+  return refined(moved(best.framing, best.box));
+}
+
+/**
+ * craft-phone-frame-two (DECIDED-BY-LEAD 28 Nov 05:37): the framing whose drawn box stands whole in `band` and clear of
+ * `clear` (the star's mark at its resting point with the arrival's clearance): the sides first (fitFramingToBand); then,
+ * where its box still reaches into `clear`, moved up above it as the arrival's rule of 24 Nov 16:32 allows, only as far
+ * as it must, and drawn smaller only where up is not enough (fitFramingToBand again, in the band above the clearance).
+ * Whole only, where the band leaves no room above the clearance. None when the craft cannot be placed.
+ */
+export function fitFramingClearOf(framing: CraftFraming, band: PhoneBand, clear: ScreenBox, boxAt: (f: CraftFraming) => ScreenBox | null): { framing: CraftFraming; box: ScreenBox } | null {
+  const whole = fitFramingToBand(framing, band, boxAt);
+  if (!whole) return null;
+  const tol = PHONE_FIT_TOLERANCE_PX;
+  const b = whole.box;
+  const over = b.x1 > clear.x0 + tol && b.x0 < clear.x1 - tol && b.y1 > clear.y0 + tol && b.y0 < clear.y1 - tol;
+  if (!over) return whole;
+  const above: PhoneBand = { ...band, bottomPx: Math.min(band.bottomPx, clear.y0) };
+  if (!(above.bottomPx > above.topPx)) return whole;
+  return fitFramingToBand(whole.framing, above, boxAt) ?? whole;
 }
 
 /**
