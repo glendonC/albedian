@@ -27,7 +27,6 @@ import {
   UploadRefusedError,
   cancelJob,
   failureReason,
-  fetchDiscoveredMedia,
   followStoredSolve,
   readRestorations,
   solveStoredUpload,
@@ -136,7 +135,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     setSession((prev) => withReducedMotion(prev, reducedMotion));
   }, [reducedMotion, session]);
-  const [discoveredMedia, setDiscoveredMedia] = useState<DiscoveredMediaItem[]>([]);
+  const [discoveredMedia] = useState<DiscoveredMediaItem[]>([]);
   const [activeDiscoveredId, setActiveDiscoveredId] = useState<string | null>(null);
   const [commandText, setCommandText] = useState('');
   const [recentPointer, setRecentPointer] = useState<ActionContext['recentPointer']>(undefined);
@@ -219,14 +218,6 @@ export const App: React.FC = () => {
       audioBusRef.current?.dispose();
     };
   }, []);
-
-  // List media found in data/uploads; a capture becomes the session only when the user picks it. home-asks-less-one
-  // (DECIDED-BY-LEAD 20:30 on 27 Nov): asked only once one is picked, so a browser opening the home never receives
-  // the list (4.3 MB on a phone's home, the uploads' places and times among it), which no screen draws
-  useEffect(() => {
-    if (activeDiscoveredId === null) return;
-    void fetchDiscoveredMedia().then(setDiscoveredMedia);
-  }, [activeDiscoveredId]);
 
   // The address may name one stored upload (?upload=<sha256>, as the iPhone's Open writes it): its stored reveal
   // opens with no upload and no solve. Until its records are read and its photo decoded the page shows the app's black

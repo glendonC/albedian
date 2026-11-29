@@ -57,36 +57,8 @@ export interface DiscoveredMediaItem {
   solution?: ObservationSession['observationSolution'];
 }
 
-interface RawBackendDiscoveredItem {
-  id: string;
-  filename: string;
-  sha256: string;
-  mediaType?: string;
-  width: number;
-  height: number;
-  durationSec?: number;
-  fps?: number;
-  videoCodec?: string;
-  capturedAtUTC?: string | null;
-  cameraModel?: string | null;
-  observerLocation?: {
-    latDeg: number;
-    lonDeg: number;
-  } | null;
-  variants?: Record<string, string>;
-  observationSolution?: ObservationSession['observationSolution'];
-}
-
-function isMediaKind(value: unknown): value is DiscoveredMediaItem['mediaKind'] {
-  return value === 'image' || value === 'video';
-}
-
 function isPositiveFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
-}
-
-function isNonNegativeFinite(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 /** A still has no frame rate, so its asset carries none; a clip's is the rate discovery probed. */
@@ -119,15 +91,6 @@ export function formatObserverCoords(latDeg: number, lonDeg: number, decimals = 
   const latStr = `${Math.abs(latDeg).toFixed(decimals)}°${latDeg >= 0 ? 'N' : 'S'}`;
   const lonStr = `${Math.abs(lonDeg).toFixed(decimals)}°${lonDeg >= 0 ? 'E' : 'W'}`;
   return `${latStr}, ${lonStr}`;
-}
-
-function formatReadableTitle(filename: string): string {
-  const stem = filename.replace(/\.[^.]+$/, '').replace(/[-_]\d{4}$/, '');
-  return stem
-    .split(/[-_]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
 }
 
 /**
@@ -178,63 +141,6 @@ function openedAtSolvedFrame(session: ObservationSession, solution: ObservationS
       checkpoints: history.checkpoints.map((checkpoint) => (checkpoint.id === anchorId ? anchor : checkpoint)),
     },
   };
-}
-
-/**
- * Query the Python FastAPI backend (`GET /api/media/discover`) for any media files
- * dynamically present in `data/uploads/`. Returns an empty list when the backend is unavailable.
- * The kind, and a clip's frame rate and duration, are taken as discovery probed them: an item
- * without them is left out, never given guessed ones. A still has neither.
- */
-export async function fetchDiscoveredMedia(): Promise<DiscoveredMediaItem[]> {
-  try {
-    const res = await fetch('/api/media/discover');
-    if (!res.ok) return [];
-    const data = (await res.json()) as { items?: RawBackendDiscoveredItem[] };
-    if (!Array.isArray(data.items)) return [];
-
-    return data.items.flatMap((raw): DiscoveredMediaItem[] => {
-      if (!isMediaKind(raw.mediaType)) return [];
-      let durationSec = 0;
-      let fps: number | null = null;
-      if (raw.mediaType === 'video') {
-        if (!isPositiveFinite(raw.fps) || !isNonNegativeFinite(raw.durationSec)) return [];
-        durationSec = raw.durationSec;
-        fps = raw.fps;
-      }
-      const v = raw.variants ?? {};
-      const origUrl = v.orig_png ?? v.default_png ?? v.orig_jpg ?? '';
-      const v1Url = v.v1_png ?? origUrl;
-      const v2Url = v.v2_png ?? v1Url;
-      return [{
-        id: raw.id,
-        title: formatReadableTitle(raw.filename),
-        filename: raw.filename,
-        sha256: raw.sha256,
-        mediaKind: raw.mediaType,
-        width: raw.width,
-        height: raw.height,
-        durationSec,
-        fps,
-        videoCodec: raw.videoCodec ?? 'unknown',
-        capturedAtUTC: raw.capturedAtUTC ?? null,
-        latDeg: raw.observerLocation?.latDeg ?? null,
-        lonDeg: raw.observerLocation?.lonDeg ?? null,
-        cameraModel: raw.cameraModel ?? null,
-        urls: {
-          origUrl,
-          v1Url,
-          v2Url,
-          origVideoUrl: v.orig_mp4,
-          v1VideoUrl: v.v1_mp4,
-          v2VideoUrl: v.v2_mp4,
-        },
-        solution: raw.observationSolution,
-      }];
-    });
-  } catch {
-    return [];
-  }
 }
 
 /**
