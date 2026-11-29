@@ -75,9 +75,12 @@ export interface SourcePhotoStageProps {
  * first frame until it played. The media fragment #t=0.001 asks for the clip's own first frame, which Safari then loads
  * with no play or pause event (probed on iOS 26.5; Chrome draws it either way). An address with a fragment of its own is
  * kept as it is.
+ *
+ * clip-reveal-frame-one: every other stage asks the same way for the frame the clock names, `#t=<the clock>` (the probe's
+ * way G loads it), and #t=0.001 for a clock at the start, since #t=0 loads nothing (way C1).
  */
-export function firstFrameAddress(uri: string): string {
-  return uri.includes('#') ? uri : `${uri}#t=0.001`;
+export function firstFrameAddress(uri: string, atSec = 0): string {
+  return uri.includes('#') ? uri : `${uri}#t=${Number.isFinite(atSec) && atSec > 0.001 ? atSec : 0.001}`;
 }
 
 /** Plays a clip element; a browser that refuses (it is muted, so none should) leaves it where it stands. */
@@ -119,6 +122,9 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
   // The picture that has loaded, for frameInOnLoad: a new one is hidden again until it has loaded, then frames in anew
   const [loadedUri, setLoadedUri] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // clip-reveal-frame-one: the clock when this clip was first drawn, its address's own while the element lives (a seek
+  // or a stop moves the clock, and a new address would load the clip again); taken anew when it is drawn again
+  const drawnAt = useRef<{ uri: string; sec: number } | null>(null);
 
   const asset = session.sourceAsset;
   const clockSec = session.currentSourceTimeSec;
@@ -153,7 +159,11 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
     if (session.isPlaying && video.paused) playAgain(video);
   }, [onSource]);
 
-  if (!asset || !shown) return null;
+  if (!asset || !shown) {
+    drawnAt.current = null;
+    return null;
+  }
+  const drawn = drawnAt.current?.uri === asset.uri ? drawnAt.current : (drawnAt.current = { uri: asset.uri, sec: clockSec });
 
   // The receipt's measured size, turned upright, is the frame the photo is shown in. The decoded size
   // (as the browser drew it) stands in while the receipt has not arrived, and when the browser turned the
@@ -250,7 +260,7 @@ export const SourcePhotoStage: React.FC<SourcePhotoStageProps> = ({
             videoRef.current = el;
             onVideo?.(el);
           }}
-          src={frameInOnLoad ? firstFrameAddress(asset.uri) : asset.uri}
+          src={firstFrameAddress(asset.uri, frameInOnLoad ? 0 : drawn.sec)}
           muted
           playsInline
           preload="auto"

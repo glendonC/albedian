@@ -272,7 +272,9 @@ describe('SourcePhotoStage (experience-9a)', () => {
     });
     const video = container.querySelector('[data-testid="source-photo-stage"] video') as HTMLVideoElement;
     expect(video).not.toBeNull();
-    expect(video.getAttribute('src')).toBe('blob:http://localhost:5189/uploaded-photo');
+    // Its address asks for the solved frame the clock names by the media fragment (clip-reveal-frame-one)
+    expect(session.currentSourceTimeSec).toBe(4.2);
+    expect(video.getAttribute('src')).toBe('blob:http://localhost:5189/uploaded-photo#t=4.2');
     expect(video.muted).toBe(true);
     expect(container.querySelector('[data-testid="source-photo-stage"] img')).toBeNull();
     // Original pixels: nothing filters, blends or re-tones the clip either

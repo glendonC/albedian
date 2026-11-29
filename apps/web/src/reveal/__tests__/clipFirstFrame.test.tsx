@@ -51,14 +51,21 @@ const { SpatialObservatoryViewport } = await import('../../components/SpatialObs
 // .lead/kiro/reports/WEB-UX/clip-first-frame-one.md): the element as built, a seek to 0.001 s and a seek to 0.2 s never
 // load a frame; the address with the media fragment #t=0.001 loads the clip's own first frame (readyState 4) with no play
 // or pause event. So the working screen asks for
-// the first frame by that fragment; every other stage keeps the address as it is.
+// the first frame by that fragment.
+//
+// clip-reveal-frame-one (the same report's last section, the lead's yes at 06:05 on 29 Nov): a clip reopened after its job
+// goes to the reveal, whose stage asked for the clock's frame by a seek alone, which Safari never loads, so the clip was
+// black under its marks until Play. The probe's way G (#t=0.2 with the clock at 0.2) loads the clock's frame. So every
+// other stage asks for the clock's frame by the fragment at the clip's first draw, and keeps that address while the
+// element lives: a seek or a stop moves the clock, and a new address would load the clip again.
 
-function clip(uri = 'blob:clip', kind: 'image' | 'video' = 'video'): ObservationSession {
+function clip(uri = 'blob:clip', kind: 'image' | 'video' = 'video', clockSec = 0, mode: ObservationSession['spatialView']['mode'] = 'source_2d'): ObservationSession {
   const base = createSyntheticCalibratedSession();
   return {
     ...base,
+    currentSourceTimeSec: clockSec,
     sourceAsset: { ...base.sourceAsset!, mediaKind: kind, mimeType: kind === 'image' ? 'image/jpeg' : 'video/quicktime', uri, width: 1920, height: 1080, durationMs: kind === 'image' ? 0 : 4000 },
-    spatialView: { ...base.spatialView, mode: 'source_2d' },
+    spatialView: { ...base.spatialView, mode },
   } as ObservationSession;
 }
 
@@ -101,13 +108,50 @@ describe("clip-first-frame-one: the working screen's clip asks for its own first
     expect(video().getAttribute('src')).toBe('/api/media/clip/file#t=2');
   });
 
-  it("keeps every other stage's clip at the asset's address as it is, where the clock's frame is asked for", () => {
-    stage(clip('blob:http://127.0.0.1:5181/chosen'));
-    expect(video().getAttribute('src')).toBe('blob:http://127.0.0.1:5181/chosen');
-  });
 
   it("keeps a photo's address as it is on the working screen", () => {
     stage(clip('blob:http://127.0.0.1:5181/photo', 'image'), { frameInOnLoad: true });
+    expect(q<HTMLImageElement>('[data-testid="source-photo-stage"] img')!.getAttribute('src')).toBe('blob:http://127.0.0.1:5181/photo');
+  });
+});
+
+describe("clip-reveal-frame-one: every other stage's clip asks for the clock's frame at its first draw", () => {
+  it('asks for the frame the clock names by the media fragment', () => {
+    stage(clip('blob:http://127.0.0.1:5181/chosen', 'video', 1.25));
+    expect(video().getAttribute('src')).toBe('blob:http://127.0.0.1:5181/chosen#t=1.25');
+  });
+
+  it('asks for the first frame by #t=0.001 with the clock at the start, where #t=0 loads nothing on iPhone Safari', () => {
+    stage(clip('/api/media/clip/file', 'video', 0));
+    expect(video().getAttribute('src')).toBe('/api/media/clip/file#t=0.001');
+  });
+
+  it('keeps the address it was first drawn from while the clock moves, so a seek or a stop never loads the clip again', () => {
+    stage(clip('blob:clip', 'video', 1.25));
+    const first = video();
+    stage(clip('blob:clip', 'video', 3.5));
+    expect(video()).toBe(first);
+    expect(video().getAttribute('src')).toBe('blob:clip#t=1.25');
+  });
+
+  it('asks for the clock then when the clip is drawn again, back from the sky or 3D', () => {
+    stage(clip('blob:clip', 'video', 1.25));
+    stage(clip('blob:clip', 'video', 2, 'catalog_3d'));
+    expect(video()).toBeNull();
+    stage(clip('blob:clip', 'video', 2.75));
+    expect(video().getAttribute('src')).toBe('blob:clip#t=2.75');
+  });
+
+  it('asks for the new clip\'s clock when another clip takes its place', () => {
+    stage(clip('blob:one', 'video', 1.25));
+    stage(clip('blob:two', 'video', 0.5));
+    expect(video().getAttribute('src')).toBe('blob:two#t=0.5');
+  });
+
+  it('leaves an address with a fragment of its own, and a photo\'s, as they are', () => {
+    stage(clip('/api/media/clip/file#t=2', 'video', 1.25));
+    expect(video().getAttribute('src')).toBe('/api/media/clip/file#t=2');
+    stage(clip('blob:http://127.0.0.1:5181/photo', 'image', 1.25));
     expect(q<HTMLImageElement>('[data-testid="source-photo-stage"] img')!.getAttribute('src')).toBe('blob:http://127.0.0.1:5181/photo');
   });
 });
@@ -134,15 +178,15 @@ describe("clip-first-frame-one: the viewport's working screen asks for the clip'
   });
 
   for (const phone of [true, false]) {
-    it(`${phone ? 'phone' : 'laptop'}: the working screen's clip carries the fragment; the reveal's clip after it does not`, () => {
+    it(`${phone ? 'phone' : 'laptop'}: the working screen's clip carries the first frame's fragment; the reveal's clip after it the clock's (clip-reveal-frame-one)`, () => {
       if (phone) (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
       act(() => root.render(createElement(SpatialObservatoryViewport, props(clip(), { uploadedMediaUrl: null, arrival }) as never)));
       choosePhotoOnHome(container);
       act(() => root.render(createElement(SpatialObservatoryViewport, props(clip(), { arrival }) as never)));
       expect(q('[data-testid="working-screen"]')).not.toBeNull();
       expect(video().getAttribute('src')).toBe('blob:clip#t=0.001');
-      act(() => root.render(createElement(SpatialObservatoryViewport, props(clip(), { arrival: null }) as never)));
-      expect(video().getAttribute('src')).toBe('blob:clip');
+      act(() => root.render(createElement(SpatialObservatoryViewport, props(clip('blob:clip', 'video', 1.5), { arrival: null }) as never)));
+      expect(video().getAttribute('src')).toBe('blob:clip#t=1.5');
     });
   }
 });
