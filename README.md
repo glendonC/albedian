@@ -91,7 +91,7 @@ The roadmap as it stood on 9 November is [`docs/ROADMAP.md`](docs/ROADMAP.md); h
 ## Quick Start
 
 ### 1. What You Need
-Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2. Built and walked on macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26, and has been tested only in the iOS Simulator, not on an iPhone ([`apps/ios/README.md`](apps/ios/README.md)).
+Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`; without pnpm, `npm install -g pnpm@10.7.1` installs it), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2. Built and walked on macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26, and has been tested only in the iOS Simulator, not on an iPhone ([`apps/ios/README.md`](apps/ios/README.md)).
 
 ### 2. Install and Start
 ```bash
@@ -128,7 +128,7 @@ pnpm dev
 
 The API answers browser pages only from the web app's own origins, by default http://localhost:5173 and http://127.0.0.1:5173. A lane (web ports 5180 to 5188) or a preview (5174, 5186) that serves the web app on another port sets `ALBEDIAN_CORS_ORIGINS` to its origins, comma-separated, when it starts the API, for example `ALBEDIAN_CORS_ORIGINS=http://localhost:5180 uv run uvicorn services.api:app --port 8100`. Any other origin's preflight is refused, and its POST, PUT, PATCH or DELETE gets 403 before a route runs.
 
-The API also answers only a `Host` that names this machine: localhost, 127.0.0.1 or [::1], on any port. A server reached under another name sets `ALBEDIAN_TRUSTED_HOSTS` to its host names, comma-separated, when it starts the API. Discover scans only `data/uploads`, `apps/web/public` and `data/artifacts` in this repository, whatever a request asks, and returns paths relative to those folders.
+The API also answers only a `Host` that names this machine: localhost, 127.0.0.1 or [::1], on any port. A server reached under another name sets `ALBEDIAN_TRUSTED_HOSTS` to its host names, comma-separated, when it starts the API.
 
 ---
 
