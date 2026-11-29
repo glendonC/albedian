@@ -287,26 +287,42 @@ def test_the_default_pool_is_the_cores_less_two_and_at_least_one(machine, cores,
     assert frame_pool.default_workers(PUBLIC_FRAME) == expected
 
 
-def test_on_this_laptop_the_public_clips_pool_is_one_under_the_cores_less_two(machine) -> None:
-    # clip-workers-memory-one: 18 cores and 64 GiB; the public clip's measure finds no noise table
-    # (`fine_detail_mostly_zero`), so its restore takes 15 workers where clip-workers-one gave it 16: half the
-    # memory holds the job's own process and 15 of them
+def test_on_this_laptop_the_public_clips_pool_is_the_cores_less_two(machine) -> None:
+    # clip-workers-memory-one and clip-measure-memory-one: 18 cores and 64 GiB; the public clip's measure finds no
+    # noise table (`fine_detail_mostly_zero`), and with the measure out of the job's own process half the memory holds
+    # that process and the 16 workers clip-workers-one gave it
     machine(18, 64 * GIB)
-    assert frame_pool.default_workers(PUBLIC_FRAME, table=False) == 15
+    assert frame_pool.default_workers(PUBLIC_FRAME, table=False) == 16
 
 
 @pytest.mark.parametrize("memory,cores,frame,table,expected", [
     (8, 8, 1920 * 1080, False, 1), (8, 8, 3840 * 2160, False, 1), (8, 8, 7680 * 4320, False, 1),
-    (16, 10, 1920 * 1080, False, 2), (16, 10, 1920 * 1080, True, 1), (16, 10, 3840 * 2160, False, 1),
-    (16, 10, 7680 * 4320, False, 1), (64, 18, 1920 * 1080, True, 9), (64, 18, 3840 * 2160, False, 2),
+    (16, 10, 1920 * 1080, False, 3), (16, 10, 1920 * 1080, True, 2), (16, 10, 3840 * 2160, False, 1),
+    (16, 10, 7680 * 4320, False, 1), (64, 18, 1920 * 1080, True, 10), (64, 18, 3840 * 2160, False, 3),
     (64, 18, 3840 * 2160, True, 2), (64, 18, 7680 * 4320, False, 1)])
 def test_a_small_laptops_pool_is_as_many_workers_as_its_memory_holds(machine, memory, cores, frame, table,
                                                                      expected) -> None:
     # clip-workers-memory-one: a judge's laptop of 8 GiB and 8 cores, or 16 GiB and 10, at 1080p, 4K and 8K, by the
     # measured footprints, with and without a noise table; at 4K and above one worker is the most they hold, and this
-    # laptop's 4K pool is 2, not 16
+    # laptop's 4K pool is 3 or 2, not 16 (clip-measure-memory-one: the measure out of the job's own process)
     machine(cores, memory * GIB)
     assert frame_pool.default_workers(frame, table=table) == expected
+
+
+def test_a_pool_of_many_holds_one_measure_process_not_one_for_each_worker() -> None:
+    # clip-measure-memory-one: the measure's process is one whatever the pool, so with many workers the job's peak is
+    # its restore's
+    assert frame_pool.job_bytes(PUBLIC_FRAME, 16, False) == frame_pool.pool_bytes(PUBLIC_FRAME, 16, False)
+    assert frame_pool.job_bytes(PUBLIC_FRAME, 16, True) == frame_pool.pool_bytes(PUBLIC_FRAME, 16, True)
+
+
+@pytest.mark.parametrize("table", [False, True])
+def test_at_4k_the_jobs_peak_is_its_measures_and_a_16_gib_laptop_holds_it(table) -> None:
+    # clip-measure-memory-one: at one worker the measure's own process is the job's largest stage at 4K, about 16 GB
+    # with the job's own: under a 16 GiB laptop's whole memory, though over its half [open: on 8 GiB it is not]
+    frame = 3840 * 2160
+    assert frame_pool.job_bytes(frame, 1, table) > frame_pool.pool_bytes(frame, 1, table)
+    assert 15 * 10**9 < frame_pool.job_bytes(frame, 1, table) < 16 * GIB
 
 
 def test_a_machine_with_no_memory_for_one_worker_still_has_one(machine) -> None:
@@ -344,9 +360,11 @@ def test_the_pool_is_the_most_workers_whose_job_fits_in_its_share_of_memory_and_
         assert 1 <= workers <= most
         share = frame_pool.memory_budget(memory)
         if workers > 1:
-            assert frame_pool.job_bytes(pixels, workers, table) <= share
+            assert frame_pool.pool_bytes(pixels, workers, table) <= share
         if workers < most:
-            assert frame_pool.job_bytes(pixels, workers + 1, table) > share
+            assert frame_pool.pool_bytes(pixels, workers + 1, table) > share
+        # the whole job holds its pooled stages and the measure's process of its own besides
+        assert frame_pool.job_bytes(pixels, workers, table) >= frame_pool.pool_bytes(pixels, workers, table)
         # the noise table's restore, the heavier, never takes more workers than a clip's without
         assert frame_pool.default_workers(pixels, table=True) <= frame_pool.default_workers(pixels, table=False)
         # a larger frame never takes more workers, nor less memory

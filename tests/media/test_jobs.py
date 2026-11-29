@@ -23,6 +23,7 @@ Covers, through the API on a store of its own:
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import io
 import json
@@ -1046,7 +1047,7 @@ def test_whatever_stops_a_clips_restore_its_attempt_is_kept_and_says_why(tmp_pat
     def broken(*args, **kwargs):
         raise RuntimeError("a step that no sentence names")
 
-    monkeypatch.setattr(clip_frames, "measure_clip", broken)
+    monkeypatch.setattr(clip_frames, "clip_bars", broken)
     out, folder, root = clip_in_child(tmp_path, black_clip, "broken")
     assert out == {"status": "failed", "attemptId": out["attemptId"], "failureReason": decode.INTERNAL_ERROR}
     kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
@@ -1104,6 +1105,76 @@ def test_an_error_once_the_variant_is_published_is_not_made_a_failed_attempt(tmp
     assert attempts == []
 
 
+def test_a_clips_measure_runs_in_a_process_of_its_own_between_the_stars_pool_and_the_restores(tmp_path,
+                                                                                            monkeypatch) -> None:
+    # clip-measure-memory-one: the job's own process never measures the clip, so the memory the measure takes leaves
+    # with its process before the restore's pool starts; the measure's pool of one opens after the stars' pool has
+    # closed and closes before the restore's opens
+    events = []
+    real = frame_pool.FramePool
+
+    class Recording(real):
+        def __init__(self, work, *, workers, **kwargs):
+            self.recorded = (work.func.__name__, workers)
+            super().__init__(work, workers=workers, **kwargs)
+
+        def __enter__(self):
+            events.append(("open", *self.recorded))
+            return super().__enter__()
+
+        def __exit__(self, *exc):
+            events.append(("close", self.recorded[0]))
+            return super().__exit__(*exc)
+
+    def in_this_process(*args, **kwargs):
+        raise AssertionError("the clip was measured in the job's own process")
+
+    monkeypatch.setattr(frame_pool, "FramePool", Recording)
+    monkeypatch.setattr(clip_frames, "measure_clip", in_this_process)
+    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "apart")
+    assert out["status"] in ("ready", "rejected"), out
+    assert events == [("open", "measure_stars", 1), ("close", "measure_stars"), ("open", "measure_run", 1),
+                      ("close", "measure_run"), ("open", "restore_and_gate_run", 1), ("close", "restore_and_gate_run")]
+
+
+def test_a_clips_stored_peak_memory_counts_the_measures_own_process(tmp_path, monkeypatch) -> None:
+    # clip-measure-memory-one: the measure's process is the job's largest at 4K, so the attempt's peak counts it
+    real = frame_pool.FramePool
+
+    class Peaked(real):
+        def map(self, source):
+            yield from super().map(source)
+            if getattr(self._work, "func", None) is clip_frames.measure_run:
+                self.worker_peak_bytes = max(self.worker_peak_bytes, 1 << 51)
+
+    monkeypatch.setattr(frame_pool, "FramePool", Peaked)
+    out, folder = black_job(tmp_path, count=12, workers=1)
+    assert out["status"] == "ready", out
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    assert kept["measured"]["peakMemoryBytes"] >= 1 << 51
+
+
+def test_a_clip_measured_in_a_process_of_its_own_records_what_the_measure_gives_in_this_one(tmp_path) -> None:
+    # clip-measure-memory-one: the measure's table, lift and noise left, as the attempt records them, are the ones
+    # the same frames give measured here, so moving it changes no stored value
+    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "same")
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    original = folder / "original.mov"
+    probe = clip_io.probe_clip(original)
+    clip = clip_frames.clip_colour(probe.video)
+    wanted = clip_frames.sample_indices(probe.frame_count)
+    with clip_io.ClipDecoder(original, probe) as decoder:
+        sampled = [tuple(np.array(plane) for plane in frame.planes) for frame in decoder if frame.index in wanted]
+    found = clip_frames.clip_bars(clip, sampled)
+    fields = [field for planes in sampled
+              for field in clip_frames.measure_stars(clip, found, frame_pool.Run(0, 0, 1, (planes,)))]
+    here = clip_frames.measure_clip(clip, sampled, None, fields)
+    assert here.measurement.reason is None
+    assert kept["measured"]["noise"] == json.loads(json.dumps(here.measurement.table()))
+    assert kept["measured"]["lift"] == json.loads(json.dumps(here.lift.record()))
+    assert kept["measured"]["fineNoiseLeft"] == here.fine_noise_left
+
+
 def test_a_clips_pool_is_the_one_its_frame_size_allows_on_this_machine(tmp_path, monkeypatch) -> None:
     # clip-workers-memory-one: the pool is asked for with the probed frame's width times its height, once, and both the
     # measure's pool and the restore's take what it answers
@@ -1121,15 +1192,16 @@ def test_a_clips_pool_is_the_one_its_frame_size_allows_on_this_machine(tmp_path,
                         lambda frame_pixels, table=True: asked.append((frame_pixels, table)) or (2 if table else 1))
     out, _ = black_job(tmp_path, count=12, workers=None)
     assert out["status"] == "ready", out
-    # the stars' pool before the measure has said (the heavier path), the restore's on the path it found: none
+    # the stars' pool before the measure has said (the heavier path), the measure itself in a pool of one
+    # (clip-measure-memory-one), the restore's on the path it found: none
     assert asked == [(128 * 128, True), (128 * 128, False)]
-    assert pools == [2, 1]
+    assert pools == [2, 1, 1]
     asked.clear(), pools.clear()
     out, folder, _root = clip_in_child(tmp_path, under_black_clip, "table", workers=None)
     kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
     assert kept["measured"].get("noise") is not None, kept["measured"]
     assert asked == [(128 * 128, True), (128 * 128, True)]
-    assert pools == [2, 2]
+    assert pools == [2, 1, 2]
 
 
 def test_a_clips_bound_takes_the_pool_its_frame_size_allows(monkeypatch) -> None:
@@ -1527,13 +1599,25 @@ def test_the_job_finds_its_measure_frames_stars_in_the_pool_and_stores_the_same_
     pools: list = []
     real_pool = frame_pool.FramePool
 
+    given: list[bool] = []
+    alone_measure = [False]
+
     class Spy(real_pool):
         def __init__(self, work, *, workers, **counting):
+            if getattr(work, "func", None) is clip_frames.measure_run and alone_measure[0]:
+                # the measure that finds the stars itself, one frame after another
+                clip, exposure_ev, _fields = work.args
+                work = functools.partial(clip_frames.measure_run, clip, exposure_ev, None)
             works.append((getattr(work, "func", work), workers))
             pools.append(self)
+            self.measure_fields = work.args[2] if getattr(work, "func", None) is clip_frames.measure_run else None
             super().__init__(work, workers=workers, **counting)
 
         def map(self, source):
+            if getattr(self._work, "func", None) is clip_frames.measure_run and not alone_measure[0]:
+                source = list(source)
+                given.append(len(source) == 1 and self.measure_fields is not None
+                             and len(self.measure_fields) == len(source[0].own()))
             yield from super().map(source)
             # The measure pool reports a peak no other part of the job reaches, so the record must have taken it
             if self is pools[0]:
@@ -1563,22 +1647,14 @@ def test_the_job_finds_its_measure_frames_stars_in_the_pool_and_stores_the_same_
     peaks: list = []
 
     monkeypatch.setattr(frame_pool, "FramePool", Spy)
-    real_measure = clip_frames.measure_clip
-    given: list[bool] = []
-
-    def recording(clip, sampled, exposure_ev=None, fields=None):
-        given.append(fields is not None and len(fields) == len(sampled))
-        return real_measure(clip, sampled, exposure_ev, fields)
-
-    monkeypatch.setattr(clip_frames, "measure_clip", recording)
     pooled = run("pooled")
-    # The pool's first work is the measure's stars, and the measure is handed one field a frame
-    assert works[0] == (clip_frames.measure_stars, 2), works
+    # The pool's first work is the measure's stars, then the measure in a pool of one (clip-measure-memory-one),
+    # handed one field a frame
+    assert works[:2] == [(clip_frames.measure_stars, 2), (clip_frames.measure_run, 1)], works
     assert given == [True]
     # The job's peak memory counts the measure pool's workers too (AUDIT-B's note one)
     assert peaks[0] >= 1 << 50
-    monkeypatch.setattr(clip_frames, "measure_clip",
-                        lambda clip, sampled, exposure_ev=None, fields=None: real_measure(clip, sampled, exposure_ev))
+    alone_measure[0] = True
     alone = run("alone")
     assert pooled == alone
 

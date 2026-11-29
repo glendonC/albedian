@@ -575,7 +575,12 @@ def _restore_clip(recorder: _Recorder, store_root: Path, original_path: Path, re
                               workers=max(1, min(workers, len(sampled)))) as pool:
         fields = list(pool.map(frame_pool.runs(iter(sampled), run_frames=1, window=0)))
         measure_peak = pool.worker_peak_bytes
-    settings = clip_frames.measure_clip(clip, sampled, request.get("exposureEv"), fields)
+    # The measure itself in a pool of one, so the memory it takes leaves with its process before the restore's pool
+    # starts and the job's own process holds the measure frames alone through it (clip-measure-memory-one)
+    with frame_pool.FramePool(functools.partial(clip_frames.measure_run, clip, request.get("exposureEv"), fields),
+                              workers=1) as pool:
+        (settings,) = pool.map(iter([frame_pool.Run(0, 0, len(sampled), tuple(sampled))]))
+        measure_peak = max(measure_peak, pool.worker_peak_bytes)
     measure.add()
     del sampled, fields
     # The restore's pool on the path the measure found: a clip with a noise table restores with the heavier workers

@@ -343,6 +343,15 @@ def measure_stars(clip: ClipColour, found: bars_rule.Bars, run: frame_pool.Run) 
             for planes in run.own()]
 
 
+def measure_run(clip: ClipColour, exposure_ev: Optional[float], fields: Sequence[stars.StarField],
+                run: frame_pool.Run) -> list[ClipSettings]:
+    """The pool's work for the measure itself: `measure_clip` on the run's own frames, the measure frames, with their
+    stars, in a process of its own, so the memory it takes leaves with that process before the restore's pool starts
+    [tested: clip-measure-memory-one; a process on macOS keeps the memory of the arrays it frees, 3.2 GB of eight 4K
+    frames and their mosaic after they were freed, .lanetools/measuremem/free_probe2.py]."""
+    return [measure_clip(clip, run.own(), exposure_ev, fields)]
+
+
 def measure_clip(clip: ClipColour, sampled: Sequence[Sequence[np.ndarray]], exposure_ev: Optional[float] = None,
                  fields: Optional[Sequence[stars.StarField]] = None) -> ClipSettings:
     """The clip's noise table and lift from its measure frames (`sample_indices`), side by side as one mosaic: the

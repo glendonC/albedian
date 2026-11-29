@@ -247,6 +247,9 @@ pictures under `.cache/restore-review/<unit>/`.
     pool is no more workers than its frame's size allows in half the machine's memory, by measured footprints of
     the job's own process and each worker, the restore's by the noise path its measure found; the stored files do
     not depend on the pool's size (restore revision 22, digest only).
+  - [x] clip-measure-memory-one [decided 2026-11-29 16:45 by the lead]: the clip's measure runs in a pool of one,
+    so its memory leaves with its process before the restore's pool starts; every stored byte unchanged (restore
+    revision 22, digest only).
   - _Requirements: REQ-RST-6.10, 6.11, 7.1 to 7.10, 8.1 to 8.5, 8.9, 12.2 to 12.4_
 
 - [x] 8. restore-8: export and the manifest (REQ-RST-9; P-RST-21)

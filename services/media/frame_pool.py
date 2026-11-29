@@ -61,20 +61,24 @@ class Footprint:
         return self.base_bytes + self.bytes_per_pixel * frame_pixels
 
 
-# The job's stages that hold a pool, each with the most its own process and each of the pool's workers hold, by
-# whether the clip's measure found a noise table (its restore is the heavier) [tested: clip-workers-memory-one, each
+# The job's stages that hold other processes beside its own, each with the most its own process and each of the
+# others hold, and how many others there are (None: the stage's pool's workers), by whether the clip's measure found a
+# noise table (its restore is the heavier) [tested: clip-workers-memory-one and clip-measure-memory-one, each
 # process's own peak (ru_maxrss) on cuts of 24 frames of the public clip at 1920x1080 to 8192x4352, 8 and 10 bit,
-# 4:2:0 and 4:4:4, at pools of 1 and 2, and on the same with ffmpeg's noise at 1920x1080 and 3840x2160, which take
-# the table's path: each line the one through the smallest frame's peak and the steepest rise to any larger frame's,
-# or through nothing and the most bytes a pixel any took where that one starts under nothing, so every measure lies on
-# or under it; the whole job's sampled peak, its ffmpeg processes with it, lay under the model's at every size, pool
-# and path]. The job's own process is held at its peak throughout; the write and the check hold it and ffmpeg alone,
-# under the pool's stage.
+# 4:2:0 and 4:4:4, at pools of 1 and 2, and on the same with ffmpeg's noise at 1920x1080 and 3840x2160, which take the
+# table's path: each line the one through the smallest frame's peak and the steepest rise to any larger frame's, or
+# through nothing and the most bytes a pixel any took where that one starts under nothing, so every measure lies on or
+# under it. The job's own process and the measure's were measured at 1920x1080 and 3840x2160 with the measure in its
+# own process; with a table the measure's stands on the job's own peak of the same cuts before it was [inference: the
+# measure's process does what the job's own did then, less the decode]]. The job's own process is held at its peak
+# throughout; the write and the check hold it and ffmpeg alone, under the pool's stage.
 STAGE_FOOTPRINTS = {
-    True: (("measure", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=117_639_168, bytes_per_pixel=110)),
-           ("pool", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=751_993_856, bytes_per_pixel=1143))),
-    False: (("measure", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=117_639_168, bytes_per_pixel=110)),
-            ("pool", Footprint(base_bytes=1_334_808_576, bytes_per_pixel=1388), Footprint(base_bytes=0, bytes_per_pixel=937))),
+    True: (("stars", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=117_639_168, bytes_per_pixel=110), None),
+           ("measure", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=1_448_856_576, bytes_per_pixel=1333), 1),
+           ("pool", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=751_993_856, bytes_per_pixel=1143), None)),
+    False: (("stars", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=117_639_168, bytes_per_pixel=110), None),
+            ("measure", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=1_448_856_576, bytes_per_pixel=1333), 1),
+            ("pool", Footprint(base_bytes=0, bytes_per_pixel=449), Footprint(base_bytes=0, bytes_per_pixel=937), None)),
 }
 # The share of the machine's memory one clip's job may hold, its own process and its workers together [proposed:
 # clip-workers-memory-one; the other half is left to the system, the browser and the app's other processes]
@@ -184,12 +188,18 @@ def machine_memory_bytes() -> Optional[int]:
     return min(known) if known else None
 
 
+def pool_bytes(frame_pixels: int, workers: int, table: bool = True) -> int:
+    """The most memory a clip's job holds at `frame_pixels` (a frame's width times its height) in the stages whose
+    pool has `workers`, on the noise table's path or not (`table`): its own process and each worker."""
+    return max(own.at(frame_pixels) + workers * other.at(frame_pixels)
+               for _stage, own, other, count in STAGE_FOOTPRINTS[table] if count is None)
+
+
 def job_bytes(frame_pixels: int, workers: int, table: bool = True) -> int:
-    """The most memory a clip's job holds at `frame_pixels` (a frame's width times its height) with a pool of
-    `workers`, on the noise table's path or not (`table`): over its stages (STAGE_FOOTPRINTS), its own process and
-    each worker of the stage's pool."""
-    return max(own.at(frame_pixels) + workers * worker.at(frame_pixels)
-               for _stage, own, worker in STAGE_FOOTPRINTS[table])
+    """The most memory a clip's job holds at `frame_pixels` with a pool of `workers` on the path `table` names: over
+    all its stages (STAGE_FOOTPRINTS), the measure's process of its own among them, whatever the pool's size."""
+    return max(own.at(frame_pixels) + (workers if count is None else count) * other.at(frame_pixels)
+               for _stage, own, other, count in STAGE_FOOTPRINTS[table])
 
 
 def memory_budget(memory_bytes: int) -> int:
@@ -198,11 +208,12 @@ def memory_budget(memory_bytes: int) -> int:
 
 
 def memory_workers(frame_pixels: int, memory_bytes: int, table: bool = True) -> int:
-    """The most workers whose job (`job_bytes`) fits in `memory_budget(memory_bytes)` at `frame_pixels` on the path
-    `table` names, and at least one: where not even one fits, the job still runs, one frame's run at a time."""
+    """The most workers whose pooled stages (`pool_bytes`) fit in `memory_budget(memory_bytes)` at `frame_pixels` on
+    the path `table` names, and at least one: where not even one fits, the job still runs, one frame's run at a time.
+    A stage of a set number of processes (the measure's one) is the same whatever the pool, so it bounds nothing."""
     budget = memory_budget(memory_bytes)
-    return max(1, min((budget - own.at(frame_pixels)) // worker.at(frame_pixels)
-                      for _stage, own, worker in STAGE_FOOTPRINTS[table]))
+    return max(1, min((budget - own.at(frame_pixels)) // other.at(frame_pixels)
+                      for _stage, own, other, count in STAGE_FOOTPRINTS[table] if count is None))
 
 
 def default_workers(frame_pixels: int, table: bool = True) -> int:

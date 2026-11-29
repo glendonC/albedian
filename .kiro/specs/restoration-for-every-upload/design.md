@@ -787,8 +787,13 @@ peak measured on cuts of 1920x1080 to 8192x4352 [tested: clip-workers-memory-one
 machine gives the app, its physical memory or a Linux control group's lower limit [proposed: the half]. The
 restore's pool takes the path the measure found: a clip whose measure found a noise table restores with the heavier
 workers (on 1080p cuts with ffmpeg's noise a restore worker peaked at 3.1 GB, without a table at 1.7), and until the
-measure has said, so for the stars' pool and the job's time bound, the heavier is taken [tested]. At 4K the job's
-own process alone holds about 13 GB, so on a laptop of 8 or 16 GiB even one worker does not fit [tested; open].
+measure has said, so for the stars' pool and the job's time bound, the heavier is taken [tested]. The measure itself
+runs in a pool of one between the stars' pool and the restore's, so the memory it takes leaves with its process
+before the restore's pool starts (a process on macOS keeps the memory of the arrays it frees): on 24-frame cuts at a
+pool of one the job's own peak fell from 3.13 to 0.59 GB at 1080p and from 12.51 to 3.72 GB at 4K, the whole job's from
+4.87 to 3.70 and from 18.45 to 14.15 GB, every stored byte the same [tested: clip-measure-memory-one]. At 4K the
+measure's process holds about 12.5 GB, so the job wants about 16 GB there: under a 16 GiB laptop's whole memory,
+over its half, and on 8 GiB it does not fit [tested; open].
 The playback copy's bytes follow the encoder's thread count (`frame_pool.encoder_threads`) and so the workers limit
 in the environment, never the pool's size or the memory bound, and nothing pins them across machines [tested:
 clip-workers-one, the public clip's copy another SHA-256 at 6, 9 and 16 threads]. The pool is bounded:
