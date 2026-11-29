@@ -50,10 +50,14 @@ const inReadout = (s: string) => /^(\.reveal-photo\S* )?\.flight-readout/.test(s
 const titleRim = () => rules().find((r) => r.atRoot && r.selectors.length === 1 && r.selectors[0] === TITLE)!.decls['text-shadow'];
 
 describe('words-on-flight-one: the rule', () => {
-  it("gives the phone flight's lines the legend title's rim in one rule, outside any media query, upright and sideways alike", () => {
+  it("gives the phone flight's lines the legend title's rim in one rule outside any media query, D27's sentence held sideways alone a grown one (W2)", () => {
     expect(titleRim()).toBe('1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000');
     const flight = rules().filter((r) => 'text-shadow' in r.decls && r.selectors.some((s) => inReadout(s) || s.includes('pilot-trip')));
-    expect(flight).toEqual([{ selectors: [RIMMED], decls: { 'text-shadow': titleRim() }, atRoot: true }]);
+    // and, by W2 (words-on-flight-two), D27's first sentence held sideways alone takes a softer rim grown past it
+    expect(flight).toEqual([
+      { selectors: [RIMMED], decls: { 'text-shadow': titleRim() }, atRoot: true },
+      { selectors: [SIDEWAYS_NOTE], decls: { 'text-shadow': `${titleRim()}, 0 0 3px #000` }, atRoot: false },
+    ]);
   });
 
   it('keeps every other rule off the readout and the tag: no rim on the laptop, no body or rim change on the tag', () => {
@@ -69,6 +73,49 @@ describe('words-on-flight-one: the rule', () => {
 
   it("draws no star name in the phone's readout, so the name's line needs no rim", () => {
     expect(rules().find((r) => r.atRoot && r.selectors.length === 1 && r.selectors[0] === '.flight-readout.is-phone h1')?.decls).toEqual({ display: 'none' });
+  });
+});
+
+// words-on-flight-two part two (UIUX-phone3d-READY.md W2, ruled yes at the lead's line stamped 17:19 on 29 Nov; not the
+// owner's own yes): on the phone's flight, upright and sideways, D27's first sentence takes the design system's next ink
+// step, --look-ink-2 (0.66, the steering line's), with W1's rim; never full ink, never a body; the laptop unchanged.
+const tokens = fs.readFileSync(path.resolve(here, '../../styles/look-tokens.css'), 'utf8');
+const NOTE = '.flight-readout.is-phone .flight-readout__note';
+const SIDEWAYS_NOTE = '.flight-readout.is-phone .flight-readout__line .flight-readout__note';
+const SIDEWAYS_QUERY = '(max-height: 500px) and (pointer: coarse) and (orientation: landscape)';
+describe("words-on-flight-two: D27's first sentence's ink on the phone's flight (W2)", () => {
+  it('reads --look-ink-2 as the design system\'s 0.66 step and --look-ink-3 as its 0.48', () => {
+    expect(tokens).toMatch(/--look-ink-2:\s*rgba\(244, 243, 239, 0\.66\);/);
+    expect(tokens).toMatch(/--look-ink-3:\s*rgba\(244, 243, 239, 0\.48\);/);
+  });
+
+  it("gives the phone readout's first sentence --look-ink-2 in one rule outside any media query, the laptop's keeping --look-ink-3", () => {
+    const inked = rules().filter((r) => 'color' in r.decls && r.selectors.some((s) => s.includes('flight-readout__note')));
+    expect(inked).toEqual([
+      { selectors: ['.flight-readout__note'], decls: expect.objectContaining({ color: 'var(--look-ink-3)' }), atRoot: true },
+      { selectors: [NOTE], decls: { color: 'var(--look-ink-2)' }, atRoot: true },
+    ]);
+  });
+
+  it("grows the rim of the sentence held sideways alone, by a 3 px blur under W1's rim, in the sideways query only", () => {
+    const found: { media: string; shadow: string }[] = [];
+    postcss.parse(css).walkRules((rule: Rule) => {
+      if (rule.selectors.map(flat).join(', ') !== SIDEWAYS_NOTE) return;
+      rule.walkDecls('text-shadow', (d) => {
+        const media = rule.parent?.type === 'atrule' ? flat((rule.parent as unknown as { params: string }).params) : '';
+        found.push({ media, shadow: flat(d.value) });
+      });
+    });
+    expect(found).toEqual([{ media: SIDEWAYS_QUERY, shadow: `${titleRim()}, 0 0 3px #000` }]);
+    // No hard stroke past W1's one pixel: every added shadow is a blur centred on the letters
+    expect(found[0]!.shadow.slice(titleRim()!.length).split(',').filter(Boolean).every((part) => /^\s*0 0 \d+px #000$/.test(part))).toBe(true);
+  });
+
+  it('gives the sentence no body: no background, border, filter or opacity on any rule that names it', () => {
+    for (const r of rules()) {
+      if (!r.selectors.some((s) => s.includes('flight-readout__note'))) continue;
+      expect(Object.keys(r.decls).filter((p) => /background|border|filter|box-shadow|opacity/.test(p)), r.selectors.join(', ')).toEqual([]);
+    }
   });
 });
 

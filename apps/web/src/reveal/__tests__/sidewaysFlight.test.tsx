@@ -69,7 +69,12 @@ describe('phone-sideways-four: where each block of the flight at rest stands hel
       'align-items': 'center',
       'white-space': 'nowrap',
     });
-    expect(declsOf('.flight-readout.is-phone .flight-readout__line .flight-readout__note', true)).toEqual({ margin: '0 12px 0 10px', 'max-width': 'none' });
+    // and the rim W2 grows for the sentence held sideways (words-on-flight-two; wordsOnFlight.test.tsx reads it)
+    expect(declsOf('.flight-readout.is-phone .flight-readout__line .flight-readout__note', true)).toEqual({
+      margin: '0 12px 0 10px',
+      'max-width': 'none',
+      'text-shadow': expect.stringMatching(/, 0 0 2px #000, 0 0 3px #000$/),
+    });
   });
 
   it("6a: opens the other source lines in place under the line, as the details sheet words them, scrolling inside", () => {

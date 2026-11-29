@@ -1985,6 +1985,12 @@
 .flight-readout.is-phone :is(.flight-readout__note, .flight-readout__stat, .flight-readout__nodistance, .flight-readout__view, .flight-readout__hint, .flight-readout__details, .pilot-trip) {
   text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000;
 }
+/* words-on-flight-two (UIUX-phone3d-READY.md W2, ruled yes at the lead's line stamped 17:19 on 29 Nov): on the phone's
+   flight, upright and sideways, D27's first sentence takes the design system's next ink step, the steering line's, with
+   W1's rim, so it measures the bar over the sky; never full ink, never a body; the laptop's sentence keeps its ink */
+.flight-readout.is-phone .flight-readout__note {
+  color: var(--look-ink-2);
+}
 
 /* The no-match reveal at phone width (no-match, approved 2026-11-18, iPhone; #ump-photo): the sentence at 654 in 22 px,
    Show predicted sky centred at 772, then the warnings 24 px under it, reached by scrolling the whole screen, the photo
@@ -3458,6 +3464,13 @@
   .flight-readout.is-phone .flight-readout__line .flight-readout__note {
     margin: 0 12px 0 10px;
     max-width: none;
+  }
+
+  /* words-on-flight-two (W2): held sideways, D27's first sentence over the brightest band takes the least rim that
+     measures 4.5 there by the ruled method, W1's rim with a 3 px blur under it (4.68 at 844 by 390, where W1's rim alone
+     gave 4.38 and a second 2 px blur 4.47); still soft, never a body */
+  .flight-readout.is-phone .flight-readout__line .flight-readout__note {
+    text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000, 0 0 3px #000;
   }
 
   .flight-readout.is-phone .flight-readout__details {
