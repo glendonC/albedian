@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import fc from 'fast-check';
 import postcss from 'postcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeQr } from '../../../../../scripts/qr.mjs';
@@ -28,6 +29,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const homeCss = fs.readFileSync(path.resolve(here, '../../styles/home.css'), 'utf8');
 const ADDRESS = 'http://172.20.10.3:5173'; // not real data: the record's own example
 const LINE = 'Scan the QR code to open Albedian on your phone.';
+// ALBEDIAN_FC_SEED pins the seed for the lane's 20-seed runs; unset, fast-check draws one per run.
+const SEED = process.env.ALBEDIAN_FC_SEED ? Number(process.env.ALBEDIAN_FC_SEED) : undefined;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -74,6 +77,21 @@ describe("connectPhoneAddress: only the field start's network address, only at t
     expect(connectPhoneAddress('https://172.20.10.3:5173', 'localhost')).toBeNull();
     expect(connectPhoneAddress('http://172.20.10.3:5173/ é', 'localhost')).toBeNull();
     expect(connectPhoneAddress('javascript:alert(1)', 'localhost')).toBeNull();
+  });
+  // AUDIT-C's W2: the page a phone loads is the same build, at the host of the address the build carries
+  it('gives none at the host of the very address the build carries, on any network a lan start may give', () => {
+    expect(connectPhoneAddress('http://192.168.1.20:5193', '192.168.1.20')).toBeNull();
+    const octet = fc.integer({ min: 0, max: 255 });
+    const lanHost = fc.oneof(
+      fc.tuple(octet, octet, octet).map(([b, c, d]) => `10.${b}.${c}.${d}`),
+      fc.tuple(fc.integer({ min: 16, max: 31 }), octet, octet).map(([b, c, d]) => `172.${b}.${c}.${d}`),
+      fc.tuple(octet, octet).map(([c, d]) => `192.168.${c}.${d}`),
+      fc.ipV4().filter((host) => host !== '127.0.0.1'),
+    );
+    fc.assert(
+      fc.property(lanHost, fc.integer({ min: 1, max: 65_535 }), (host, port) => connectPhoneAddress(`http://${host}:${port}`, host) === null),
+      { seed: SEED, numRuns: 300 },
+    );
   });
 });
 
@@ -156,6 +174,51 @@ describe('the home: Connect phone, before Credits, only with an address', () => 
     press(q('[data-testid="connect-phone-page"] button'));
     expect(q('[data-testid="connect-phone-page"]')!.className).toBe('credits-page is-leaving');
     expect(q('[data-testid="home-screen"]')).not.toBeNull();
+  });
+
+  // AUDIT-C's W9: Esc goes back as Back does, and nothing else does
+  it('goes back with Esc, and stays on another key or on an Esc something else already answered', () => {
+    renderHome(ADDRESS);
+    press(byText('Connect phone'));
+    const key = (name: string, answered = false) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+      if (answered) event.preventDefault();
+      act(() => void window.dispatchEvent(event));
+    };
+    key('a');
+    key('Escape', true);
+    expect(q('[data-testid="connect-phone-page"]')!.className).toBe('credits-page');
+    expect(q('[data-testid="home-screen"]')).toBeNull();
+    key('Escape');
+    expect(q('[data-testid="connect-phone-page"]')!.className).toBe('credits-page is-leaving');
+    expect(q('[data-testid="home-screen"]')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(q('[data-testid="connect-phone-page"]')).toBeNull();
+    expect(document.activeElement).toBe(byText('Connect phone'));
+  });
+
+  // AUDIT-C's W7: the page stands in the home's place, so, as under Credits, a file dropped on the window is left alone
+  it('takes no dropped file while its page stands, and takes one again after Back', () => {
+    const onFileChosen = vi.fn();
+    act(() => root.render(createElement(HomeScreen, { soundOn: false, onToggleSound: () => {}, onFileChosen, phoneAddress: ADDRESS })));
+    const photo = (name: string) => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], name, { type: 'image/jpeg' });
+    const drag = (type: 'dragenter' | 'drop', file: File) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files: [file] } });
+      act(() => void window.dispatchEvent(event));
+      return event;
+    };
+    press(byText('Connect phone'));
+    expect(drag('dragenter', photo('during.jpg')).defaultPrevented).toBe(false);
+    expect(q('[data-testid="home-drop"]')).toBeNull();
+    expect(drag('drop', photo('during.jpg')).defaultPrevented).toBe(false);
+    expect(onFileChosen).not.toHaveBeenCalled();
+    press(q('[data-testid="connect-phone-page"] button'));
+    const file = photo('after.jpg');
+    drag('dragenter', file);
+    expect(q('[data-testid="home-drop"]')).not.toBeNull();
+    expect(drag('drop', file).defaultPrevented).toBe(true);
+    expect(onFileChosen).toHaveBeenCalledWith(file);
   });
 });
 
