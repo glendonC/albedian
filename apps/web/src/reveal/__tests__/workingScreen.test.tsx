@@ -47,6 +47,9 @@ const FAILED = arrival({
   job: { ...WORKING_JOB, state: 'failed', error: 'The solve stopped on an internal error.' },
   failure: { sentence: 'The solve stopped on an internal error.', canTryAgain: true },
 });
+// A clip being measured: a counted row with a total, its count and its bar (Matching has none since
+// matching-row-elapsed-one, UIUX-matching-row-NOTE.md)
+const MEASURING_CLIP = { state: 'running', stages: [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 240, 240), stage('detect', 'frames', 120, 240)] };
 // The 3:4 sample's place at 1440 by 900, as the approved page draws it
 const RECT = { leftPx: 382.5, topPx: 0, widthPx: 675, heightPx: 900 };
 
@@ -98,7 +101,7 @@ describe('WorkingScreen: the approved working screen, word for word', () => {
     expect(logo.style.getPropertyValue('--look-logo-fs')).toBe('21px');
     expect(q('.work-size')!.textContent).toBe('3024 × 4032 · 2.4 MB');
     expect(rows().map((row) => row.querySelector('.work-step__word')!.textContent)).toEqual(['Saved', 'Opened', 'Measured', 'Matching', 'Checking']);
-    expect(screen.textContent).toBe('albedian3024 × 4032 · 2.4 MBSaved2.4 MBOpenedMeasuredMatching2,080 of 4,160Checking');
+    expect(screen.textContent).toBe('albedian3024 × 4032 · 2.4 MBSaved2.4 MBOpenedMeasuredMatching0 sChecking');
     // The logo is the one button: it returns to the home, and nothing is written on it
     expect([...screen.querySelectorAll('button')].map((b) => b.className)).toEqual(['work-word']);
     expect(q('.work-why')).toBeNull();
@@ -124,12 +127,26 @@ describe('WorkingScreen: the approved working screen, word for word', () => {
   });
 
   it("writes each row's count, and draws the bar only on the row being worked, as wide as done over total", () => {
-    show();
-    expect(rows().map((row) => row.querySelector('.work-step__value')!.textContent)).toEqual(['2.4 MB', '', '', '2,080 of 4,160', '']);
+    show({ arrival: arrival({ job: MEASURING_CLIP }) });
+    expect(rows().map((row) => row.querySelector('.work-step__value')!.textContent)).toEqual(['2.4 MB', '240', '120 of 240', '', '']);
     const bars = [...container.querySelectorAll('.work-step__bar')];
     expect(bars).toHaveLength(1);
-    expect(bars[0]!.closest('.work-step')).toBe(rows()[3]);
+    expect(bars[0]!.closest('.work-step')).toBe(rows()[2]);
     expect((bars[0]!.firstElementChild as HTMLElement).style.width).toBe('50%');
+  });
+
+  // matching-row-elapsed-one (UIUX-matching-row-NOTE.md): Matching has no total, so no count and no bar, even when one
+  // search's count is full; the time passed stands in the count's place
+  it('shows the time passed on Matching in the count\'s place, with no count and no bar, even when a search is full', () => {
+    show();
+    const matching = rows()[3]!;
+    expect(matching.className).toBe('work-step is-now');
+    expect(matching.querySelector('.work-step__value')!.textContent).toBe('0 s');
+    expect(container.querySelector('.work-step__bar')).toBeNull();
+    show({ arrival: arrival({ job: { state: 'running', stages: [...WORKING_JOB.stages.slice(0, 3), stage('solve', 'candidates', 4160, 4160)] } }) });
+    expect(rows().map((row) => row.className)).toEqual(['work-step is-done', 'work-step is-done', 'work-step is-done', 'work-step is-now', 'work-step is-next']);
+    expect(rows()[3]!.querySelector('.work-step__value')!.textContent).toBe('0 s');
+    expect(container.querySelector('.work-step__bar')).toBeNull();
   });
 
   it('draws the bar from the real fraction, to a thousandth of a percent', () => {
@@ -192,18 +209,29 @@ describe('WorkingScreen: a failed job (decided 2026-11-12)', () => {
     expect(why.querySelectorAll('button')).toHaveLength(2);
     expect(container.querySelectorAll('button')).toHaveLength(3);
     expect(q('[data-testid="working-screen"]')!.textContent).toBe(
-      'albedian3024 × 4032 · 2.4 MBThe solve stopped on an internal error.Try againUpload anotherSaved2.4 MBOpenedMeasuredMatching2,080 of 4,160Checking'
+      'albedian3024 × 4032 · 2.4 MBThe solve stopped on an internal error.Try againUpload anotherSaved2.4 MBOpenedMeasuredMatchingChecking'
     );
   });
 
   it('marks the stage it stopped at with an x, keeps its count and bar, and leaves the later stages not started', () => {
+    show({ arrival: arrival({ job: { ...MEASURING_CLIP, state: 'failed' }, failure: FAILED.failure }) });
+    const [, , measured, matching, checking] = rows();
+    expect(measured!.className).toBe('work-step is-failed');
+    expect(iconPath(measured!.querySelector('.work-step__mark'))).toBe(LOOK_ICON_PATHS.x);
+    expect(measured!.querySelector('.work-step__value')!.textContent).toBe('120 of 240');
+    expect((measured!.querySelector('.work-step__bar')!.firstElementChild as HTMLElement).style.width).toBe('50%');
+    expect(measured!.hasAttribute('aria-current')).toBe(false);
+    expect(matching!.className).toBe('work-step is-next');
+    expect(checking!.className).toBe('work-step is-next');
+  });
+
+  it('marks Matching stopped with an x and its name alone: no count and no bar (matching-row-elapsed-one)', () => {
     show({ arrival: FAILED });
     const [, , , matching, checking] = rows();
     expect(matching!.className).toBe('work-step is-failed');
     expect(iconPath(matching!.querySelector('.work-step__mark'))).toBe(LOOK_ICON_PATHS.x);
-    expect(matching!.querySelector('.work-step__value')!.textContent).toBe('2,080 of 4,160');
-    expect((matching!.querySelector('.work-step__bar')!.firstElementChild as HTMLElement).style.width).toBe('50%');
-    expect(matching!.hasAttribute('aria-current')).toBe(false);
+    expect(matching!.querySelector('.work-step__value')!.textContent).toBe('');
+    expect(matching!.querySelector('.work-step__bar')).toBeNull();
     expect(checking!.className).toBe('work-step is-next');
   });
 
@@ -511,15 +539,22 @@ describe('the working screen at phone width (D2)', () => {
     show({ arrival: arrival(over), phone: true, onCancel: noop, ...props });
 
   it('shows only the step the job is on: its word large, its count, its bar, and Cancel at the phone size', () => {
-    phone({ job: { ...WORKING_JOB, id: 'job_a' } });
+    phone({ job: { ...MEASURING_CLIP, id: 'job_a' } });
     expect(q('.work-screen')!.className).toBe('work-screen is-phone');
-    expect(q('.work-phone-row > b')!.textContent).toBe('Matching');
-    expect(q('.work-phone-row__v')!.textContent).toBe('2,080 of 4,160');
+    expect(q('.work-phone-row > b')!.textContent).toBe('Measured');
+    expect(q('.work-phone-row__v')!.textContent).toBe('120 of 240');
     expect((q('.work-phone-row__bar b') as HTMLElement).style.width).toBe('50%');
     const cancel = q('.work-phone-go button') as HTMLButtonElement;
     expect(cancel.textContent).toBe('Cancel');
     expect(cancel.className).toContain('look-size-phone');
     for (const gone of ['.work-steps', '.work-size', '[data-testid="working-home"]', 'svg.photo-corners']) expect(q(gone), gone).toBeNull();
+  });
+
+  it('shows Matching on the phone\'s one row with the time passed in the count\'s place and no bar (matching-row-elapsed-one)', () => {
+    phone({ job: { ...WORKING_JOB, id: 'job_a' } });
+    expect(q('.work-phone-row > b')!.textContent).toBe('Matching');
+    expect(q('.work-phone-row__v')!.textContent).toBe('0 s');
+    expect(q('.work-phone-row__bar')).toBeNull();
   });
 
   it('says "Queued" and the jobs ahead in place of the step while the job waits', () => {
@@ -581,17 +616,17 @@ describe('a stopped job at phone width (D37)', () => {
   });
   const buttons = () => [...container.querySelectorAll('.work-phone-go button')] as HTMLButtonElement[];
 
-  it("keeps the row it stopped at, A1's x first, its last count and its bar, under the job's own sentence as an alert", () => {
+  it("keeps the row it stopped at, A1's x first, Matching with its name alone, under the job's own sentence as an alert", () => {
     show({ arrival: STOPPED, phone: true });
     expect(q('.work-screen')!.className).toBe('work-screen is-phone');
     const row = q('.work-phone-row')!;
     expect(row.className).toBe('work-phone-row is-stopped');
-    expect([...row.children].map((child) => child.className || child.tagName)).toEqual(['work-phone-row__x', 'B', 'work-phone-row__v', 'work-phone-row__bar']);
+    // matching-row-elapsed-one: a stopped Matching row shows its name alone, no count and no bar
+    expect([...row.children].map((child) => child.className || child.tagName)).toEqual(['work-phone-row__x', 'B', 'work-phone-row__v']);
     expect(iconPath(q('.work-phone-row__x'))).toBe(LOOK_ICON_PATHS.x);
     expect(q('.work-phone-row__x')!.getAttribute('aria-hidden')).toBe('true');
     expect(q('.work-phone-row > b')!.textContent).toBe('Matching');
-    expect(q('.work-phone-row__v')!.textContent).toBe('14 of 364');
-    expect((q('.work-phone-row__bar b') as HTMLElement).style.width).toBe('3.846%');
+    expect(q('.work-phone-row__v')!.textContent).toBe('');
     const why = q('.work-phone-why')!;
     expect(why.textContent).toBe('The solve stopped on an internal error.');
     expect(why.getAttribute('role')).toBe('alert');
@@ -599,6 +634,15 @@ describe('a stopped job at phone width (D37)', () => {
     expect(why.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(q('.work-phone-fade')!.getAttribute('aria-hidden')).toBe('true');
     expect(q('.work-phone-top button')!.getAttribute('aria-label')).toBe('Close');
+  });
+
+  it('keeps a counted row\'s last count and its bar where it stopped: a clip stopped while measured', () => {
+    show({ arrival: arrival({ job: { ...MEASURING_CLIP, state: 'failed', stages: [...MEASURING_CLIP.stages.slice(0, 2), stage('detect', 'frames', 14, 364)] }, failure: STOPPED.failure }), phone: true });
+    const row = q('.work-phone-row')!;
+    expect([...row.children].map((child) => child.className || child.tagName)).toEqual(['work-phone-row__x', 'B', 'work-phone-row__v', 'work-phone-row__bar']);
+    expect(q('.work-phone-row > b')!.textContent).toBe('Measured');
+    expect(q('.work-phone-row__v')!.textContent).toBe('14 of 364');
+    expect((q('.work-phone-row__bar b') as HTMLElement).style.width).toBe('3.846%');
   });
 
   it('puts Try again and Upload another where Cancel was, at the phone size, each doing its own work', () => {

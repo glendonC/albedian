@@ -62,13 +62,14 @@ describe('stageRows: one row per stage, in the pipeline order, with the approved
     expect(rows.map((row) => row.word)).toEqual(['Saved', 'Opened', 'Measured', 'Matching', 'Checking']);
   });
 
-  it('shows the approved working screen from its job: three done, Matching at 2,080 of 4,160, Checking not started', () => {
+  it('shows the approved working screen from its job: three done, Matching worked with no count, Checking not started', () => {
     const a = arrival({
       job: job('running', [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 2080, 4160)]),
     });
     expect(states(a)).toEqual(['done', 'done', 'done', 'now', 'next']);
-    expect(values(a)).toEqual(['2.4 MB', null, null, '2,080 of 4,160', null]);
-    expect(fractions(a)).toEqual([null, null, null, 0.5, null]);
+    // matching-row-elapsed-one: Matching has no total, so its count's place is the time passed (useElapsedRows)
+    expect(values(a)).toEqual(['2.4 MB', null, null, null, null]);
+    expect(fractions(a)).toEqual([null, null, null, null, null]);
   });
 
   it('while the file is still being sent, marks Saved as the row being worked and counts nothing', () => {
@@ -106,8 +107,8 @@ describe('stageRows: one row per stage, in the pipeline order, with the approved
     const clip = arrival({
       job: job('running', [STORE, stage('decode', 'frames', 240, 240), stage('detect', 'frames', 240, 240), stage('solve', 'candidates', 0, 364)]),
     });
-    expect(values(clip)).toEqual(['2.4 MB', '240', '240', '0 of 364', null]);
-    expect(fractions(clip)).toEqual([null, null, null, 0, null]);
+    expect(values(clip)).toEqual(['2.4 MB', '240', '240', null, null]);
+    expect(fractions(clip)).toEqual([null, null, null, null, null]);
     const one = arrival({ job: job('running', [stage('store', 'bytes', 1, 1), stage('decode', 'frames', 1, 1), stage('detect', 'frames', 0, 1)]) });
     expect(values(one)).toEqual(['0.000001 MB', null, null, null, null]);
   });
@@ -146,13 +147,16 @@ describe('stageRows: one row per stage, in the pipeline order, with the approved
     const ended = job('succeeded', [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 29, 364), stage('verify', 'steps', 1, 1)]);
     const a = arrival({ job: ended });
     expect(states(a)).toEqual(['done', 'done', 'done', 'done', 'done']);
-    expect(values(a)).toEqual(['2.4 MB', null, null, '29 of 364', null]);
+    // Matching done shows its name alone (matching-row-elapsed-one); a counted stage is shown short as it ended below
+    expect(values(a)).toEqual(['2.4 MB', null, null, null, null]);
     expect(fractions(a)).toEqual([null, null, null, null, null]);
+    const shortClip = arrival({ job: job('running', [STORE, stage('decode', 'frames', 200, 240), stage('detect', 'frames', 0, 200)]) });
+    expect(values(shortClip)).toEqual(['2.4 MB', '200 of 240', '0 of 200', null, null]);
     // still short while a later stage runs
     const later = arrival({ job: job('running', [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 29, 364), stage('verify', 'steps', 0, 1)]) });
     expect(states(later)).toEqual(['done', 'done', 'done', 'done', 'now']);
     // Checking's single step is nothing to count either (checkcount-1, the lead's yes of 23:4x): no count, so C19's seconds
-    expect(values(later)).toEqual(['2.4 MB', null, null, '29 of 364', null]);
+    expect(values(later)).toEqual(['2.4 MB', null, null, null, null]);
     expect(fractions(later)[4]).toBeNull();
   });
 
@@ -171,7 +175,8 @@ describe('stageRows: one row per stage, in the pipeline order, with the approved
       startedAtUTC: '2026-11-18T00:00:01Z',
       stages: [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 2080, 4160)],
     });
-    expect(values(arrival({ job: real }))).toEqual(['2.4 MB', null, null, '2,080 of 4,160', null]);
+    expect(values(arrival({ job: real }))).toEqual(['2.4 MB', null, null, null, null]);
+    expect(states(arrival({ job: real }))).toEqual(['done', 'done', 'done', 'now', 'next']);
   });
 
   it('ignores a stage that is not one of the solve job (a restoration stage on another kind of job)', () => {
@@ -185,13 +190,19 @@ describe('stageRows: a job that failed (failed, decided 2026-11-12)', () => {
   const failure = { sentence: 'The solve stopped on an internal error.', canTryAgain: true };
 
   it('marks the stage it stopped at, keeps its last count and bar, and dims the stages after it', () => {
-    const a = arrival({
-      failure,
-      job: job('failed', [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 2080, 4160)], failure.sentence),
-    });
-    expect(states(a)).toEqual(['done', 'done', 'done', 'failed', 'next']);
-    expect(values(a)).toEqual(['2.4 MB', null, null, '2,080 of 4,160', null]);
-    expect(fractions(a)).toEqual([null, null, null, 0.5, null]);
+    const a = arrival({ failure, job: job('failed', [STORE, stage('decode', 'frames', 240, 240), stage('detect', 'frames', 120, 240)], failure.sentence) });
+    expect(states(a)).toEqual(['done', 'done', 'failed', 'next', 'next']);
+    expect(values(a)).toEqual(['2.4 MB', '240', '120 of 240', null, null]);
+    expect(fractions(a)).toEqual([null, null, 0.5, null, null]);
+  });
+
+  it('marks Matching stopped with its name alone, a full search\'s count included (matching-row-elapsed-one)', () => {
+    for (const solve of [stage('solve', 'candidates', 2080, 4160), stage('solve', 'candidates', 4160, 4160), stage('solve', 'steps', 0, 1)]) {
+      const a = arrival({ failure, job: job('failed', [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), solve], failure.sentence) });
+      expect(states(a)).toEqual(['done', 'done', 'done', 'failed', 'next']);
+      expect(values(a)).toEqual(['2.4 MB', null, null, null, null]);
+      expect(fractions(a)).toEqual([null, null, null, null, null]);
+    }
   });
 
   it('marks the stage after the last finished one when the job stopped before reporting it', () => {
@@ -224,6 +235,55 @@ describe('stageRows: a job that failed (failed, decided 2026-11-12)', () => {
   it.each(['failed', 'canceled', 'interrupted'])('shows a %s job as stopped even before the app has worded it', (state) => {
     const a = arrival({ job: job(state, [STORE, stage('decode', 'frames', 0, 1)]) });
     expect(states(a)).toEqual(['done', 'failed', 'next', 'next', 'next']);
+  });
+});
+
+describe('stageRows: Matching, a row with no total (matching-row-elapsed-one, UIUX-matching-row-NOTE.md)', () => {
+  const BEFORE = [STORE, stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1)];
+  const at = (solve: ReturnType<typeof stage>, state = 'running', more: ReturnType<typeof stage>[] = []) => arrival({ job: job(state, [...BEFORE, solve, ...more]) });
+
+  // What SOLVER saw live on rp-a-01: one search fills to its total, empties and refills, then the next stands at 1 of 364
+  it('stays the worked row through every search of a job whose searches restart their counts, with no count and no bar', () => {
+    const searches = [
+      stage('solve', 'candidates', 0, 91080),
+      stage('solve', 'candidates', 45540, 91080),
+      stage('solve', 'candidates', 91080, 91080),
+      stage('solve', 'candidates', 0, 91080),
+      stage('solve', 'candidates', 91080, 91080),
+      stage('solve', 'candidates', 1, 364),
+      stage('solve', 'steps', 1, 1),
+    ];
+    for (const solve of searches) {
+      const a = at(solve);
+      expect(states(a)).toEqual(['done', 'done', 'done', 'now', 'next']);
+      expect(values(a)[3]).toBeNull();
+      expect(fractions(a)[3]).toBeNull();
+    }
+  });
+
+  it('hands the worked row to Checking only when the job reports Checking, and is done with its name alone from then', () => {
+    const checking = at(stage('solve', 'candidates', 29, 364), 'running', [stage('verify', 'steps', 0, 1)]);
+    expect(states(checking)).toEqual(['done', 'done', 'done', 'done', 'now']);
+    expect(values(checking)[3]).toBeNull();
+    const ended = at(stage('solve', 'candidates', 364, 364), 'succeeded', [stage('verify', 'steps', 1, 1)]);
+    expect(states(ended)).toEqual(['done', 'done', 'done', 'done', 'done']);
+    expect(values(ended)[3]).toBeNull();
+    // A job that ended with no Checking: Matching done, its name alone
+    const noCheck = at(stage('solve', 'candidates', 91080, 91080), 'succeeded');
+    expect(states(noCheck)).toEqual(['done', 'done', 'done', 'done', 'done']);
+    expect(values(noCheck)[3]).toBeNull();
+  });
+
+  it('PBT: while the job runs with Matching its last reported stage, Matching is the worked row with no count or bar, whatever the count', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 100_000 }), fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom('candidates', 'steps'), (total, frac, unit) => {
+        const a = at(stage('solve', unit, Math.floor(frac * total), total));
+        expect(states(a)).toEqual(['done', 'done', 'done', 'now', 'next']);
+        expect(values(a)[3]).toBeNull();
+        expect(fractions(a)[3]).toBeNull();
+      }),
+      { numRuns: 200, ...SEED }
+    );
   });
 });
 

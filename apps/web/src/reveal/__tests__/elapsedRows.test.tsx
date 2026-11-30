@@ -34,7 +34,7 @@ const BYTES = 2_382_523;
 const arrival = (stages: ReturnType<typeof stage>[]): Arrival =>
   ({ fileName: 'night.jpg', byteSize: BYTES, stored: true, widthPx: 3024, heightPx: 4032, job: { id: 'job_0123456789abcdef', state: 'running', stages }, failure: null }) as Arrival;
 const searching = [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 0, null)];
-const counted = [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', 2080, 4160)];
+const before = [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1)];
 const values = () => [...container.querySelectorAll('.work-step__value')].map((v) => v.textContent);
 const show = (a: Arrival) => act(() => root.render(createElement(WorkingScreen, { arrival: a, photoRect: null, onTryAgain: () => {}, onUploadAnother: () => {} })));
 
@@ -45,16 +45,30 @@ describe('elapsedWords', () => {
 });
 
 describe('the time passed on a working row with no total', () => {
-  it('counts the Matching row from when it began, once a second, with no bar, until the job reports a count', () => {
+  // matching-row-elapsed-one (UIUX-matching-row-NOTE.md): Matching has no total, so its time is counted once across every
+  // search, never reset when a search restarts its count, with no count and no bar, until the job reports Checking
+  it('counts the Matching row from when it began, once a second, with no bar, across every search and never reset', () => {
+    const matching = () => container.querySelector('.work-step.is-now');
     show(arrival(searching));
     expect(values().at(-2)).toBe('0 s');
     act(() => vi.advanceTimersByTime(12_000));
     expect(values().at(-2)).toBe('12 s');
     act(() => vi.advanceTimersByTime(53_000));
     expect(values().at(-2)).toBe('1 min 5 s');
-    expect(container.querySelectorAll('.work-step.is-now .work-step__bar b')).toHaveLength(0);
-    show(arrival(counted));
-    expect(values().at(-2)).toBe('2,080 of 4,160');
+    // The searches report their own counts, fill, empty and start again (SOLVER's rp-a-01): the time goes on climbing
+    const searches = [[2080, 4160], [4160, 4160], [0, 91080], [91080, 91080], [1, 364]] as const;
+    searches.forEach(([done, total], i) => {
+      show(arrival([...before, stage('solve', 'candidates', done, total)]));
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(matching()?.querySelector('.work-step__word')?.textContent).toBe('Matching');
+      expect(values().at(-2)).toBe(`1 min ${6 + i} s`);
+      expect(container.querySelectorAll('.work-step__bar')).toHaveLength(0);
+      expect(container.querySelectorAll('.work-step__since')).toHaveLength(0);
+    });
+    // Checking reported: Matching done with its name alone, and Checking worked
+    show(arrival([...before, stage('solve', 'candidates', 1, 364), stage('verify', 'steps', 0, 1)]));
+    expect(values().at(-2)).toBe('');
+    expect(matching()?.querySelector('.work-step__word')?.textContent).toBe('Checking');
   });
 
   // FIELD's walk-0410, item 4: a still's one frame is nothing to count (D10), so its Measured row times itself
@@ -89,16 +103,19 @@ describe('the time passed on a working row with no total', () => {
   });
 
   it('keeps counting a step from its start when it leaves the timed state for a record and comes back (FIELD walk-0620)', () => {
-    show(arrival(searching));
+    // A clip's Opened row (Matching, which FIELD saw, now never leaves the timed state: the test above)
+    const none = arrival([stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 37, null)]);
+    show(none);
     act(() => vi.advanceTimersByTime(1_000));
-    expect(values().at(-2)).toBe('1 s');
-    // A record with a count, then one with none again, as between the pose try and the search
-    show(arrival(counted));
+    expect(values()[1]).toBe('1 s');
+    // A record with a count, then one with none again
+    show(arrival([stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 2080, 4160)]));
+    expect(values()[1]).toBe('2,080 of 4,160');
     act(() => vi.advanceTimersByTime(2_000));
-    show(arrival(searching));
-    expect(values().at(-2)).toBe('3 s');
+    show(none);
+    expect(values()[1]).toBe('3 s');
     act(() => vi.advanceTimersByTime(4_000));
-    expect(values().at(-2)).toBe('7 s');
+    expect(values()[1]).toBe('7 s');
   });
 
   it('times a new job from its own start', () => {
@@ -116,7 +133,8 @@ describe('the time passed on a working row with no total', () => {
 // seconds passed since its step began, in item 1's words and type, 12 px left of its count, the count's right edge
 // unchanged; once shown it stays for the rest of that step, once a second; never an estimate; the bar only the count
 describe('the seconds passed beside a count that stands still', () => {
-  const at = (done: number) => [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 1, 1), stage('detect', 'frames', 1, 1), stage('solve', 'candidates', done, 4160)];
+  // A clip being opened: a counted row with a total (Matching has none since matching-row-elapsed-one)
+  const at = (done: number) => [stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', done, 4160)];
   const since = () => [...container.querySelectorAll('.work-step__since')].map((v) => v.textContent);
   const nowRow = () => container.querySelector('.work-step.is-now')!;
 
@@ -130,6 +148,7 @@ describe('the seconds passed beside a count that stands still', () => {
     const shown = nowRow().querySelector('.work-step__since')!;
     expect(shown.nextElementSibling?.className).toBe('work-step__value');
     expect(nowRow().querySelector('.work-step__value')?.textContent).toBe('2,080 of 4,160');
+    expect(nowRow().querySelector('.work-step__word')?.textContent).toBe('Opened');
     expect((nowRow().querySelector('.work-step__bar b') as HTMLElement).style.width).not.toBe('');
     act(() => vi.advanceTimersByTime(55_000));
     expect(since()).toEqual(['1 min 5 s']);
@@ -139,7 +158,7 @@ describe('the seconds passed beside a count that stands still', () => {
     expect(since()).toEqual(['1 min 6 s']);
     expect(nowRow().querySelector('.work-step__value')?.textContent).toBe('2,100 of 4,160');
     // The step ends: they go with it
-    show(arrival([...at(4160).slice(0, 3), stage('solve', 'candidates', 4160, 4160), stage('verify', 'candidates', 0, 40)]));
+    show(arrival([...at(4160), stage('detect', 'frames', 0, 4160)]));
     expect(since()).toEqual([]);
   });
 
@@ -154,8 +173,8 @@ describe('the seconds passed beside a count that stands still', () => {
   });
 
   it('counts from when the step began, not from when its count last moved', () => {
-    // Matching with no total for 3 s, then its count, which then stands still
-    show(arrival(searching));
+    // Opened with no total for 3 s, then its count, which then stands still
+    show(arrival([stage('store', 'bytes', BYTES, BYTES), stage('decode', 'frames', 37, null)]));
     act(() => vi.advanceTimersByTime(3_000));
     show(arrival(at(2080)));
     act(() => vi.advanceTimersByTime(9_000));

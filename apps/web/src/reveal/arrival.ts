@@ -95,9 +95,20 @@ type Entry = ArrivalJob['stages'][number];
 const complete = (entry: Entry) => entry.total !== null && entry.done >= entry.total;
 
 /**
- * One row per stage. A row is done once a later stage has reported, or its own count is full; the row being worked is
- * known only for a running job (the last stage that reported, or the one after it when that one is full), and for the
- * file still being sent. A job that stopped marks that same row as failed and keeps its last count. A queued job, and
+ * matching-row-elapsed-one (UIUX-matching-row-NOTE.md, ordered by the lead 30 Nov 05:50): Matching is a row with no
+ * total. Its searches are conditional (a second phone search, the plate solver, a phone search after it), so neither
+ * how many run nor their summed candidates is known when Matching begins, and each search's total is its own. So the
+ * row shows no count and no bar: while worked, the time passed since Matching began stands in the count's place
+ * (C19 item 1, useElapsedRows, which keys the time by stage, so a new search does not restart it); a search's count
+ * reaching its own total does not end it, and it stays the worked row until the job reports Checking or ends; done
+ * or stopped it shows its name alone. The job record keeps every count as it is.
+ */
+const MATCHING: ArrivalStage = 'solve';
+
+/**
+ * One row per stage. A row is done once a later stage has reported, or its own count is full (Matching's excepted: it
+ * ends only when Checking reports or the job ends); the row being worked is known only for a running job (the last
+ * stage that reported, or the one after it when that one is full), and for the file still being sent. A job that stopped marks that same row as failed and keeps its last count. A queued job, and
  * a stored file with no job record yet, show no row as worked: the app does not know of one.
  */
 export function stageRows(arrival: Arrival): StageRow[] {
@@ -123,7 +134,7 @@ export function stageRows(arrival: Arrival): StageRow[] {
   // The row being worked, or stopped at: none when the app knows of none
   let at = -1;
   if (!succeeded && (stopped || working)) {
-    if (!lastFull) at = Math.max(0, last);
+    if (!lastFull || JOB_STAGES[last] === MATCHING) at = Math.max(0, last);
     else if (last < final) at = last + 1;
     else at = stopped ? final : -1;
   }
@@ -141,14 +152,14 @@ export function stageRows(arrival: Arrival): StageRow[] {
       // A still's one frame is nothing to count (D10, as the restoration's rows have it): its worked row carries no count,
       // so the time passed stands there (C19; FIELD's walk-0410 saw "Measured 0 of 1" for many seconds); Checking's single
       // step likewise (checkcount-1)
-      const counted = entry !== null && entry.total !== null && entry.unit !== 'bytes' && !(entry.total === 1 && (entry.unit === 'frames' || entry.unit === 'steps'));
+      const counted = name !== MATCHING && entry !== null && entry.total !== null && entry.unit !== 'bytes' && !(entry.total === 1 && (entry.unit === 'frames' || entry.unit === 'steps'));
       return counted
         ? row(stopped ? 'failed' : 'now', `${grouped(entry.done)} of ${grouped(entry.total!)}`, entry.done / entry.total!)
         : row(stopped ? 'failed' : 'now');
     }
     const done = succeeded || (at >= 0 ? index < at : index < last || (index === last && lastFull));
     if (!done) return row('next');
-    if (entry === null) return row('done');
+    if (entry === null || name === MATCHING) return row('done');
     if (entry.unit === 'bytes') return row('done', megabytes(entry.done));
     if (entry.total === null) return row('done');
     if (entry.done < entry.total) return row('done', `${grouped(entry.done)} of ${grouped(entry.total)}`);

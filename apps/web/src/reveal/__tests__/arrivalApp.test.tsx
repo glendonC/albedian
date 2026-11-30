@@ -322,7 +322,8 @@ describe('the app follows an upload on the working screen', () => {
     chooseOnHome(readableFile('night.jpg'));
     await waitUntil(() => expect(q('.work-why p')?.textContent).toBe('The solve stopped on an internal error.'));
     expect(rowClasses()).toEqual(['is-done', 'is-done', 'is-done', 'is-failed', 'is-next']);
-    expect(rowValues()).toEqual(['2.4 MB', '', '', '2,080 of 4,160', '']);
+    // matching-row-elapsed-one: Matching stopped shows its name alone
+    expect(rowValues()).toEqual(['2.4 MB', '', '', '', '']);
     expect((q('[data-testid="source-photo-stage"] img') as HTMLImageElement).style.opacity).toBe('0.55');
 
     act(() => (q(`${WORKING} button.look-main`) as HTMLButtonElement).click());
