@@ -189,6 +189,8 @@ interface Shown {
   readonly frameRadius: number;
   /** craft-star-clear-steer-one version two: the clearance's lift as drawn last, and when (performance.now, ms). */
   clearLift?: DrawnLift;
+  /** craft-band-ease-one: the arrival's own clearance lift as drawn last (easeClearLift's state, apart from the steered one). */
+  arrivalLift?: { clearLift?: DrawnLift };
   /** craft-handover-ease-one: the framing, axes and heading the craft was last drawn with, and whether steered. */
   lastDrawn?: HandedPose & { steered: boolean };
   /** craft-handover-ease-one: where the craft stood when its framing changed hands, eased out from `atMs`. */
@@ -366,9 +368,9 @@ async function loadCraftSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, a
  * One frame: the outgoing craft, if any, rendered and copied into its own canvas; then the craft shown (or a clear canvas
  * while it loads). True when the craft shown was drawn.
  */
-function drawFrame(gpu: CraftGpu, camera: FlightCamera, candidates: readonly LightCandidate[], steer: Steer | undefined, framing: CraftFraming | undefined, glCanvas: HTMLCanvasElement | null, outCanvas: HTMLCanvasElement | null, phone = false): boolean {
+function drawFrame(gpu: CraftGpu, camera: FlightCamera, candidates: readonly LightCandidate[], steer: Steer | undefined, framing: CraftFraming | undefined, glCanvas: HTMLCanvasElement | null, outCanvas: HTMLCanvasElement | null, phone = false, reduced = false): boolean {
   if (gpu.leaving && outCanvas && glCanvas) {
-    if (drawCraft(gpu, gpu.leaving, camera, candidates, steer, framing, phone)) {
+    if (drawCraft(gpu, gpu.leaving, camera, candidates, steer, framing, phone, reduced)) {
       if (outCanvas.width !== glCanvas.width) outCanvas.width = glCanvas.width;
       if (outCanvas.height !== glCanvas.height) outCanvas.height = glCanvas.height;
       const ctx = outCanvas.getContext('2d');
@@ -381,7 +383,7 @@ function drawFrame(gpu: CraftGpu, camera: FlightCamera, candidates: readonly Lig
     gpu.renderer.clear();
     return false;
   }
-  return drawCraft(gpu, gpu.shown, camera, candidates, steer, framing, phone);
+  return drawCraft(gpu, gpu.shown, camera, candidates, steer, framing, phone, reduced);
 }
 
 /**
@@ -396,7 +398,7 @@ function fitPartsOf(shown: Shown): readonly CraftPart[] {
   return [{ min: [c[0] - half[0], c[1] - half[1], c[2] - half[2]], max: [c[0] + half[0], c[1] + half[1], c[2] + half[2]] }];
 }
 
-function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, candidates: readonly LightCandidate[], steer?: Steer, framing?: CraftFraming, phone = false): boolean {
+function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, candidates: readonly LightCandidate[], steer?: Steer, framing?: CraftFraming, phone = false, reducedAsked = false): boolean {
   // phone-star-open-one: drawn through the steering frame's shift, as the stars are
   const camera = steer?.shiftPx ? arrivedFlightCamera(flightCamera, steer.shiftPx) : flightCamera;
   // craft-alive-one: while steered, the craft seen from behind along its line of flight, framed to a third of the
@@ -431,8 +433,17 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   const arrival = phone && !steer && frameNow?.arrival ? frameNow.arrival : null;
   if (arrival) {
     const restBand = phoneBandOf(arrival.to, camera.viewportWidthPx);
-    const fitted = restBand ? fitFramingClearOf(arrival.to, restBand, arrival.clearOfPx, (f) => place(f)?.box ?? null) : null;
-    const to = fitted ? fitted.framing : arrival.to;
+    const boxAt = (f: CraftFraming) => place(f)?.box ?? null;
+    const whole = restBand ? fitFramingToBand(arrival.to, restBand, boxAt) : null;
+    const fitted = restBand ? fitFramingClearOf(arrival.to, restBand, arrival.clearOfPx, boxAt) : null;
+    // craft-band-ease-one (SPATIAL's walk of main 609df3106; the lead 14:31, the cause measured 14:55): the clearance's
+    // lift above the star's mark beyond the band's own place, asked only while the craft's box as drawn reaches the mark's
+    // clearance, went from 43 px to none in one frame as the turning model's box left it (the craft dropped 32 px at the
+    // arrival's share). It eases in and out on the brake's own smoothing, as craft-star-clear-steer-one version two eases
+    // it while steered; at once under Reduce Motion
+    shown.arrivalLift ??= {};
+    const lift = whole && fitted ? easeClearLift(shown.arrivalLift, liftOf(whole.framing, fitted.framing), performance.now(), reducedAsked, whole.framing.diameterPx) : NO_LIFT;
+    const to = whole ? lifted(whole.framing, lift) : fitted ? fitted.framing : arrival.to;
     const s = arrival.share;
     const from = arrival.from;
     frameNow = { ...from, xPx: from.xPx + (to.xPx - from.xPx) * s, yPx: from.yPx + (to.yPx - from.yPx) * s, diameterPx: from.diameterPx + (to.diameterPx - from.diameterPx) * s };
@@ -532,6 +543,8 @@ export const FlightCraftLayer: React.FC<{
   framing?: CraftFraming;
   /** At phone width the hangar's far level is drawn. */
   phone?: boolean;
+  /** craft-band-ease-one: Reduce Motion, for what the layer eases before a steering frame carries it (the arrival). */
+  reduced?: boolean;
   /**
    * steer-frame-one: filled with this layer's draw for one steering frame, which the star layer's one frame loop calls
    * each frame with the camera of that frame (no React render per frame).
@@ -539,7 +552,7 @@ export const FlightCraftLayer: React.FC<{
   drawRef?: React.MutableRefObject<((steer: Steer) => void) | null>;
   /** Stars the key may come from besides the Sun: the star flown to (craftLight.ts lightCandidateOfFinding). */
   keyCandidates?: readonly LightCandidate[];
-}> = ({ camera, craft, load, makeRenderer = makeWebGlRenderer, steer = null, framing, phone = false, drawRef, keyCandidates = NO_CANDIDATES }) => {
+}> = ({ camera, craft, load, makeRenderer = makeWebGlRenderer, steer = null, framing, phone = false, reduced = false, drawRef, keyCandidates = NO_CANDIDATES }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const gpu = useRef<CraftGpu | null>(null);
   const cameraRef = useRef(camera);
@@ -550,6 +563,8 @@ export const FlightCraftLayer: React.FC<{
   framingRef.current = framing;
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
   const candidatesRef = useRef(keyCandidates);
   candidatesRef.current = keyCandidates;
   const [state, setState] = useState<CraftState>('loading');
@@ -581,7 +596,7 @@ export const FlightCraftLayer: React.FC<{
   };
   const draw = (g: CraftGpu): boolean => {
     const s = steerRef.current ?? undefined;
-    const drawn = drawFrame(g, cameraRef.current, candidatesRef.current, s, framingRef.current, canvas.current, outCanvas.current, phoneRef.current);
+    const drawn = drawFrame(g, cameraRef.current, candidatesRef.current, s, framingRef.current, canvas.current, outCanvas.current, phoneRef.current, reducedRef.current);
     if (drawn) tellDrawn(g, s);
     return drawn;
   };
@@ -728,7 +743,7 @@ export const FlightCraftLayer: React.FC<{
     if (!drawRef) return undefined;
     drawRef.current = (s) => {
       const g = gpu.current;
-      if (g && (g.shown || g.leaving) && drawFrame(g, cameraRef.current, candidatesRef.current, s, framingRef.current, canvas.current, outCanvas.current, phoneRef.current)) tellDrawn(g, s);
+      if (g && (g.shown || g.leaving) && drawFrame(g, cameraRef.current, candidatesRef.current, s, framingRef.current, canvas.current, outCanvas.current, phoneRef.current, reducedRef.current)) tellDrawn(g, s);
     };
     return () => {
       drawRef.current = null;
