@@ -5,7 +5,8 @@ import Observation
 public enum SolveFailure: Error, Equatable, Sendable {
     /// The hash is not a contract SHA-256, so no request was sent (`CaptureUploader.permits`).
     case notPermitted
-    /// The connection failed, with the POSIX error's code when it was one.
+    /// The connection failed, with the POSIX error's code when it was one; nil when the cause is not known, as when the
+    /// laptop's web app said the service behind it did not answer (`CaptureUploader.serviceDidNotAnswer`).
     case networkError(posixCode: Int32?)
     /// No whole reply came within the time allowed.
     case timedOut
@@ -227,6 +228,7 @@ public final class SolveClient: Sendable {
         case .failure(.unreadable): return .failure(.unreadableReply(nil))
         case .success(let reply):
             if (300...399).contains(reply.status) { return .failure(.redirected(status: reply.status)) }
+            if CaptureUploader.serviceDidNotAnswer(reply) { return .failure(.networkError(posixCode: nil)) }
             guard (200...299).contains(reply.status) else { return .failure(.refused(status: reply.status, detail: CaptureUploader.detail(reply.body))) }
             return .success(reply)
         }

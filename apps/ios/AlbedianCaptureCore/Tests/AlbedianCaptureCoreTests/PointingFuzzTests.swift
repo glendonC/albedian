@@ -437,6 +437,8 @@ final class PointingFuzzTests: XCTestCase {
         let failure: UploadFailure? = switch status {
         case 200...299: onSuccess
         case 300...399: .redirected(phase: .photo, status: status)
+        // no-answer-word-m: a server error with nothing in its body is the web app saying the service did not answer
+        case 500...599 where text.isEmpty: .networkError(phase: .photo, posixCode: nil)
         default: .refused(phase: .photo, status: status, detail: detail)
         }
         return Drawn(answer: Answer(fractions: drawFractions(&g), result: .success(reply)), failure: failure, alreadyStored: already)
@@ -466,6 +468,7 @@ final class PointingFuzzTests: XCTestCase {
         let failure: UploadFailure? = switch status {
         case 200...299: onSuccess
         case 300...399: .redirected(phase: .record, status: status)
+        case 500...599 where text.isEmpty: .networkError(phase: .record, posixCode: nil)
         default: .refused(phase: .record, status: status, detail: detail)
         }
         return Drawn(answer: Answer(fractions: drawFractions(&g), result: .success(reply)), failure: failure, alreadyStored: false)

@@ -69,7 +69,8 @@ public enum HTTPMessage {
 
     /// Reads the bytes received so far: any interim (1xx) replies are read past, their headers never acted on, then
     /// one final reply with a Content-Length body of at most `bodyMaxBytes`. A 3xx's body is not needed: its status is
-    /// the answer.
+    /// the answer. Nor is the body of a server error in a transfer coding (no-answer-word-m): the laptop's web app writes
+    /// its 500 that way, with nothing in it, when Albedian's service behind it does not answer.
     public static func read(_ bytes: Data, bodyMaxBytes: Int = HTTPReplyLimits.bodyMaxBytes) -> ReadOutcome {
         let units = [UInt8](bytes)
         var index = 0
@@ -87,6 +88,7 @@ public enum HTTPMessage {
                     continue
                 }
                 if headers.contains(where: { $0.name == "transfer-encoding" }) {
+                    if (500...599).contains(status) { return .reply(HTTPReply(status: status, headers: headers, body: Data())) }
                     return .unreadable("a transfer coding is not read")
                 }
                 if (300...399).contains(status) { return .reply(HTTPReply(status: status, headers: headers, body: Data())) }

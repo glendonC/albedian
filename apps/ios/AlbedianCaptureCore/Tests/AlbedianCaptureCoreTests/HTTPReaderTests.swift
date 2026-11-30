@@ -148,6 +148,27 @@ final class HTTPReaderTests: XCTestCase {
         XCTAssertFalse(taken(Array("HTTP/1.1 200 x\rXContent-Length: 2\r\n\r\n{}".utf8)))
     }
 
+    /// no-answer-word-m: a server error in a transfer coding is read by its status alone, its body never read, as a 3xx
+    /// is: the web app's proxy writes its 500 that way when the service behind it does not answer. Any other status in a
+    /// transfer coding stays unreadable.
+    func testReadsAServerErrorInATransferCodingByItsStatusAlone() {
+        let proxy = "HTTP/1.1 500 Internal Server Error\r\nVary: Origin\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+        XCTAssertEqual(reading(Data(proxy.utf8)), .reply(HTTPReply(status: 500, headers: [("vary", "Origin"), ("content-type", "text/plain"),
+                                                                                    ("transfer-encoding", "chunked")], body: Data())))
+        for status in [500, 502, 503, 504, 599] {
+            XCTAssertEqual(reading(Data("HTTP/1.1 \(status) x\r\nTransfer-Encoding: chunked\r\n\r\n".utf8)),
+                           .reply(HTTPReply(status: status, headers: [("transfer-encoding", "chunked")], body: Data())), "\(status), the head alone")
+            XCTAssertEqual(reading(Data("HTTP/1.1 \(status) x\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n".utf8)),
+                           .reply(HTTPReply(status: status, headers: [("transfer-encoding", "chunked")], body: Data())), "\(status), a body not read")
+        }
+        for status in [200, 201, 299, 400, 404, 499] {
+            XCTAssertEqual(reading(Data("HTTP/1.1 \(status) x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".utf8)),
+                           .unreadable("a transfer coding is not read"), "\(status)")
+        }
+        // The whole length stays unknown for a transfer coding: the reader decides it
+        XCTAssertNil(HTTPMessage.wholeLength(Data(proxy.utf8)))
+    }
+
     func testReadsA3xxByItsStatusAloneAcrossTheWholeRange() {
         for status in [300, 301, 308, 399] {
             XCTAssertEqual(reading(Data("HTTP/1.1 \(status) x\r\n\r\n".utf8)), .reply(HTTPReply(status: status, headers: [], body: Data())), "\(status)")

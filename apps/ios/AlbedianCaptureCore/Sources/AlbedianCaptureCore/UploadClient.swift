@@ -132,7 +132,8 @@ public enum UploadFailure: Error, Equatable, Sendable {
     /// uploader builds is refused this way: it is the last guard.
     case notPermitted(phase: UploadPhase)
     /// The connection failed (the laptop refused it, or the network did), with the POSIX error's code when it was one
-    /// (61 is "connection refused"); nil when the cause is not known.
+    /// (61 is "connection refused"); nil when the cause is not known, as when the laptop's web app said the service
+    /// behind it did not answer (`CaptureUploader.serviceDidNotAnswer`).
     case networkError(phase: UploadPhase, posixCode: Int32?)
     /// No whole reply came within the time allowed.
     case timedOut(phase: UploadPhase)
@@ -327,6 +328,7 @@ public final class CaptureUploader: Sendable {
         case .failure(.unreadable): return .failure(.unreadableReply(phase: phase))
         case .success(let reply):
             if (300...399).contains(reply.status) { return .failure(.redirected(phase: phase, status: reply.status)) }
+            if Self.serviceDidNotAnswer(reply) { return .failure(.networkError(phase: phase, posixCode: nil)) }
             guard (200...299).contains(reply.status) else {
                 return .failure(.refused(phase: phase, status: reply.status, detail: Self.detail(reply.body)))
             }
@@ -347,6 +349,15 @@ public final class CaptureUploader: Sendable {
 
     /// The laptop's own words for a refusal (FastAPI's `detail`), when it gave them as text.
     static func detail(_ body: Data) -> String? { (try? JSONText.read(body))?["detail"]?.stringValue }
+
+    /// no-answer-word-m: whether a reply is the laptop's web app saying Albedian's service behind it did not answer: a
+    /// server error with nothing in its body but white space. Under `pnpm field --lan` the phone talks to the web app,
+    /// whose proxy answers 500 with an empty body while the service is still starting or has stopped. Such a reply is a
+    /// connection that failed one hop on, so it ends as the network error does; any reply that says something stays a
+    /// refusal.
+    static func serviceDidNotAnswer(_ reply: HTTPReply) -> Bool {
+        (500...599).contains(reply.status) && reply.body.allSatisfy { $0 == 0x20 || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D }
+    }
 }
 
 /// Tracks one in-flight upload on the main actor so rebuilding or starting another cancels the prior task and ignores

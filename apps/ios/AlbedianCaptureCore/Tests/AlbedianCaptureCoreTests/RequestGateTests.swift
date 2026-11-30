@@ -242,6 +242,15 @@ final class RequestGateTests: XCTestCase {
                  phase == .photo ? .failed(.storedDifferentBytes(receiptSha256: sha.uppercased())) : unreadable),
                 // A receipt for one request never counts for the other, though it names the right hash
                 ("the other request's receipt", phase == .photo ? Self.recordReceipt(sha) : Self.receipt(sha), unreadable),
+                // no-answer-word-m: the web app's proxy with the service behind it down, its reply byte for byte as seen in
+                // MOBILE's walk (a 500 in a transfer coding with nothing in it): the network error, "Can't reach the laptop"
+                ("the field proxy's empty 500", Data(("HTTP/1.1 500 Internal Server Error\r\nVary: Origin\r\nContent-Type: text/plain\r\n"
+                    + "Date: Mon, 30 Nov 2026 09:29:18 GMT\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\n"
+                    + "Transfer-Encoding: chunked\r\n\r\n0\r\n\r\n").utf8), .failed(.networkError(phase: phase, posixCode: nil))),
+                ("a 502 in a transfer coding", Data("HTTP/1.1 502 Bad Gateway\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n".utf8),
+                 .failed(.networkError(phase: phase, posixCode: nil))),
+                // Only a server error is read by its status alone: any other reply in a transfer coding stays unreadable
+                ("a 404 in a transfer coding", Data("HTTP/1.1 404 Not Found\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n".utf8), unreadable),
             ]
             for (name, bytes, expected) in malformed {
                 rows.append(hostile(phase, RawServer.Script(reply: { _, _ in bytes.isEmpty ? nil : bytes }), expected, name))
