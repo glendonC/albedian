@@ -45,6 +45,7 @@ import { hintPlace, markRingPx, pressedMark, type Box, type DrawnRing, type Hint
 import { useNamesReadAhead } from './namesAhead.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
+import { StatusWarnItem, StatusWarning } from './StatusWarning.js';
 
 /** How long Real sky takes to dissolve in or out: the motion record's view change (reveal.css .real-sky). */
 export const REAL_SKY_FADE_MS = MOTION_TOKENS.viewMs;
@@ -1212,7 +1213,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   });
   // restorewhy-warns-1 (UIUX/built-main-76ae.md Drift 2; refusedwrap-1's precedence of 22 Nov 20:44): while a laptop
   // restoration's .restore-why comes within 24 px of the status column's warnings list, .reveal-status__warns (which
-  // carries no EvidenceTag) gives way so the two never paint over each other, and returns once there is room.
+  // carries no tag but the Sun sentence's own, which goes with its sentence) gives way so the two never paint over each
+  // other, and returns once there is room.
   const warnsRef = useRef<HTMLUListElement>(null);
   const [warnsGivesWay, setWarnsGivesWay] = useState(false);
   useLayoutEffect(() => {
@@ -1399,10 +1401,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           {!aligning && status.warnings.length > 0 && (
             <ul ref={warnsRef} className="reveal-status__warns" style={warnsGivesWay ? { visibility: 'hidden' } : undefined}>
               {status.warnings.map((warning) => (
-                <li key={warning}>
-                  <LookIcon name="info" />
-                  <span>{warning}</span>
-                </li>
+                <StatusWarnItem key={warning} warning={warning} columnTagged={ringsTagged} />
               ))}
             </ul>
           )}
@@ -1431,10 +1430,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             {/* Matched after Solve from here (D24 step 5): one more status line */}
             {kept && status.kind === 'calibrated' && <p className="reveal-status__line">Found near your alignment</p>}
             {status.warnings.map((warning) => (
-              <p key={warning} className="reveal-status__warning">
-                <LookIcon name="info" />
-                <span>{warning}</span>
-              </p>
+              <StatusWarning key={warning} warning={warning} columnTagged={status.tag === 'predicted'} />
             ))}
           </>
         )}

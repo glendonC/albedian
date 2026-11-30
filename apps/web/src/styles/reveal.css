@@ -371,6 +371,18 @@
   margin-top: 2px;
 }
 
+/* sun-line-predicted-one (AUDIT-C's evidence sweep of c875489c2, miss one; UIUX-sun-line-tag-NOTE.md, RULED 05:50): the
+   Sun's sentence is a predicted figure, so the Predicted tag stands directly over it as a tag stands over its sentence
+   everywhere on the reveal (the 12 px under it from .reveal-status .look-tag); the tag's top 18 px under what is above
+   it, the no-match column's own break between a tagged block and the next, so the pair reads as one block */
+.reveal-status__warning-tagged {
+  margin: 18px 0 0;
+}
+
+.reveal-status__warning-tagged .reveal-status__warning {
+  margin-top: 0;
+}
+
 /* No star matched (no-match reveal, approved 2026-11-18 20:37; #um-photo in .cache/uiux/unmatched/screen/um-photo.html):
    the app's sentence large, "Show predicted sky" under it when a predicted sky can open, then the warnings after a
    hairline */
@@ -408,6 +420,23 @@
 .reveal-status__warns .look-i {
   flex: none;
   margin-top: 2px;
+}
+
+/* The same pair as an item of the list (sun-line-predicted-one): the item a block, the tag over the sentence's row,
+   the row set as a plain item is; 9 px over the list's 9 px gap, so the tag's top stands 18 px under the item above
+   it, and at the hairline's own 16 px when it is the first item */
+.reveal-status__warns li.is-predicted {
+  display: block;
+  margin-top: 9px;
+}
+
+.reveal-status__warns li.is-predicted:first-child {
+  margin-top: 0;
+}
+
+.reveal-status__warns-line {
+  display: flex;
+  gap: 7px;
 }
 
 /* How many findings the photo has of each evidence class */

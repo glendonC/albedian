@@ -240,7 +240,8 @@ describe('predicted rings on the photo carry their tag from the first frame', ()
   it('a no-match reveal with no rings on the photo is as approved: no tag, its words on their entrance', () => {
     show(unmatched());
     expect(q('[data-testid="early-marks"]')).toBeNull();
-    expect(status().querySelector('.look-tag')).toBeNull();
+    // No tag leads the column; the Sun sentence in its list carries its own (sun-line-predicted-one)
+    expect(status().querySelector(':scope > .look-tag')).toBeNull();
     expect(status().querySelector('.reveal-status__from')).toBeNull();
     expect(status().classList.contains('has-predicted')).toBe(false);
   });

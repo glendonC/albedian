@@ -298,7 +298,9 @@ describe('RevealPhoto: a sky that is not matched to stars', () => {
 
   it("says the app's own sentence with no tag and no mark when nothing lines the sky up, and lists only the classes the photo has", () => {
     show(poseSession(sample('horizon_predicted_only')));
-    expect(q('.reveal-status .look-tag')).toBeNull();
+    // No tag leads the column; the one tag in it is the Sun sentence's own (sun-line-predicted-one)
+    expect(q('.reveal-status')!.firstElementChild!.className).toBe('reveal-status__lead');
+    expect(all('.reveal-status .look-tag').map((t) => t.closest('li')?.className)).toEqual(['is-predicted']);
     expect(all('.reveal-status__lead')).toHaveLength(1);
     expect(q('.reveal-mark')).toBeNull();
     expect(all('.reveal-legend__row .look-tag').map((t) => t.getAttribute('data-evidence-class'))).toEqual(['predicted']);

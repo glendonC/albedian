@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { EvidenceTag, LookIcon, MainAction, SecondAction } from '../look/index.js';
+import { EvidenceTag, MainAction, SecondAction } from '../look/index.js';
 import type { RevealStatus } from './revealStatus.js';
+import { StatusWarnItem } from './StatusWarning.js';
 
 /**
  * The no-match reveal at phone width (no-match, approved 2026-11-18, iPhone; #ump-photo): the app's sentence under the
@@ -74,10 +75,7 @@ export const PhoneNoMatch: React.FC<{
         {status.warnings.length > 0 && (
           <ul className="reveal-status__warns">
             {status.warnings.map((warning) => (
-              <li key={warning}>
-                <LookIcon name="info" />
-                <span>{warning}</span>
-              </li>
+              <StatusWarnItem key={warning} warning={warning} columnTagged={false} />
             ))}
           </ul>
         )}

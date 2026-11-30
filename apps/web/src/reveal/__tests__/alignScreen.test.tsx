@@ -469,7 +469,8 @@ describe('after Solve from here', () => {
     expect([...status.querySelectorAll('.align-refused p')].map((p) => p.textContent)).toEqual([sentence]);
     expect([...status.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Restore']);
     expect(q('[data-testid="early-marks"]')).toBeNull();
-    expect(status.querySelector('.look-tag')).toBeNull();
+    // No tag leads the column; the Sun sentence in its list carries its own (sun-line-predicted-one)
+    expect(status.querySelector(':scope > .look-tag')).toBeNull();
   });
 
   // refusedwrap-1, DECIDED-BY-LEAD 20:44 on 22 Nov (MOTION's live read at 1024 by 768: the last reason ran into In this
@@ -506,7 +507,8 @@ describe('after Solve from here', () => {
       act(() => root.unmount());
       root = createRoot(container);
       show(session, { alignedFrom: { ...keptOf(session), refusal: 'Your photo does not say when it was taken, so its sky cannot be lined up by hand.' }, viewportWidthPx: 1024, viewportHeightPx: 768 });
-      expect(q('.reveal-status .look-tag')).toBeNull();
+      // (the Sun sentence in its list carries its own tag: sun-line-predicted-one)
+      expect(q('.reveal-status > .look-tag')).toBeNull();
       expect(legendShown()).toBe(true);
     } finally {
       vi.restoreAllMocks();

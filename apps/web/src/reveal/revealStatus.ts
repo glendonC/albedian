@@ -88,6 +88,18 @@ export function onScreenWarnings(warnings: readonly string[]): string[] {
   return warnings.filter((warning) => !COUNT_WARNINGS.some((start) => warning.startsWith(start))).map(onScreenWarning);
 }
 
+/**
+ * The Sun's sentence (services/science/predicted_sky.py `sky_phase`): the Sun's altitude, computed by the ephemeris from
+ * the photo's time and place and never measured on the picture, so a predicted figure (AGENTS.md section 1; AUDIT-C's
+ * evidence sweep of c875489c2, miss one). Told by its form, "The Sun was {where}: {band}, by the ...", not by the
+ * definitions' name, so a rewording of that name (UIUX-judge-walk-NOTE.md C3, proposed) keeps the tag.
+ */
+const SUN_PHASE = /^The Sun was [^:]+: (daytime|civil twilight|nautical twilight|astronomical twilight|night), by the /;
+
+export function isSunPhaseWarning(warning: string): boolean {
+  return SUN_PHASE.test(warning);
+}
+
 /** A text's first sentence, cut at its first ". " (C5's rule), or the whole text when it has one sentence. */
 export function firstSentenceOf(text: string): string {
   const end = text.indexOf('. ');
