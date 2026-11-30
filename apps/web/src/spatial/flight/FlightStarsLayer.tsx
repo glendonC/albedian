@@ -20,6 +20,7 @@ import { craftFromSearch, type Craft } from './crafts.js';
 import { ConeLayer } from './ConeLayer.js';
 import { CONE_ORBIT_START, coneGeometryOf, coneStarView, dragConeOrbit, zoomConeOrbit, type ConeOrbit } from './coneView.js';
 import { starViewOfFlight, starViewOfSteer, steerStartOf, type StarView } from './starView.js';
+import { backPoseAt, backShareOf, rowsCarriedWith } from './backFromFlight.js';
 import { STEER_START_SPEED_PC_S, SteerHands, steeringSpeedLine } from './steering.js';
 import { ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
 import { approachOrbitWeight, floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
@@ -176,6 +177,15 @@ function tileTints(tile: CatalogStarCoreTile): Float32Array {
 }
 
 const keyOfReference = (r: Vec3) => r.join(',');
+
+/**
+ * back-floor-no-jump-one: the drawn camera as a take or a test reads it (data-drawn): where it stands, parsecs, the way
+ * it looks (its z axis), and the steering frame's shift beyond the arrival's own, pixels; the loop writes it each frame
+ * while it flies, the render while it does not (the way back among them).
+ */
+function drawnReadout(positionPc: Vec3, lookZ: Vec3, shiftPx: readonly [number, number]): string {
+  return [...positionPc, ...lookZ].map((c) => c.toExponential(15)).join(',') + `,${shiftPx[0].toFixed(3)},${shiftPx[1].toFixed(3)}`;
+}
 
 /** A star flown to on its bare place, its light not known: no catalog row has been found for it (nearStarOf). */
 const bareStar = (s: NearStar | null): boolean => s !== null && !Number.isFinite(s.magnitude);
@@ -515,7 +525,22 @@ export const FlightStarsLayer: React.FC<{
   // distance, and not free flight), the page asking for it, the same loop flies the paced approach with no hand on it
   const starAhead = camera ? nearStarOf(null, camera.referencePc) !== null : false;
   const onItsOwn = autopilot && atRest && !freeFlight && starAhead;
-  const flying = (steering || onItsOwn) && !cone && camera !== null;
+  // back-floor-no-jump-one: once this flight has arrived (at rest there), the travel phase coming again is Back to
+  // Moment's travel (its progress from 1 to 0), not the flight there (which a person may steer before it arrives); it ends
+  // the loop, steered or on its own, and the way back leaves from where the flight last stood (backFromFlight.ts) rather
+  // than from the there pose in one frame
+  const arrivedThere = useRef(false);
+  const lastPose = useRef<{ positionPc: Vec3; rows: WcsCameraRows; craftRows: WcsCameraRows; shiftPx: [number, number] } | null>(null);
+  const phaseNow = session.spatialView?.transitionPhase;
+  const travellingBack = arrivedThere.current && phaseNow === 'phase_b_sky_to_space';
+  useEffect(() => {
+    if (phaseNow === 'at_space') arrivedThere.current = true;
+    else if (phaseNow !== 'phase_b_sky_to_space') {
+      arrivedThere.current = false;
+      lastPose.current = null;
+    }
+  }, [phaseNow]);
+  const flying = (steering || onItsOwn) && !cone && camera !== null && !travellingBack;
   const steeringRef = useRef(steering);
   steeringRef.current = steering;
   const toldTake = useRef(onTakeSteering);
@@ -897,10 +922,18 @@ export const FlightStarsLayer: React.FC<{
   gainRef.current = gain;
   const coneRef = useRef(cone);
   coneRef.current = cone;
+  // back-floor-no-jump-one: on the travel back after a flight, the pose between where the flight last stood and the
+  // travel's own (its progress q), about the star flown to (else the place picked), and the steering frame's shift
+  // going with q to the travel's own
+  const backFrom = travellingBack && !cone ? lastPose.current : null;
+  const backShare = backShareOf(session.spatialView?.transitionProgress ?? 0);
+  const backStarPc: Vec3 | null = pacedStar.current?.positionPc ?? (camera && Math.hypot(...camera.referencePc) > 0 ? camera.referencePc : null);
+  const backNow = backFrom && camera ? backPoseAt(backFrom, steerStartOf(camera), backStarPc, backShare) : null;
+  const backShift: [number, number] = backFrom ? [backFrom.shiftPx[0] * (1 - backShare), backFrom.shiftPx[1] * (1 - backShare)] : [0, 0];
   // The camera the stars are drawn through: the photo's own in the flight, the orbit camera in the cone view
   const view = useMemo<StarView | null>(
-    () => (camera ? (cone ? coneStarView(session, orbit, viewportWidthPx, viewportHeightPx, phone) : steer ? starViewOfSteer(arrivedFlightCamera(camera, steerShift()), { positionPc: steer.positionPc, rows: steer.chase }) : starViewOfFlight(camera)) : null),
-    [camera, cone, orbit, phone, steer, session.observationSolution, viewportWidthPx, viewportHeightPx]
+    () => (camera ? (cone ? coneStarView(session, orbit, viewportWidthPx, viewportHeightPx, phone) : backNow ? starViewOfSteer(arrivedFlightCamera(camera, backShift), backNow) : steer ? starViewOfSteer(arrivedFlightCamera(camera, steerShift()), { positionPc: steer.positionPc, rows: steer.chase }) : starViewOfFlight(camera)) : null),
+    [camera, cone, orbit, phone, steer, backNow?.positionPc[0], backNow?.positionPc[1], backNow?.positionPc[2], backNow?.rows, backShift[0], backShift[1], session.observationSolution, viewportWidthPx, viewportHeightPx]
   );
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -1097,6 +1130,9 @@ export const FlightStarsLayer: React.FC<{
       const a = alive.current;
       const { drawn, craft: craftAlive } = aliveFrame(s, a);
       const v = starViewOfSteer(cam, { positionPc: s.positionPc, rows: drawn });
+      // back-floor-no-jump-one: the pose the way back leaves from, as this frame drew it
+      lastPose.current = { positionPc: s.positionPc, rows: drawn, craftRows: s.rows, shiftPx };
+      layerEl.current?.setAttribute('data-drawn', drawnReadout(s.positionPc, drawn.z, shiftPx));
       // Where the star flown to stands in the drawn view, for a take and a test to read
       const held = pacedStar.current;
       const seen = held ? screenThrough(cam, s.positionPc, drawn, held.positionPc) : null;
@@ -1129,10 +1165,16 @@ export const FlightStarsLayer: React.FC<{
   // The craft's place: below and left of the star at the arrival, on the star's own move (15:50); while the person
   // steers, pilot-1e's framing
   const baseFraming = craftFraming ?? (camera ? laptopCraftFraming(camera) : undefined);
-  const craftPlace = baseFraming && shift && !steer ? arrivalCraftFraming(baseFraming, viewportWidthPx, viewportHeightPx, phone, arrivalProgress(session)) : baseFraming;
+  // back-floor-no-jump-one: the way back keeps the framing the flight last flew with (the page measures the phone's
+  // readout again as it leaves, which would move the craft's band in one frame)
+  const flownFraming = useRef<CraftFraming | undefined>(undefined);
+  useEffect(() => {
+    if (flying) flownFraming.current = baseFraming;
+  });
+  const craftPlace = backNow ? (flownFraming.current ?? baseFraming) : baseFraming && shift && !steer ? arrivalCraftFraming(baseFraming, viewportWidthPx, viewportHeightPx, phone, arrivalProgress(session)) : baseFraming;
   return (
     <>
-    {flying && view && <FlightDomeLayer view={view} viewportWidthPx={viewportWidthPx} viewportHeightPx={viewportHeightPx} drawRef={domeDraw} onDrawn={onDomeDrawn} />}
+    {(flying || backNow) && view && <FlightDomeLayer view={view} viewportWidthPx={viewportWidthPx} viewportHeightPx={viewportHeightPx} drawRef={domeDraw} onDrawn={onDomeDrawn} />}
     <div
       ref={layerEl}
       className="flight-stars"
@@ -1144,6 +1186,7 @@ export const FlightStarsLayer: React.FC<{
       data-sky-sphere={counts.skySphere}
       data-no-distance-on-screen={counts.noDistanceOnScreen}
       data-from-earth-pc={fromEarthPc.toFixed(4)}
+      data-drawn={!flying && view ? drawnReadout(view.observerPc, view.rows.z, backFrom ? backShift : [0, 0]) : undefined}
       data-bloom-px={bloom ? bloom.diameterPx.toFixed(1) : undefined}
       data-bloom-at={bloom ? `${bloom.xPx.toFixed(1)},${bloom.yPx.toFixed(1)}` : undefined}
       aria-hidden="true"
@@ -1170,7 +1213,7 @@ export const FlightStarsLayer: React.FC<{
     {!cone && (onPressSky || onDragSky || steering) && (
       <div ref={sky} className="flight-sky" data-testid="flight-sky" data-steering={steer && steering ? 'true' : 'false'} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', touchAction: 'none', cursor: steer ? 'grab' : 'pointer' }} />
     )}
-    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
+    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={backNow && backFrom ? { positionPc: backNow.positionPc, rows: backNow.rows, craftRows: rowsCarriedWith(backFrom.craftRows, backFrom.rows, backNow.rows), alive: alive.current, shiftPx: backShift, riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
     </>
   );
 };
