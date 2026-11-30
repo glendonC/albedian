@@ -75,24 +75,46 @@ function openPredictedSkySentence(kind: 'photo' | 'clip'): string {
   return `You can open the sky predicted for your ${kind}'s time and place.`;
 }
 
-/** Why there is no sky for a recording the stars did not solve (REQ-SKY-2), in the order the server checks it. */
-function noSkyReason(solution: ObservationSolution, asset: SkyAssetFacts | undefined): string {
-  const kind = noun(asset);
-  const taken = kind === 'clip' ? 'recorded' : 'taken';
+/**
+ * Why there is no predicted sky, word for word as the server writes it into the solution's warnings
+ * (UIUX-enginewords-READY.md section 2, RULED at the lead's line stamped 05:21 on 30 Nov; services/science/predicted_sky.py
+ * takes the same strings). The file's, so the same for a photo and a clip.
+ */
+export const NO_SKY_REASONS = {
+  cameraTimeNoZoneOrPlace: "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+  noTimeOrPlace: 'The file gives no capture time or place, so no sky can be predicted for it.',
+  noPlace: 'The file gives no place, so no sky can be predicted for it.',
+  noTime: 'The file gives no capture time, so no sky can be predicted for it.',
+  outOfRange: 'The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be predicted for it.',
+  none: 'No sky could be worked out for it.',
+} as const;
+
+/**
+ * The next step on a photo whose points of light were not matched and that has no sky (UIUX-enginewords-READY.md section
+ * 3, the owner's yes at LEAD ANSWER to EXPORT 05:42 on 30 Nov): true of what a match needs, promising nothing.
+ */
+export const UNMATCHED_ADVICE = 'Try a photo with more night sky in it and fewer lights.';
+
+/**
+ * Why there is no sky for a recording the stars did not solve (REQ-SKY-2): the server's own reason when its warnings
+ * hold one (only the server knows a camera's time came with no time zone), else the same reason worked out from the
+ * asset, in the order the server checks it.
+ */
+export function noSkyReason(solution: ObservationSolution, asset: SkyAssetFacts | undefined): string {
+  const reasons: readonly string[] = Object.values(NO_SKY_REASONS);
+  const told = solution.warnings?.find((warning) => reasons.includes(warning));
+  if (told !== undefined) return told;
   const hasTime = typeof asset?.capturedAtUTC === 'string' && asset.capturedAtUTC !== '';
   const hasPlace = asset?.observerLocation !== undefined;
   if (asset !== undefined && (!hasTime || !hasPlace)) {
-    const which = !hasTime && !hasPlace ? 'when or where' : !hasTime ? 'when' : 'where';
-    return `Your ${kind} does not say ${which} it was ${taken}, so its sky cannot be shown.`;
+    return !hasTime && !hasPlace ? NO_SKY_REASONS.noTimeOrPlace : !hasTime ? NO_SKY_REASONS.noTime : NO_SKY_REASONS.noPlace;
   }
   if (hasTime) {
     // The moment of the sky is the solution's frame: the recorded start plus the frame's time in the clip
     const momentMs = Date.parse(asset!.capturedAtUTC!) + solution.frameTimeSec * 1000;
-    if (!(momentMs >= EPHEMERIS_FROM_MS && momentMs < EPHEMERIS_UNTIL_MS)) {
-      return `Your ${kind} was ${taken} outside the years 1800 to 2050, the only years its sky can be worked out for, so its sky cannot be shown.`;
-    }
+    if (!(momentMs >= EPHEMERIS_FROM_MS && momentMs < EPHEMERIS_UNTIL_MS)) return NO_SKY_REASONS.outOfRange;
   }
-  return `No sky could be worked out for your ${kind}.`;
+  return NO_SKY_REASONS.none;
 }
 
 /** The line of a solve job that failed: the solve stopped, whatever it had found before it did. */
@@ -137,7 +159,9 @@ export function skyLayerSentence(
         ? `${unmatchedSentence(solution)} ${openPredictedSkySentence(kind)}`
         : openPredictedSkySentence(kind);
     default:
-      return noSkyReason(solution, asset);
+      // Unresolved or ambiguous: a plate solver tried and no sky followed. What happened leads, then why there is no sky
+      // (unmatched-headline-one); with no star search, the reason alone
+      return search.starSearchRan ? `${unmatchedSentence(solution)} ${noSkyReason(solution, asset)}` : noSkyReason(solution, asset);
   }
 }
 

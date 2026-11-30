@@ -1,6 +1,6 @@
 import { hasVerifiedWcs, type EvidenceClass, type ObservationSession, type ObservationSolution } from '@albedian/contracts';
 import { linedUpSky } from '../components/poseProjection.js';
-import { poseBasisSentence, poseUncertaintySentence, skyLayerSentence, unmatchedSentence } from '../services/skyLayerWords.js';
+import { noSkyReason, poseBasisSentence, poseUncertaintySentence, skyLayerSentence, UNMATCHED_ADVICE, unmatchedSentence } from '../services/skyLayerWords.js';
 
 /**
  * The words of the reveal's status block and legend, each from the solution itself.
@@ -120,22 +120,32 @@ export function revealStatus(session: ObservationSession, starSearchRan = true):
     if (quality.heldOutPairCount > 0) {
       lines.push(`${grouped(quality.heldOutInliers)} of ${grouped(quality.heldOutPairCount)} held-out stars landed`);
     }
-    return { kind: 'calibrated', tag: null, lines, warnings, predictedSky: false };
+    return { kind: 'calibrated', tag: null, lines, warnings: shownOnce(warnings, lines), predictedSky: false };
   }
   const linedUp = linedUpSky(session);
   if (linedUp.kind === 'shown' && asset) {
-    return {
-      kind: 'estimate',
-      tag: 'predicted',
-      lines: [`${poseBasisSentence(linedUp.pose, asset.mediaKind)} ${poseUncertaintySentence(linedUp.pose)}`, ESTIMATE_MARKS_LINE],
-      warnings,
-      predictedSky: false,
-    };
+    const lines = [`${poseBasisSentence(linedUp.pose, asset.mediaKind)} ${poseUncertaintySentence(linedUp.pose)}`, ESTIMATE_MARKS_LINE];
+    return { kind: 'estimate', tag: 'predicted', lines, warnings: shownOnce(warnings, lines), predictedSky: false };
   }
   const predictedSky = solution?.status === 'predicted_only' || solution?.status === 'approximate';
+  // unmatched-headline-one (UIUX-enginewords-READY.md sections 2 and 3, RULED 05:21 on 30 Nov, section 3 the owner's yes
+  // at 05:42): a solve the stars did not match and no sky followed leads with what happened, then the server's own reason
+  // in the next line, then on a photo the advice, each in the same line type; with no star search, the reason alone
+  if ((solution?.status === 'unresolved' || solution?.status === 'ambiguous') && starSearchRan) {
+    const lines = [unmatchedSentence(solution), noSkyReason(solution, asset), ...(asset?.mediaKind === 'video' ? [] : [UNMATCHED_ADVICE])];
+    return { kind: 'unmatched', tag: null, lines, warnings: shownOnce(warnings, lines), predictedSky };
+  }
   const line =
     solution?.status === 'predicted_only' && starSearchRan ? unmatchedSentence(solution) : skyLayerSentence(solution, asset, { starSearchRan });
-  return { kind: 'unmatched', tag: null, lines: [line], warnings, predictedSky };
+  return { kind: 'unmatched', tag: null, lines: [line], warnings: shownOnce(warnings, [line]), predictedSky };
+}
+
+/**
+ * 1d of UIUX-enginewords-READY.md (RULED 05:21 on 30 Nov): a warning word for word the same as a line already on the
+ * screen is shown once, as creditRows.ts shows an acknowledgement that is its credit word for word.
+ */
+function shownOnce(warnings: readonly string[], lines: readonly string[]): string[] {
+  return warnings.filter((warning) => !lines.includes(warning));
 }
 
 export interface EvidenceCount {

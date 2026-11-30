@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ObservationSession, ObservationSolution } from '@albedian/contracts';
 import { createSyntheticCalibratedSession } from '@albedian/observation/testing';
-import { skyLayerSentence, unmatchedSentence } from '../../services/skyLayerWords.js';
+import { noSkyReason, skyLayerSentence, unmatchedSentence } from '../../services/skyLayerWords.js';
 import { poseSession } from '../../components/__tests__/poseSessions.js';
 import { ESTIMATE_MARKS_LINE, evidenceCounts, revealStatus } from '../revealStatus.js';
 
@@ -58,11 +58,15 @@ describe('revealStatus: not matched to stars', () => {
       const session = sessionWith(solution);
       const status = revealStatus(session);
       expect(status.tag).toBeNull();
-      // A predicted sky that can be opened has its own button, so the sentence for a star search leaves out "You can open"
-      expect(status.lines).toEqual([
-        solution.status === 'predicted_only' ? unmatchedSentence(solution) : skyLayerSentence(solution, session.sourceAsset, { starSearchRan: true }),
-      ]);
-      expect(status.warnings).toEqual(solution.warnings ?? []);
+      // A predicted sky that can be opened has its own button, so the sentence for a star search leaves out "You can open";
+      // an unresolved or ambiguous photo leads with what happened, then its reason, then the advice (unmatched-headline-one)
+      const unmatched = solution.status === 'unresolved' || solution.status === 'ambiguous';
+      expect(status.lines).toEqual(
+        unmatched
+          ? [unmatchedSentence(solution), noSkyReason(solution, session.sourceAsset), 'Try a photo with more night sky in it and fewer lights.']
+          : [solution.status === 'predicted_only' ? unmatchedSentence(solution) : skyLayerSentence(solution, session.sourceAsset, { starSearchRan: true })]
+      );
+      expect(status.warnings).toEqual((solution.warnings ?? []).filter((warning) => !status.lines.includes(warning)));
     }
   );
 
@@ -119,6 +123,69 @@ describe('revealStatus: which layout, and whether a predicted sky can be opened 
     expect(status.kind).toBe('unmatched');
     expect(status.lines).toEqual([skyLayerSentence(rough, session.sourceAsset, { starSearchRan: true })]);
     expect(status.predictedSky).toBe(true);
+  });
+
+  // unmatched-headline-one (UIUX-enginewords-READY.md, RULED at the lead's line stamped 05:21 on 30 Nov; section 3 the
+  // owner's yes, LEAD ANSWER to EXPORT 05:42): an unresolved photo or clip leads with what happened, the server's own
+  // reason under it, and on a photo the one line of advice under that, in the same line type, with no new button
+  describe('a photo or clip whose stars were not matched and that has no sky', () => {
+    const ADVICE = 'Try a photo with more night sky in it and fewer lights.';
+    const facts = (over: Record<string, unknown>) => {
+      const base = sessionWith(calibrated).sourceAsset!;
+      return { ...base, capturedAtUTC: '2030-01-01T02:00:00Z', observerLocation: { latDeg: 30, lonDeg: -40 }, ...over };
+    };
+    const unresolved = samples['plate_wcs_failed_verification']!;
+
+    it('leads with the points of light not matched, then the reason, then the advice on a photo', () => {
+      const status = revealStatus(sessionWith(unresolved, { sourceAsset: facts({ observerLocation: undefined }) } as Partial<ObservationSession>));
+      expect(status.kind).toBe('unmatched');
+      expect(status.lines).toEqual([
+        'The points of light could not be matched to stars.',
+        'The file gives no place, so no sky can be predicted for it.',
+        ADVICE,
+      ]);
+      expect(status.predictedSky).toBe(false);
+      const fewer = samples['plate_too_few_sources']!;
+      expect(revealStatus(sessionWith(fewer, { sourceAsset: facts({}) } as Partial<ObservationSession>)).lines).toEqual([
+        unmatchedSentence(fewer),
+        'No sky could be worked out for it.',
+        ADVICE,
+      ]);
+      const ambiguous = { ...unresolved, status: 'ambiguous' } as ObservationSolution;
+      expect(revealStatus(sessionWith(ambiguous, { sourceAsset: facts({ capturedAtUTC: undefined, observerLocation: undefined }) } as Partial<ObservationSession>)).lines).toEqual([
+        'The points of light could not be matched to stars.',
+        'The file gives no capture time or place, so no sky can be predicted for it.',
+        ADVICE,
+      ]);
+    });
+
+    it('gives a clip no advice, since the line speaks of a photo', () => {
+      const status = revealStatus(sessionWith(unresolved, { sourceAsset: facts({ mediaKind: 'video', durationMs: 4000, capturedAtUTC: undefined }) } as Partial<ObservationSession>));
+      expect(status.lines).toEqual(['The points of light could not be matched to stars.', 'The file gives no capture time, so no sky can be predicted for it.']);
+    });
+
+    it('speaks of no points of light and gives no advice when no star search ran', () => {
+      const status = revealStatus(sessionWith(unresolved, { sourceAsset: facts({ observerLocation: undefined }) } as Partial<ObservationSession>), false);
+      expect(status.lines).toEqual(['The file gives no place, so no sky can be predicted for it.']);
+    });
+
+    it("shows a warning once when it is word for word a line already on the screen (1d), the server's reason among them", () => {
+      const reason = "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.";
+      const told = { ...unresolved, warnings: ['A solver note.', reason] } as ObservationSolution;
+      const status = revealStatus(sessionWith(told, { sourceAsset: facts({ capturedAtUTC: undefined, observerLocation: undefined }) } as Partial<ObservationSession>));
+      expect(status.lines).toEqual(['The points of light could not be matched to stars.', reason, ADVICE]);
+      expect(status.warnings).toEqual(['A solver note.']);
+      // 1b's solver warning on the predicted-only screen, word for word its headline
+      const few = { ...found(5), warnings: ['Too few points of light to match to stars.', 'The Sun was about 36 degrees below the horizon: night.'] } as ObservationSolution;
+      const predicted = revealStatus(sessionWith(few));
+      expect(predicted.lines).toEqual(['Too few points of light to match to stars.']);
+      expect(predicted.warnings).toEqual(['The Sun was about 36 degrees below the horizon: night.']);
+      // A warning that only resembles a line stays
+      const near = { ...unresolved, warnings: ['The file has no recorded place, so no sky can be predicted for it.'] } as ObservationSolution;
+      expect(revealStatus(sessionWith(near, { sourceAsset: facts({ observerLocation: undefined }) } as Partial<ObservationSession>)).warnings).toEqual([
+        'The file has no recorded place, so no sky can be predicted for it.',
+      ]);
+    });
   });
 
   it('offers no predicted sky where none can be opened: unresolved, pending, no solution, or calibrated but not verified', () => {

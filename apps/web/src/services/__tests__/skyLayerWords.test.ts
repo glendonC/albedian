@@ -6,6 +6,7 @@ import { ObservationSolutionSchema, type ObservationSolution, type PoseEstimate 
 import {
   formatClipTime,
   goToMomentSentence,
+  NO_SKY_REASONS,
   poseBasisSentence,
   poseUncertaintySentence,
   skyLayerSentence,
@@ -238,44 +239,77 @@ describe('skyLayerSentence: one plain line for each layer (REQ-SKY-6.1)', () => 
     );
   });
 
-  it('reads the star-search input only for a predicted_only line: every other line is the same either way', () => {
+  it('reads the star-search input only for a line that says the points of light were not matched: predicted_only, unresolved, ambiguous', () => {
     for (const name of Object.keys(FIXTURE)) {
       const solution = sample(name);
       for (const mediaKind of ['image', 'video'] as const) {
         const searched = skyLayerSentence(solution, photo({ mediaKind }), SEARCHED);
         const notSearched = skyLayerSentence(solution, photo({ mediaKind }), NOT_SEARCHED);
-        if (solution.status === 'predicted_only') expect(searched, name).not.toBe(notSearched);
+        if (['predicted_only', 'unresolved', 'ambiguous'].includes(solution.status)) expect(searched, name).not.toBe(notSearched);
         else expect(searched, name).toBe(notSearched);
       }
     }
   });
 
-  it('says which of the time and the place the file lacks when there is no sky (REQ-SKY-2.1)', () => {
+  // unmatched-headline-one (UIUX-enginewords-READY.md section 2, RULED at the lead's line stamped 05:21 on 30 Nov): every
+  // unresolved photo or clip leads with what happened, the points of light not matched, then the server's own reason
+  it('leads with the points of light not matched, then says which of the time and the place the file lacks (REQ-SKY-2.1)', () => {
     for (const name of ['plate_too_few_sources', 'plate_wcs_failed_verification']) {
       const unresolved = sample(name);
+      const head = unmatchedSentence(unresolved);
       expect(skyLayerSentence(unresolved, photo({ capturedAtUTC: undefined }), SEARCHED)).toBe(
-        'Your photo does not say when it was taken, so its sky cannot be shown.'
+        `${head} The file gives no capture time, so no sky can be predicted for it.`
       );
       expect(skyLayerSentence(unresolved, photo({ observerLocation: undefined }), SEARCHED)).toBe(
-        'Your photo does not say where it was taken, so its sky cannot be shown.'
+        `${head} The file gives no place, so no sky can be predicted for it.`
       );
       expect(skyLayerSentence(unresolved, photo({ capturedAtUTC: undefined, observerLocation: undefined }), SEARCHED)).toBe(
-        'Your photo does not say when or where it was taken, so its sky cannot be shown.'
+        `${head} The file gives no capture time or place, so no sky can be predicted for it.`
       );
+      // A clip's reason is the file's, word for word a photo's
       expect(skyLayerSentence(unresolved, photo({ mediaKind: 'video', capturedAtUTC: undefined }), SEARCHED)).toBe(
-        'Your clip does not say when it was recorded, so its sky cannot be shown.'
+        `${head} The file gives no capture time, so no sky can be predicted for it.`
       );
       const ambiguous = { ...unresolved, status: 'ambiguous' as const };
       expect(skyLayerSentence(ambiguous, photo({ observerLocation: undefined }), SEARCHED)).toBe(
-        'Your photo does not say where it was taken, so its sky cannot be shown.'
+        `${head} The file gives no place, so no sky can be predicted for it.`
+      );
+      // With no star search, no word of points of light: the reason alone
+      expect(skyLayerSentence(unresolved, photo({ observerLocation: undefined }), NOT_SEARCHED)).toBe(
+        'The file gives no place, so no sky can be predicted for it.'
       );
     }
+    expect(unmatchedSentence(sample('plate_too_few_sources'))).toBe('Too few points of light to match to stars.');
+    expect(unmatchedSentence(sample('plate_wcs_failed_verification'))).toBe('The points of light could not be matched to stars.');
+  });
+
+  it("takes the server's own reason when its warnings hold one, the camera's time with no time zone among them", () => {
+    const unresolved = sample('plate_wcs_failed_verification');
+    const head = unmatchedSentence(unresolved);
+    for (const reason of Object.values(NO_SKY_REASONS)) {
+      const told = { ...unresolved, warnings: ['A solver note.', reason] };
+      // The file's facts say otherwise; the server's reason, read from what it was given, stands
+      expect(skyLayerSentence(told, photo(), SEARCHED)).toBe(`${head} ${reason}`);
+    }
+    expect(NO_SKY_REASONS).toEqual({
+      cameraTimeNoZoneOrPlace: "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+      noTimeOrPlace: 'The file gives no capture time or place, so no sky can be predicted for it.',
+      noPlace: 'The file gives no place, so no sky can be predicted for it.',
+      noTime: 'The file gives no capture time, so no sky can be predicted for it.',
+      outOfRange: 'The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be predicted for it.',
+      none: 'No sky could be worked out for it.',
+    });
+    // A warning that is not one of the reasons is not taken for one
+    expect(skyLayerSentence({ ...unresolved, warnings: ['The file has no recorded place, so no sky can be predicted for it.'] }, photo({ observerLocation: undefined }), SEARCHED)).toBe(
+      `${head} The file gives no place, so no sky can be predicted for it.`
+    );
   });
 
   it('says the moment is outside 1800 to 2050 at the ephemeris bounds, with the frame time added (REQ-SKY-2.3)', () => {
     const unresolved = sample('plate_too_few_sources');
-    const outside = 'Your photo was taken outside the years 1800 to 2050, the only years its sky can be worked out for, so its sky cannot be shown.';
-    const inside = 'No sky could be worked out for your photo.';
+    const head = unmatchedSentence(unresolved);
+    const outside = `${head} The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be predicted for it.`;
+    const inside = `${head} No sky could be worked out for it.`;
     // services/science/ephemeris.py require_ephemeris_range: from 1800-01-01T00:00:00Z, until 2051-01-01T00:00:00Z
     expect(skyLayerSentence(unresolved, photo({ capturedAtUTC: '1799-12-31T23:59:59Z' }), SEARCHED)).toBe(outside);
     expect(skyLayerSentence(unresolved, photo({ capturedAtUTC: '1800-01-01T00:00:00Z' }), SEARCHED)).toBe(inside);

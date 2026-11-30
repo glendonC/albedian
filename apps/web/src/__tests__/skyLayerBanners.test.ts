@@ -135,7 +135,7 @@ describe('the upload banners say the layer in plain words (REQ-SKY-6.1)', () => 
     };
     const solution = { ...sample('plate_too_few_sources'), sourceAssetId: POSE.sourceAssetId, sourceSha256: POSE.sourceSha256 };
     const session = buildSessionFromIngestReceipt(timeless, { job: job('succeeded'), solution });
-    expect(session.lastStatusBanner).toContain('Your photo does not say when it was taken, so its sky cannot be shown.');
+    expect(session.lastStatusBanner).toContain('The file gives no capture time, so no sky can be predicted for it.');
     expect(session.lastStatusBanner).toContain(STAGES);
   });
 
@@ -217,7 +217,7 @@ describe('the banner of a clip discovered on the laptop (verdict finding 2)', ()
     expect(lines.get('a Moon and horizon pose')).toBe(
       'Lined up by taking a bright spot to be the Moon, with the skyline taken to be level, within about 3 degrees; not checked against stars.'
     );
-    expect(lines.get('plate_too_few_sources')).toBe('No sky could be worked out for your clip.');
+    expect(lines.get('plate_too_few_sources')).toBe('No sky could be worked out for it.');
   });
 
   it('claims no lining up for a pose estimate that arrives without its WCS, and draws nothing from it (decision 4)', () => {
