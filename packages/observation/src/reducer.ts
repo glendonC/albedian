@@ -4,6 +4,7 @@ import {
   AlbedianAction,
   CelestialFinding,
   FlightRefusalKind,
+  NO_PREDICTION_WARNINGS,
   ObservationSession,
   flightRefusal,
   hasVerifiedWcs,
@@ -83,6 +84,24 @@ function flightRefusalExplanation(finding: CelestialFinding, kind: FlightRefusal
   if (kind === 'beyond_solar_system_only') return refusalSentence({ kind });
   const name = KNOWN_FINDING_NAMES.get(finding.id)?.shown ?? finding.catalogRef?.commonName ?? finding.title;
   return refusalSentence({ kind, name });
+}
+
+/**
+ * old-screens-unreachable-one's refusal of a flight with no camera to leave from, in the words for its real reason
+ * (predflight-noplace-words-one, UIUX-predflight-READY.md item 6c, the lead's 08:49 line): on a recording whose solve says
+ * it has no recorded place, capture time or neither (the predicted sky's own warning, NO_PREDICTION_WARNINGS), C38's
+ * sentence for the missing one, with the reason the contract pairs it with, as the parser refuses a body on such a
+ * recording; else the words for a sky not worked out.
+ */
+function noFlightSourceRefusal(session: ObservationSession, base: ObservationSession, requestId: string, finding: CelestialFinding) {
+  const warnings = base.observationSolution?.warnings ?? [];
+  const missing = warnings.find((w): w is keyof typeof NO_PREDICTION_WARNINGS => Object.hasOwn(NO_PREDICTION_WARNINGS, w));
+  if (missing !== undefined) {
+    const name = KNOWN_FINDING_NAMES.get(finding.id)?.shown ?? finding.catalogRef?.commonName ?? finding.title;
+    const media = base.sourceAsset?.mediaKind === 'video' ? 'video' : 'photo';
+    return rejectAction(session, requestId, 'ambiguous_target', refusalSentence({ kind: NO_PREDICTION_WARNINGS[missing], said: name.toLowerCase(), name }, media), []);
+  }
+  return rejectAction(session, requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
 }
 
 /** The recording's own noun in a sentence a person reads: a video is a "clip", the decided noun (C35). */
@@ -412,9 +431,7 @@ export function dispatchAlbedianAction(
       // old-screens-unreachable-one (LEAD ANSWER 30 Nov 07:01): a star the rule allows, on a sky with no camera to fly
       // from (flightHasSource: no verified solve, no pose estimate, no predicted sky's view on the request), is refused in
       // the words above for a sky not worked out, so the screen stays as it was and never falls to the old screens
-      if (!flightHasSource(base.observationSolution, action.skyView)) {
-        return rejectAction(session, action.requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
-      }
+      if (!flightHasSource(base.observationSolution, action.skyView)) return noFlightSourceRefusal(session, base, action.requestId, finding);
       const distInfo = formatDistanceWithUncertainty(finding.inferredDistancePc);
       // go-there-predicted-2 (DECIDED-BY-LEAD 25 Nov 02:45): from a sky with no verified WCS and no pose estimate (the
       // predicted sky), the request's sky view is kept in the checkpoint the flight leaves from: the flight starts there
@@ -464,9 +481,7 @@ export function dispatchAlbedianAction(
         return rejectAction(session, action.requestId, 'no_distance_estimate', flightRefusalExplanation(finding, refused ?? 'no_catalog_distance'), ['Select a catalog-matched star with a verified distance estimate']);
       }
       // old-screens-unreachable-one: as space.enter, a sky with no camera to fly from is refused in its words
-      if (!base.observationSolution || !flightHasSource(base.observationSolution)) {
-        return rejectAction(session, action.requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
-      }
+      if (!base.observationSolution || !flightHasSource(base.observationSolution)) return noFlightSourceRefusal(session, base, action.requestId, finding);
       const nextHistory = pushCheckpointIfDepartingSource(base, `Checkpoint before ${action.trajectory} viewpoint around ${finding.title}`);
       const baseCoords = finding.cartesianParsecICRS ?? computeCartesianParsecICRS(finding.skyPosition.raDeg, finding.skyPosition.decDeg, finding.inferredDistancePc.median);
       const displacedOrigin: [number, number, number] = [

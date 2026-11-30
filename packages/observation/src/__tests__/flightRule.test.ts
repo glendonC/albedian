@@ -1,4 +1,4 @@
-import { STAR_CATALOG_DISTANCE_METHODS, refusalSentence, type CelestialFinding, type ObservationSession, type SkyView } from '@albedian/contracts';
+import { NO_PREDICTION_WARNINGS, STAR_CATALOG_DISTANCE_METHODS, refusalSentence, type CelestialFinding, type ObservationSession, type SkyView } from '@albedian/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { dispatchAlbedianAction, flightHasSource } from '../index';
@@ -107,6 +107,19 @@ describe('@albedian/observation: the flight rule in space.enter and space.viewpo
     expect(flightHasSource(solution, SKY_VIEW)).toBe(true);
     expect(flightHasSource(posed.observationSolution!)).toBe(true);
     expect(flightHasSource(createSyntheticCalibratedSession().observationSolution!)).toBe(true);
+  });
+
+  it('says the real reason when the solve says the recording has no time or place: C38\'s sentence for the missing one (predflight-noplace-words-one)', () => {
+    const base = withFindings(createSyntheticUnresolvedSession(), []);
+    const session = withFindings(base, [zosma(base)]);
+    const media = session.sourceAsset?.mediaKind === 'video' ? 'video' : 'photo';
+    for (const [warning, kind] of Object.entries(NO_PREDICTION_WARNINGS)) {
+      const told = { ...session, observationSolution: { ...session.observationSolution!, warnings: [...(session.observationSolution!.warnings ?? []), warning] } } as ObservationSession;
+      for (const result of [enter(told, ZOSMA_ID), viewpoint(told, ZOSMA_ID)]) {
+        expect(result.outcome).toMatchObject({ status: 'rejected', reason: 'ambiguous_target', explanation: refusalSentence({ kind, said: 'zosma', name: 'Zosma' }, media) });
+        expect(result.session.spatialView.mode).toBe(session.spatialView.mode);
+      }
+    }
   });
 
   it('still flies to a matched star with a catalog distance', () => {
