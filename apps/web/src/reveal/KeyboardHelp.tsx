@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { resolveMotionTokens } from '@albedian/design-system';
 import { IconButton } from '../look/index.js';
 import { blockLeaveMs, reducedMotion, useLeaving } from '../hooks/useLeaving.js';
+import { steerKeyRows, steerLines } from '../spatial/flight/steering.js';
 import '../styles/motion.css';
 
 /** Whether a key went to a field the person is typing in. */
@@ -44,7 +45,13 @@ export const KeyboardHelp: React.FC<{
   threeD: boolean;
   /** The photo view's name as its pill gives it (UIUX-sample-reveal-READY.md item 1: "Sample photo" on a sample night). */
   photoView?: string;
-}> = ({ threeD, photoView = 'Your photo' }) => {
+  /**
+   * keys-card-flight-one (the lead's ruling 08:33, (b)): while the flight flies on the laptop, the star it flies to (null
+   * in free flight) and whether it stands at the star's floor, as RevealPhoto tells the viewport. The flight takes W, S
+   * and the arrows there, so the card leaves out the views row and says what those keys do in the flight's own lines.
+   */
+  flight?: { starName: string | null; atFloor: boolean } | null;
+}> = ({ threeD, photoView = 'Your photo', flight = null }) => {
   const [open, setOpen] = useState(false);
   const card = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -118,7 +125,9 @@ export const KeyboardHelp: React.FC<{
     }
   }, [open]);
 
-  const rows = [...ROWS.map(([name, keys]) => [name === VIEWS_ROW ? `${photoView}, Real sky, 3D` : name, keys] as const), ...(threeD ? ROWS_3D : []), LAST];
+  const always = flight ? ROWS.filter(([name]) => name !== VIEWS_ROW) : ROWS;
+  const flown = flight ? steerKeyRows(steerLines(flight.starName, flight.atFloor)).filter(([name]) => !always.some(([had]) => had === name)) : [];
+  const rows = [...always.map(([name, keys]) => [name === VIEWS_ROW ? `${photoView}, Real sky, 3D` : name, keys] as const), ...flown, ...(threeD ? ROWS_3D : []), LAST];
   // the title and each row are its lines
   const { mounted, leaving } = useLeaving(open, blockLeaveMs(rows.length + 1, resolveMotionTokens(reducedMotion())));
   if (!mounted) return null;

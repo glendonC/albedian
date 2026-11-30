@@ -740,6 +740,9 @@ export const SpatialObservatoryViewport: React.FC<
   const [pressHintReady, setPressHintReady] = useState(false);
   const [threeDAsk, setThreeDAsk] = useState(0);
   const threeDDim = pickedFinding === null && pressHintReady;
+  // keys-card-flight-one (the lead's ruling 08:33, (b)): while the flight flies on the laptop, the star and the floor its
+  // lines name, from RevealPhoto, for the keys card
+  const [flightKeys, setFlightKeys] = useState<{ starName: string | null; atFloor: boolean } | null>(null);
   const threeDView = { id: '3d', label: '3D', disabled: !threeDOpens && !threeDDim, dim: threeDDim, spoken: threeDDim ? '3D, press a star first' : undefined };
   const handleView = (view: string) => {
     if (view === '3d' && threeDDim) setThreeDAsk((n) => n + 1);
@@ -981,6 +984,7 @@ export const SpatialObservatoryViewport: React.FC<
               cancelAligningToken={cancelAligningToken}
               threeDAsk={threeDAsk}
               onPressHintReady={setPressHintReady}
+              onFlightKeys={setFlightKeys}
               onSelectFinding={onSelectFinding}
               onHome={showHome}
               frameMismatch={photoFrameMismatch}
@@ -1232,7 +1236,7 @@ export const SpatialObservatoryViewport: React.FC<
 
       {/* Keyboard help on "?" (INTERIM: UIUX-keys-QUESTION.md), on the laptop after the home; the 3D view's keys are
           listed only where that view is on screen */}
-      {!phone && pastPhoto && <KeyboardHelp threeD={!revealShown} photoView={photo.view} />}
+      {!phone && pastPhoto && <KeyboardHelp threeD={!revealShown} photoView={photo.view} flight={revealShown ? flightKeys : null} />}
 
       {!phone && pastPhoto && (
         <div className="reveal-nav" data-hud-interactive="true">

@@ -727,6 +727,23 @@ describe('the viewport shows the approved star card over the photo, above phone 
     expect(labels()).toContain('Move in 3D');
   });
 
+  // keys-card-flight-one (the lead's ruling 08:33, (b)): over the flight the card said the arrows change the views, where
+  // the flight takes them; RevealPhoto now tells the viewport the star and the floor, and the card lists the flight's keys
+  it('lists the flight\'s own keys over the flight, in its lines\' words, and no views row (keys-card-flight-one)', () => {
+    const there = thereFrom(pickedSession());
+    const selectedFinding = there.observationSolution!.findings.find((f) => f.id === there.selectedFindingId);
+    open(there, { selectedFinding });
+    expect(q('[data-testid="flight-stars"]')).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }));
+    });
+    const labels = [...container.querySelectorAll('.keys-help__row span:first-child')].map((s) => s.textContent ?? '');
+    expect(labels.filter((l) => l.endsWith('Real sky, 3D'))).toEqual([]);
+    expect(labels).toContain('Faster and slower');
+    expect(labels).toContain('Turn');
+    expect(labels.filter((l) => l === 'Back to Moment')).toHaveLength(1);
+  });
+
   it('has no keyboard help on a phone', () => {
     (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
     open(storedPhoto());

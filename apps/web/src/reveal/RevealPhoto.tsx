@@ -273,6 +273,12 @@ export interface RevealPhotoProps {
   threeDAsk?: number;
   /** Told whether the press hint has a star to stand beside now, so the 3D pill takes a press only where it can answer. */
   onPressHintReady?: (ready: boolean) => void;
+  /**
+   * keys-card-flight-one (the lead's ruling 08:33, (b)): told, while the flight flies on the laptop, the star it flies to
+   * (null in free flight) and whether it stands at the star's floor, so the keys card says what the flight's keys do
+   * there; null elsewhere.
+   */
+  onFlightKeys?: (flight: { starName: string | null; atFloor: boolean } | null) => void;
   /** Solve from here (D24 step 2): the person's alignment, sent as the solve's body, the pose and where it started. */
   onSolveFromHere?: (alignment: PersonAlignment, pose: AlignPose, from: AlignStart) => void;
   /** The alignment a solve was last sent from for this upload (D24 steps 4 and 5): kept after a refusal, named on a match. */
@@ -454,6 +460,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   cancelAligningToken = 0,
   threeDAsk = 0,
   onPressHintReady,
+  onFlightKeys,
   onSolveFromHere,
   alignedFrom = null,
 }) => {
@@ -571,6 +578,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // turns there. The target is the flight's own (the session's), never a star an answer lights
   const flownTarget = session.observationSolution?.findings.find((finding) => finding.id === session.selectedFindingId) ?? null;
   const flownStarName = freeFlight || !shownFlight || !flownTarget || placeFinding(flownTarget).kind !== 'at_distance' ? null : shownFlight.name;
+  // keys-card-flight-one: while the flight flies on the laptop (its layer takes W, S and the arrows, and takes the
+  // steering at the first of them), the keys card is told the star and the floor its lines name
+  const keysFlying = there && !cone && !phone;
+  const keysAtFloor = steered?.atFloor === true;
+  useEffect(() => {
+    onFlightKeys?.(keysFlying ? { starName: flownStarName, atFloor: keysAtFloor } : null);
+  }, [keysFlying, flownStarName, keysAtFloor, onFlightKeys]);
   const coneGeometry = cone ? coneGeometryOf(session) : null;
   const skyOnScreen = skyShown && skyDrawn && !originalPixels;
   // Left at once from there (reduced motion), no Real sky line came before the fade: one is shown for it, its tag with it

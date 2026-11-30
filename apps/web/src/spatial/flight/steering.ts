@@ -202,3 +202,29 @@ export function steeringSpeedLine(speedPcPerS: number): string {
   const near = readoutDistance(speedPcPerS * 3.261563777);
   return `this flight: ${readoutFigures(near.value)} ${near.unit} each second`;
 }
+
+/** The keys each line's hands name, as the keys card shows them; a drag and a press on the sky are not keys. */
+const LINE_KEYS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['W and S', ['W', 'S']],
+  ['Drag or arrow keys', ['←', '↑', '↓', '→']],
+  ['Arrow keys', ['←', '↑', '↓', '→']],
+  ['Esc', ['Esc']],
+];
+
+/**
+ * keys-card-flight-one (SPATIAL's walk of the flight, 30 Nov, point three; the lead's rulings 06:49 and 08:33): the keys
+ * card's rows over the flight, in the words of the flight's own lines (steerLines). Each line whose hands are keys gives
+ * a row: what it does, as the line says it, and its keys; a line for a drag or a press on the sky gives none.
+ */
+export function steerKeyRows(lines: readonly string[]): ReadonlyArray<readonly [string, readonly string[]]> {
+  const rows: (readonly [string, readonly string[]])[] = [];
+  for (const line of lines) {
+    const at = line.indexOf(': ');
+    if (at < 0) continue;
+    const keys = LINE_KEYS.find(([hands]) => hands === line.slice(0, at))?.[1];
+    if (!keys) continue;
+    const does = line.slice(at + 2);
+    rows.push([does.charAt(0).toUpperCase() + does.slice(1), keys]);
+  }
+  return rows;
+}

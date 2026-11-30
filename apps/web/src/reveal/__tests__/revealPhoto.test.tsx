@@ -2261,6 +2261,24 @@ describe('the second hint: drag to look around', () => {
     expect(all('[data-testid="steer-line"]').map((p) => p.textContent)).toEqual(['Drag or arrow keys: orbit Rigel', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
   });
 
+  // keys-card-flight-one (the lead's ruling 08:33, (b)): the viewport's keys card is told the star and the floor the
+  // flight's lines name while the flight flies on the laptop, and nothing elsewhere
+  it('tells the keys card the star flown to and whether the flight stands at its floor, on the laptop only', () => {
+    const told: unknown[] = [];
+    const onFlightKeys = (k: unknown) => told.push(k);
+    clocked();
+    show(atRest(), { flight, onFlightKeys });
+    expect(told.at(-1)).toEqual({ starName: 'Rigel', atFloor: false });
+    toFloor();
+    expect(told.at(-1)).toEqual({ starName: 'Rigel', atFloor: true });
+    show(atRest(), { flight, freeFlight: true, onFlightKeys });
+    expect((told.at(-1) as { starName: string | null }).starName).toBeNull();
+    show(atRest(), { flight, phone: true, onFlightKeys });
+    expect(told.at(-1)).toBeNull();
+    show(atRest(), { flight: null, onFlightKeys });
+    expect(told.at(-1)).toBeNull();
+  });
+
   it('changes the steering lines and the hint in the frame Fly on your own changes the drag (S4)', () => {
     showAtFloor({ flight });
     const sky = q('[data-testid="flight-sky"]')!;
