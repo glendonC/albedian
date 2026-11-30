@@ -470,23 +470,69 @@ def verify_copy(data: bytes, samples: np.ndarray) -> bool:
 
 import struct  # noqa: E402
 
-from services.contracts.media import EXPORT_MANIFEST_FORMAT, EXPORT_MANIFEST_FORMAT_VERSION, ExportManifest  # noqa: E402
+from services.contracts.ingest import EXIF_ORIENTATIONS  # noqa: E402
+from services.contracts.media import (  # noqa: E402
+    EXPORT_MANIFEST_FORMAT, EXPORT_MANIFEST_FORMAT_VERSION, EXPORT_ORIENTATION_CHUNK_BYTES, ExportManifest,
+)
 
 # A variant's export name by its type: a still is exported as the PNG that is the variant (REQ-RST-9.5), a clip as
 # the file restore-7 stored, losslessly, in its own container (restore-8c's second half)
 EXPORT_EXTENSIONS = {"image/png": "png", "video/quicktime": "mov", "video/mp4": "mp4"}
 
 
+# export-upright-one (the lead's yes of 12:09 on 30 Nov to EXPORT's walk-export B1): a still's PNG holds no orientation
+# of its own (png16 writes none), so a viewer outside the app showed a turned photo's export sideways. The export's copy
+# of a still whose record names a turn or a mirror carries one eXIf chunk right after IHDR, holding the EXIF Orientation
+# tag alone: the value whose display orientation the contract's table gives is the record's [tested: macOS Quick Look
+# and Chrome turn it, Pillow's exif_transpose shows the original's own pixels as the original's tag shows them].
+# Where the chunk goes: after the signature and IHDR, whose data is always 13 bytes (PNG specification, IHDR)
+PNG_IHDR_END = len(png16.SIGNATURE) + 4 + 4 + 13 + 4
+
+
+def export_exif_orientation(variant: dict[str, Any]) -> Optional[int]:
+    """The EXIF Orientation value a still's export carries, the contract's table read backwards; None for a clip and
+    for a still whose record names no turn and no mirror."""
+    turn = variant.get("displayOrientation")
+    if variant.get("mimeType") != "image/png" or turn is None or turn == EXIF_ORIENTATIONS[1]:
+        return None
+    return next(code for code, orientation in EXIF_ORIENTATIONS.items() if orientation == turn)
+
+
+def export_orientation_chunk(variant: dict[str, Any]) -> Optional[bytes]:
+    """The eXIf chunk a still's export adds, or None as `export_exif_orientation` says: a big-endian TIFF block (`MM`,
+    42, its IFD at 8) of one entry, tag 0x0112 as one SHORT, and no next IFD."""
+    value = export_exif_orientation(variant)
+    if value is None:
+        return None
+    tiff = b"MM\x00\x2a" + struct.pack(">IH", 8, 1) + struct.pack(">HHIHH", 0x0112, 3, 1, value, 0) + struct.pack(">I", 0)
+    chunk = struct.pack(">I", len(tiff)) + b"eXIf" + tiff + struct.pack(">I", zlib.crc32(b"eXIf" + tiff) & 0xFFFFFFFF)
+    assert len(chunk) == EXPORT_ORIENTATION_CHUNK_BYTES
+    return chunk
+
+
+def exported_file(variant: dict[str, Any], sha256: str, byte_size: int) -> Optional[dict[str, Any]]:
+    """The manifest's record of a turned still's exported file, from its own hash and size; None when the export is the
+    variant's bytes."""
+    value = export_exif_orientation(variant)
+    if value is None:
+        return None
+    return {"sha256": sha256, "byteSize": byte_size, "addedChunk": "eXIf", "exifOrientation": value}
+
+
 def export_manifest(variant: dict[str, Any], graph: dict[str, Any], attempt: dict[str, Any],
-                    solution_id: Optional[str]) -> dict[str, Any]:
+                    solution_id: Optional[str], exported: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """The manifest of a stored variant (REQ-RST-9.2), built from its three stored records and the solution id the
     job store names for its upload at this moment: the same stored state gives the same manifest, with no clock of
     its own. It holds what the three records hold, which is no title, file name, capture time, place or path
-    (P-RST-19). Raises ValidationError when the contract refuses it, a manifest of an attempt not `ready` among them."""
+    (P-RST-19), and for a turned still its exported file (`exported_file`) right after the variant. Raises
+    ValidationError when the contract refuses it, a manifest of an attempt not `ready` among them."""
     manifest: dict[str, Any] = {
         "format": EXPORT_MANIFEST_FORMAT, "formatVersion": EXPORT_MANIFEST_FORMAT_VERSION,
-        "sourceSha256": graph["sourceSha256"], "variant": variant, "graph": graph, "attempt": attempt,
+        "sourceSha256": graph["sourceSha256"], "variant": variant,
     }
+    if exported is not None:
+        manifest["exportedFile"] = exported
+    manifest["graph"], manifest["attempt"] = graph, attempt
     if solution_id is not None:
         manifest["observationSolutionId"] = solution_id
     manifest["disclosure"] = variant["disclosure"]

@@ -437,6 +437,10 @@ export const RENDERING_INTENTS = ['perceptual', 'relative_colorimetric', 'satura
 export const ENCODER_PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow', 'placebo'] as const;
 export const EXPORT_MANIFEST_FORMAT = 'albedian.export-manifest';
 export const EXPORT_MANIFEST_FORMAT_VERSION = 1;
+// What a turned still's exported copy adds to the variant's bytes (export-upright-one, the lead's yes of 12:09 on 30 Nov): one
+// eXIf chunk, its length, type and CRC (12 bytes) around a big-endian TIFF block of one IFD holding the EXIF
+// Orientation tag alone as one SHORT (26 bytes)
+export const EXPORT_ORIENTATION_CHUNK_BYTES = 38;
 /** The largest exposure a request may ask for, in EV [proposed in design section 14; the lift's own bounds decide]. */
 export const EXPOSURE_EV_MAX = 6;
 /**
@@ -845,6 +849,7 @@ const M = {
   stillGate: "a still's gate checks one frame",
   solution: "the solution is the source's own",
   convertedDisclosure: 'a copy says it was converted exactly when its graph converts it',
+  manifestExported: 'only a turned still names its exported file, one orientation chunk longer and turned as the variant',
 } as const;
 const attemptFit = (status: string) => `fields do not fit a ${status} attempt`;
 export const MEDIA_REFINEMENT_MESSAGES: readonly string[] = [...Object.values(M), ...ATTEMPT_STATUSES.map(attemptFit)];
@@ -1290,6 +1295,21 @@ export const MediaVariantSchema = z
   });
 export type MediaVariant = z.infer<typeof MediaVariantSchema>;
 
+/**
+ * The file a turned still's export holds in place of its variant's bytes (export-upright-one): the variant's PNG with
+ * one eXIf chunk after its IHDR holding the EXIF Orientation tag alone, so a viewer outside the app shows it upright;
+ * every other byte is the variant's.
+ */
+export const ExportedFileSchema = z
+  .object({
+    sha256: sha256(),
+    byteSize: positiveInt(),
+    addedChunk: z.literal('eXIf'),
+    exifOrientation: wireInt().min(1).max(8),
+  })
+  .strict();
+export type ExportedFile = z.infer<typeof ExportedFileSchema>;
+
 /** The sidecar of an export: how the exported file was made, from the three stored records. */
 export const ExportManifestSchema = z
   .object({
@@ -1297,6 +1317,7 @@ export const ExportManifestSchema = z
     formatVersion: z.literal(EXPORT_MANIFEST_FORMAT_VERSION),
     sourceSha256: sha256(),
     variant: MediaVariantSchema,
+    exportedFile: ExportedFileSchema.optional(),
     graph: ProcessingGraphSchema,
     attempt: ProcessingAttemptSchema,
     observationSolutionId: mediaId('solution').optional(),
@@ -1341,6 +1362,24 @@ export const ExportManifestSchema = z
     // REQ-JOB-5.8: the solution of this upload is sol_ and its hash's first 16 hex characters
     if (manifest.observationSolutionId !== undefined && manifest.observationSolutionId !== `sol_${source.slice(0, 16)}`) {
       issue(['observationSolutionId'], M.solution);
+    }
+    // export-upright-one: a still whose variant names a turn or a mirror is exported with its one orientation chunk,
+    // and only it: the file is the chunk longer, not the variant's bytes, and its tag turns as the variant says
+    const turn = variant.displayOrientation;
+    const turned = variant.mimeType === 'image/png' && turn !== undefined && (turn.quarterTurnsClockwise !== 0 || turn.mirrored);
+    const exported = manifest.exportedFile;
+    const tagged = exported === undefined ? undefined : EXIF_ORIENTATIONS[exported.exifOrientation as keyof typeof EXIF_ORIENTATIONS];
+    if (
+      (exported !== undefined) !== turned ||
+      (exported !== undefined &&
+        turn !== undefined &&
+        (exported.byteSize !== variant.byteSize + EXPORT_ORIENTATION_CHUNK_BYTES ||
+          exported.sha256 === variant.sha256 ||
+          tagged === undefined ||
+          tagged.quarterTurnsClockwise !== turn.quarterTurnsClockwise ||
+          tagged.mirrored !== turn.mirrored))
+    ) {
+      issue(['exportedFile'], M.manifestExported);
     }
   });
 export type ExportManifest = z.infer<typeof ExportManifestSchema>;

@@ -341,7 +341,10 @@ reason when it fails.
 made.
 - **Acceptance Criteria:**
   1. An export of a `ready` variant SHALL be its stored file, byte for byte, as an attachment named by its variant
-     id, and its manifest as a sidecar.
+     id, and its manifest as a sidecar; except that a still whose variant names a display turn or mirror SHALL be
+     exported with one eXIf chunk after its IHDR holding the EXIF Orientation tag alone, every other byte its own, so
+     it opens upright outside the app, and its manifest SHALL name that file's own SHA-256 beside the variant's and
+     the one chunk added.
   2. THE manifest SHALL hold: its format name and version; the source's SHA-256; the variant record (its own
      SHA-256, kind, size, colour description, audio stream hashes, frame count and the hash of its frame times);
      the graph; the attempt with its measured results and its gate result; the observation solution id when a

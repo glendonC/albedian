@@ -49,21 +49,24 @@ from urllib.parse import quote
 
 import numpy as np
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
-from PIL import Image, TiffImagePlugin
+from PIL import Image, ImageOps, TiffImagePlugin
 from pydantic import ValidationError
 
 import icc_profiles as icc
 from photo_frames import star_field
 from services.api import create_app
 from services.contracts import media as contracts
+from services.contracts.ingest import EXIF_ORIENTATIONS
 from services.ingest import router as ingest_router
 from services.ingest.job_store import JobStore
 from services.ingest.store import IngestStore
 from services.media import jobs as media_jobs
 from services.media import photo, png16, variants
+from services.media import router as media_router
 
 ROOT = Path(__file__).resolve().parents[2]
 MEDIA_CONTRACT = ROOT / "tests" / "fixtures" / "media_contract.json"
@@ -671,6 +674,183 @@ def test_a_display_copy_exports_with_its_own_disclosure_and_no_text_of_the_origi
 
 
 # =============================================================================================
+# A turned still opens upright outside the app (export-upright-one, the lead's yes of 12:09 on 30 Nov to EXPORT's
+# walk-export B1): the export's copy of a still whose record names a turn carries one eXIf chunk with the EXIF
+# Orientation tag alone, after IHDR, every other byte its own, and the manifest names that file beside the variant;
+# a still with no turn, and every clip, exports byte for byte as before
+# =============================================================================================
+
+# The chunk's whole length: its length, type and CRC (12) and a big-endian TIFF block with one IFD of one SHORT (26)
+ORIENTATION_CHUNK_BYTES = 38
+
+
+def orientation_exif(value: int) -> bytes:
+    """An EXIF block holding only the Orientation tag, as an eXIf chunk holds it (no Exif header), by Pillow."""
+    exif = Image.Exif()
+    exif[0x0112] = value
+    data = exif.tobytes()
+    assert data.startswith(b"Exif\x00\x00")
+    return data[6:]
+
+
+def turned_png(codes: np.ndarray, value: int) -> bytes:
+    """A 16 bit PNG of `codes` whose eXIf chunk says EXIF orientation `value`, as a phone's photo says its turn."""
+    plain = png16.write_png16(codes.astype(np.uint16), None)
+    ihdr_end = len(png16.SIGNATURE) + 12 + 13
+    return plain[:ihdr_end] + chunk(b"eXIf", orientation_exif(value)) + plain[ihdr_end:]
+
+
+def orientation_chunk(value: int) -> bytes:
+    """The chunk the export adds: big-endian TIFF, IFD at 8, one entry (0x0112, SHORT, 1, value), no next IFD."""
+    return chunk(b"eXIf", b"MM\x00\x2a" + struct.pack(">IH", 8, 1) + struct.pack(">HHIHH", 0x0112, 3, 1, value, 0)
+                 + struct.pack(">I", 0))
+
+
+@pytest.fixture(scope="module")
+def turned(tmp_path_factory):
+    """One store with the same small sky, 320 wide and 240 high, uploaded under each EXIF orientation 1 to 8, each given
+    a display copy (the original's own pixels), and the orientation 6 one (a phone held upright) restored: the client,
+    the uploads' bytes by orientation, and by orientation the upload's hash with its display copy's and restoration's
+    ids."""
+    store_root = tmp_path_factory.mktemp("turned") / "store"
+    uploads = IngestStore(store_root, max_bytes=200_000_000)
+    app = create_app()
+    app.dependency_overrides[ingest_router.get_ingest_store] = lambda: uploads
+    scene = star_field(11, size=320, count=24, noise_sigma=0.0015, peaks=(0.01, 0.2))
+    codes = scene.codes[:240]
+    made: dict[int, dict] = {}
+    posted: dict[int, bytes] = {}
+    with TestClient(app) as client:
+        for value in range(1, 9):
+            posted[value] = turned_png(codes, value)
+            answer = client.post("/api/ingest", content=posted[value], headers={"content-type": "image/png"})
+            assert answer.status_code in (200, 201), answer.text
+            sha = answer.json()["sourceAsset"]["sha256"]
+            copy = finished(client, client.post(f"/api/media/{sha}/restore", json={"kind": "display_copy"}).json())
+            assert copy["state"] == "succeeded", copy
+            made[value] = {"sha": sha, "copy": copy["variantId"]}
+        sha = made[6]["sha"]
+        job = finished(client, client.post(f"/api/media/{sha}/restore", json=REQUEST).json())
+        assert job["state"] == "succeeded", job
+        made[6]["restoration"] = job["variantId"]
+        client.store_root = store_root
+        yield client, posted, made
+
+
+def exported_parts(client: TestClient, sha: str, vid: str) -> tuple[bytes, bytes, dict, bytes]:
+    """The stored file, the zip's file, the zip's manifest and the zip's sidecar bytes."""
+    answer = client.get(f"/api/media/{sha}/variants/{vid}/export")
+    assert answer.status_code == 200, answer.text
+    archive, entries = unzip(answer.content)
+    assert [entry.filename for entry in entries] == ["Albedian restored photo.png", "Albedian restored photo.png.json"]
+    assert int(answer.headers["content-length"]) == len(answer.content)
+    sidecar = archive.read("Albedian restored photo.png.json")
+    stored = client.get(f"/api/media/{sha}/variants/{vid}/file").content
+    return stored, archive.read("Albedian restored photo.png"), json.loads(sidecar), sidecar
+
+
+@pytest.mark.parametrize("value", range(1, 9))
+def test_a_stills_export_carries_its_turn_in_one_orientation_chunk_and_every_other_byte_its_own(turned, value: int) -> None:
+    client, _, made = turned
+    sha, vid = made[value]["sha"], made[value]["copy"]
+    record = client.get(f"/api/media/{sha}/variants/{vid}").json()["variant"]
+    # The display copy carries the original's turn (REQ-RST-10.4), as ingest read it from the photo's own tag
+    named = record.get("displayOrientation", {"quarterTurnsClockwise": 0, "mirrored": False})
+    assert named == EXIF_ORIENTATIONS[value], (value, named)
+    stored, exported, manifest, sidecar = exported_parts(client, sha, vid)
+    contracts.ExportManifest.model_validate(manifest)
+    assert manifest["variant"]["sha256"] == hashlib.sha256(stored).hexdigest()
+    # The manifest route answers the zip's own sidecar, the exported file named in it too
+    assert client.get(f"/api/media/{sha}/variants/{vid}/manifest").content == sidecar
+    if value == 1:
+        assert exported == stored and "exportedFile" not in manifest
+        return
+    at = len(png16.SIGNATURE) + 12 + 13
+    assert exported == stored[:at] + orientation_chunk(value) + stored[at:]
+    assert len(exported) == len(stored) + ORIENTATION_CHUNK_BYTES
+    assert png_chunk_kinds(exported) == png_chunk_kinds(stored)[:1] + [b"eXIf"] + png_chunk_kinds(stored)[1:]
+    # A reader that is not ours finds the tag, and nothing else in it
+    with Image.open(io.BytesIO(exported)) as image:
+        assert dict(image.getexif()) == {0x0112: value}
+    assert manifest["exportedFile"] == {"sha256": hashlib.sha256(exported).hexdigest(), "byteSize": len(exported),
+                                        "addedChunk": "eXIf", "exifOrientation": value}
+    assert list(manifest)[:5] == ["format", "formatVersion", "sourceSha256", "variant", "exportedFile"]
+    # The same stored state exports the same bytes
+    assert client.get(f"/api/media/{sha}/variants/{vid}/export").content == client.get(
+        f"/api/media/{sha}/variants/{vid}/export").content
+
+
+@pytest.mark.parametrize("value", range(1, 9))
+def test_an_exported_display_copy_shown_by_its_tag_is_the_original_shown_by_its_own(turned, value: int) -> None:
+    """Pillow's own EXIF turn (ImageOps.exif_transpose) of the exported file is its turn of the uploaded photo, pixel for
+    pixel: the tag means what the photo's own tag meant, mirrors included."""
+    client, posted, made = turned
+    _, exported, _, _ = exported_parts(client, made[value]["sha"], made[value]["copy"])
+    with Image.open(io.BytesIO(posted[value])) as original, Image.open(io.BytesIO(exported)) as copy:
+        upright, shown = ImageOps.exif_transpose(original), ImageOps.exif_transpose(copy)
+        assert shown.size == upright.size
+        assert np.array_equal(np.asarray(shown), np.asarray(upright))
+        if value in (5, 6, 7, 8):
+            assert upright.size == (240, 320)
+
+
+def test_a_phone_photo_held_upright_exports_its_restoration_upright(turned) -> None:
+    client, posted, made = turned
+    stored, exported, manifest, _ = exported_parts(client, made[6]["sha"], made[6]["restoration"])
+    contracts.ExportManifest.model_validate(manifest)
+    assert manifest["disclosure"] == contracts.DISCLOSURES["restoration"]
+    assert manifest["exportedFile"]["exifOrientation"] == 6
+    with Image.open(io.BytesIO(stored)) as as_stored, Image.open(io.BytesIO(exported)) as as_exported:
+        assert as_stored.size == (320, 240) and ImageOps.exif_transpose(as_stored).size == (320, 240)
+        assert ImageOps.exif_transpose(as_exported).size == (240, 320)
+
+
+def test_a_turned_stills_changed_file_is_never_served_nor_named(turned) -> None:
+    client, _, made = turned
+    sha, vid = made[6]["sha"], made[6]["copy"]
+    path = client.store_root / sha[:2] / sha / "variants" / vid / "variant.png"
+    changed = bytearray(path.read_bytes())
+    changed[-20] ^= 0xFF
+    before = rewrite(path, bytes(changed))
+    try:
+        for name in ("export", "manifest"):
+            answer = client.get(f"/api/media/{sha}/variants/{vid}/{name}")
+            assert answer.status_code == 500, name
+            assert answer.headers["content-type"] == "application/json"
+    finally:
+        rewrite(path, before)
+    assert client.get(f"/api/media/{sha}/variants/{vid}/manifest").status_code == 200
+
+
+def test_the_orientation_chunk_is_the_contracts_table_read_backwards() -> None:
+    for value, orientation in EXIF_ORIENTATIONS.items():
+        variant = {"mimeType": "image/png", "displayOrientation": orientation}
+        assert variants.export_orientation_chunk(variant) == (None if value == 1 else orientation_chunk(value))
+    assert variants.export_orientation_chunk({"mimeType": "image/png"}) is None
+    for mime in ("video/quicktime", "video/mp4"):
+        assert variants.export_orientation_chunk({"mimeType": mime, "displayOrientation": EXIF_ORIENTATIONS[6]}) is None
+    assert contracts.EXPORT_ORIENTATION_CHUNK_BYTES == ORIENTATION_CHUNK_BYTES
+
+
+def test_a_turned_stills_file_that_is_not_a_png_with_its_ihdr_first_is_never_exported() -> None:
+    """The chunk goes after the IHDR only where the IHDR is: a turned still's file that does not begin with the signature
+    and a 13 byte IHDR is refused as a changed file, never sent with a chunk in some other place."""
+    chunk = variants.export_orientation_chunk({"mimeType": "image/png", "displayOrientation": EXIF_ORIENTATIONS[6]})
+    ihdr = struct.pack(">I", 13) + b"IHDR" + bytes(13) + bytes(4)
+    for data in (b"GIF89a" + bytes(64), png16.SIGNATURE + struct.pack(">I", 13) + b"IDAT" + bytes(40),
+                 png16.SIGNATURE + struct.pack(">I", 14) + b"IHDR" + bytes(40), (png16.SIGNATURE + ihdr)[:-1]):
+        with pytest.raises(ValueError):
+            list(media_router._export_pieces(io.BytesIO(data), chunk))
+        with pytest.raises(HTTPException) as refused:
+            media_router._measured(io.BytesIO(data), chunk)
+        assert refused.value.status_code == 500
+    # A file that begins so takes the chunk after its IHDR; with no chunk, any bytes pass as they are
+    good = png16.SIGNATURE + ihdr + b"rest"
+    assert b"".join(piece for piece, _ in media_router._export_pieces(io.BytesIO(good), chunk)) == good[:33] + chunk + b"rest"
+    assert b"".join(piece for piece, _ in media_router._export_pieces(io.BytesIO(b"GIF89a"), None)) == b"GIF89a"
+
+
+# =============================================================================================
 # The builder and the zip writer, in this process
 # =============================================================================================
 
@@ -687,7 +867,7 @@ def test_the_builder_writes_the_contract_fixtures_manifests_key_for_key() -> Non
     assert len(manifests) == 9
     for manifest in manifests:
         built = variants.export_manifest(manifest["variant"], manifest["graph"], manifest["attempt"],
-                                         manifest.get("observationSolutionId"))
+                                         manifest.get("observationSolutionId"), manifest.get("exportedFile"))
         assert json.dumps(built) == json.dumps(manifest)
         assert variants.manifest_bytes(built) == (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 

@@ -1294,9 +1294,11 @@
     "the measured clip has the variant's frame count",
     "a still's gate checks one frame",
     "the solution is the source's own",
-    "a copy says it was converted exactly when its graph converts it"
+    "a copy says it was converted exactly when its graph converts it",
+    "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
   ],
   "pythonNames": {
+    "addedChunk": "added_chunk",
     "attemptId": "attempt_id",
     "audioStreams": "audio_streams",
     "bitDepth": "bit_depth",
@@ -1315,7 +1317,9 @@
     "durationMs": "duration_ms",
     "elapsedMs": "elapsed_ms",
     "exactRepeatShare": "exact_repeat_share",
+    "exifOrientation": "exif_orientation",
     "exportedAtUTC": "exported_at_utc",
+    "exportedFile": "exported_file",
     "exposureEv": "exposure_ev",
     "failureReason": "failure_reason",
     "fineNoiseLeft": "fine_noise_left",
@@ -1448,7 +1452,7 @@
       "__proto__"
     ],
     "value": "/Users/me/Pictures/IMG_0001.MOV",
-    "records": 3675
+    "records": 3683
   },
   "valid": {
     "RestoreRequest": [
@@ -4786,6 +4790,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -16413,6 +16423,12 @@
           "disclosure": "Shown in sRGB, converted through your photo's own colour profile; colours sRGB cannot show are changed to ones it can. This copy has 8 bits for each colour; your photo has 16.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -18690,6 +18706,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
@@ -18830,6 +18852,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -18972,6 +19000,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_1111111111111111",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -19112,6 +19146,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -19254,6 +19294,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -19394,6 +19440,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -19536,6 +19588,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -19677,6 +19735,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -19817,6 +19881,12 @@
           },
           "disclosure": "Restored from the original's own pixels with deterministic filters. Nothing was generated.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -20203,6 +20273,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -21780,6 +21856,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -22959,6 +23041,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -23100,6 +23188,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -23243,6 +23337,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -23384,6 +23484,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -23803,6 +23909,2480 @@
       "schema": "ExportManifest",
       "sample": {
         "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "a turned still's manifest not naming its exported file",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "5f2b0c9a7d31e4486a0be2f1c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f50",
+        "variant": {
+          "id": "var_9fe713304b9d00ed",
+          "kind": "restoration",
+          "sourceSha256": "5f2b0c9a7d31e4486a0be2f1c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f50",
+          "sourceAssetId": "src_5f2b0c9a7d31e448",
+          "graphId": "graph_9fe713304b9d00ed",
+          "attemptId": "att_9fe713304b9d00ed",
+          "sha256": "8f57eaf7e968f84a792b337a7fee315678b97d64018c2a94470f0743d656e9b9",
+          "uri": "/api/media/5f2b0c9a7d31e4486a0be2f1c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f50/variants/var_9fe713304b9d00ed/file",
+          "byteSize": 46137344,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 4032,
+          "height": 3024,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 16,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "icc_parametric",
+            "primaries": "icc",
+            "chromaSubsampling": "444",
+            "iccProfileSha256": "3506e755d7d1b808dd351b2ca07bb62a1ddb0e48ad21be8ea5c31d3e231dce37",
+            "assumptions": []
+          },
+          "disclosure": "Restored from the original's own pixels with deterministic filters. Nothing was generated.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "graph": {
+          "id": "graph_9fe713304b9d00ed",
+          "sourceSha256": "5f2b0c9a7d31e4486a0be2f1c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f50",
+          "kind": "restoration",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "restoration"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "transfer",
+                  "value": "icc_parametric",
+                  "origin": "measured",
+                  "basis": "Read from the file's ICC profile."
+                }
+              ]
+            },
+            {
+              "kind": "find_stars",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "confirmThresholdSnr",
+                  "value": 4.75,
+                  "origin": "default",
+                  "basis": "The detector's own floor."
+                },
+                {
+                  "name": "tilePx",
+                  "value": 256,
+                  "origin": "default",
+                  "basis": "Proposed in design section 3."
+                }
+              ]
+            },
+            {
+              "kind": "measure_noise",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "bins",
+                  "value": 12,
+                  "origin": "default",
+                  "basis": "Proposed in design section 4."
+                }
+              ]
+            },
+            {
+              "kind": "spatial_denoise",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "sigmaScale",
+                  "value": 1.0,
+                  "origin": "measured",
+                  "basis": "Measured on this file's noise table."
+                }
+              ]
+            },
+            {
+              "kind": "dissolve_unconfirmed",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "maxPasses",
+                  "value": 3,
+                  "origin": "default",
+                  "basis": "Required by REQ-RST-6.3."
+                }
+              ]
+            },
+            {
+              "kind": "lift",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "gainAtBlack",
+                  "value": 4.2,
+                  "origin": "measured",
+                  "basis": "Solved for this file from its median and its measured bounds."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Decided by the lead in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 16,
+                  "origin": "default",
+                  "basis": "Decided by the lead in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_9fe713304b9d00ed",
+          "sourceSha256": "5f2b0c9a7d31e4486a0be2f1c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f50",
+          "graphId": "graph_9fe713304b9d00ed",
+          "jobId": "job_9fe713304b9d00ed0c63bb74f2c7c84a",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_9fe713304b9d00ed",
+          "measured": {
+            "colour": {
+              "model": "rgb",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "identity",
+              "transfer": "icc_parametric",
+              "primaries": "icc",
+              "chromaSubsampling": "444",
+              "iccProfileSha256": "3506e755d7d1b808dd351b2ca07bb62a1ddb0e48ad21be8ea5c31d3e231dce37",
+              "assumptions": []
+            },
+            "noise": {
+              "intensities": [
+                0.002,
+                0.01,
+                0.05,
+                0.2
+              ],
+              "sigma": {
+                "r": [
+                  0.0011,
+                  0.0019,
+                  0.0042,
+                  0.0081
+                ],
+                "g": [
+                  0.0009,
+                  0.0016,
+                  0.0037,
+                  0.0075
+                ],
+                "b": [
+                  0.0014,
+                  0.0023,
+                  0.0049,
+                  0.0092
+                ]
+              },
+              "blockCounts": [
+                41,
+                63,
+                120,
+                30
+              ]
+            },
+            "fineNoiseLeft": 0.42,
+            "stars": {
+              "found": 40,
+              "confirmed": 37
+            },
+            "dissolvedPerPass": [
+              3,
+              0
+            ],
+            "lift": {
+              "gainAtBlack": 4.2,
+              "decidedBy": "noise_bound"
+            },
+            "peakMemoryBytes": 734003200,
+            "notes": [
+              "Points the original does not confirm were dissolved before the gate."
+            ]
+          },
+          "gate": {
+            "statistic": "detector_local_background_removed",
+            "variantThresholdSnr": 6,
+            "confirmThresholdSnr": 4.75,
+            "tilePx": 256,
+            "matchRadiusPx": 1.5,
+            "framesChecked": 1,
+            "variantPointCount": 37,
+            "unconfirmedPointCount": 0,
+            "framesWithUnconfirmed": 0,
+            "clippedPointsLeftOut": 2,
+            "starsMeasured": 37,
+            "starsNotMeasured": 0,
+            "starsOutsideFluxTolerance": 0,
+            "fluxToleranceSigma": 3,
+            "framesFluxNotChecked": 0,
+            "worstFluxChangeSigma": 1.8,
+            "medianFluxRatio": 0.99,
+            "passed": true
+          }
+        },
+        "observationSolutionId": "sol_5f2b0c9a7d31e448",
+        "disclosure": "Restored from the original's own pixels with deterministic filters. Nothing was generated.",
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 46137382,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        }
+      },
+      "reason": "a still with no turn naming an exported file",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+        "variant": {
+          "id": "var_8e79aea0f1c18d52",
+          "kind": "restoration",
+          "sourceSha256": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+          "sourceAssetId": "src_0a1b2c3d4e5f6071",
+          "graphId": "graph_8e79aea0f1c18d52",
+          "attemptId": "att_8e79aea0f1c18d52",
+          "sha256": "1b4bdc2ae3ccbac10c48ce801fd4f7b8bf7d3368a62b612fc910bb7f619e3ed3",
+          "uri": "/api/media/0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9/variants/var_8e79aea0f1c18d52/file",
+          "byteSize": 52811776,
+          "mimeType": "video/quicktime",
+          "width": 1080,
+          "height": 1920,
+          "durationMs": 12000,
+          "frameCount": 360,
+          "frameTimesSha256": "9b72baf621fa96e380f9b3a2448188aa3a4df66fea74dd4d773c3810976e3396",
+          "audioStreams": [
+            {
+              "index": 1,
+              "codec": "aac",
+              "sampleRateHz": 48000,
+              "channels": 2,
+              "startPtsMs": 0,
+              "durationMs": 12000,
+              "sha256": "7b870b7d1a1751755010de28c696936f19110123b2a315ee83ca8fbdbc136338"
+            }
+          ],
+          "colour": {
+            "model": "ycbcr",
+            "bitDepth": 8,
+            "range": "limited",
+            "matrix": "bt2020nc",
+            "transfer": "hlg",
+            "primaries": "bt2020",
+            "chromaSubsampling": "420",
+            "chromaSiting": "left",
+            "assumptions": []
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "playbackCopy": {
+            "uri": "/api/media/0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9/variants/var_8e79aea0f1c18d52/playback",
+            "sha256": "0e7f7d7b0e829f7b7f7b55d37df84cffa59b27485b04ba703b10aa0b68602835",
+            "byteSize": 11534336,
+            "mimeType": "video/mp4",
+            "codecs": "avc1.640028",
+            "minPsnrDb": 49.25
+          },
+          "disclosure": "Restored from the original's own pixels with deterministic filters. Nothing was generated.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "graph": {
+          "id": "graph_8e79aea0f1c18d52",
+          "sourceSha256": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+          "kind": "restoration",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "restoration",
+            "exposureEv": 1.5
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "pixelFormat",
+                  "value": "yuv420p",
+                  "origin": "measured",
+                  "basis": "Read from the stream's own pixel format."
+                }
+              ]
+            },
+            {
+              "kind": "find_stars",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "confirmThresholdSnr",
+                  "value": 4.75,
+                  "origin": "default",
+                  "basis": "The detector's own floor."
+                },
+                {
+                  "name": "tilePx",
+                  "value": 256,
+                  "origin": "default",
+                  "basis": "Proposed in design section 3."
+                }
+              ]
+            },
+            {
+              "kind": "measure_noise",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "bins",
+                  "value": 12,
+                  "origin": "default",
+                  "basis": "Proposed in design section 4."
+                }
+              ]
+            },
+            {
+              "kind": "register",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "windowFrames",
+                  "value": 3,
+                  "origin": "default",
+                  "basis": "Proposed in design section 10."
+                }
+              ]
+            },
+            {
+              "kind": "temporal_merge",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "windowPx",
+                  "value": 5,
+                  "origin": "default",
+                  "basis": "Proposed in design section 10."
+                }
+              ]
+            },
+            {
+              "kind": "spatial_denoise",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "sigmaScale",
+                  "value": 1.0,
+                  "origin": "measured",
+                  "basis": "Measured on this file's noise table."
+                }
+              ]
+            },
+            {
+              "kind": "dissolve_unconfirmed",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "maxPasses",
+                  "value": 3,
+                  "origin": "default",
+                  "basis": "Required by REQ-RST-6.3."
+                }
+              ]
+            },
+            {
+              "kind": "lift",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "exposureEv",
+                  "value": 1.5,
+                  "origin": "requested",
+                  "basis": "exposureEv"
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "encoder",
+                  "value": "libx264",
+                  "origin": "default",
+                  "basis": "Required by REQ-RST-7.10."
+                },
+                {
+                  "name": "crf",
+                  "value": 16,
+                  "origin": "default",
+                  "basis": "Proposed in design section 10."
+                },
+                {
+                  "name": "preset",
+                  "value": "medium",
+                  "origin": "default",
+                  "basis": "Proposed in design section 10."
+                }
+              ]
+            },
+            {
+              "kind": "copy_audio",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "streams",
+                  "value": 1,
+                  "origin": "measured",
+                  "basis": "Counted from the asset record's audio streams."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_8e79aea0f1c18d52",
+          "sourceSha256": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+          "graphId": "graph_8e79aea0f1c18d52",
+          "jobId": "job_8e79aea0f1c18d52f53868a16d3a2781",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_8e79aea0f1c18d52",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "limited",
+              "matrix": "bt2020nc",
+              "transfer": "hlg",
+              "primaries": "bt2020",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": []
+            },
+            "noise": {
+              "intensities": [
+                0.001,
+                0.004,
+                0.02
+              ],
+              "sigma": {
+                "r": [
+                  0.0007,
+                  0.0012,
+                  0.003
+                ],
+                "g": [
+                  0.0006,
+                  0.001,
+                  0.0027
+                ],
+                "b": [
+                  0,
+                  0.0015,
+                  0.0033
+                ]
+              },
+              "blockCounts": [
+                210,
+                95,
+                12
+              ]
+            },
+            "fineNoiseLeft": 0.61,
+            "stars": {
+              "found": 1500,
+              "confirmed": 1200
+            },
+            "dissolvedPerPass": [
+              12,
+              1,
+              0
+            ],
+            "lift": {
+              "gainAtBlack": 2.8,
+              "decidedBy": "requested"
+            },
+            "clip": {
+              "frameCount": 360,
+              "framesWithNeighbours": 352,
+              "medianClosureErrorPx": 0.13,
+              "exactRepeatShare": 0.37,
+              "pointsConfirmedOnFramesTogether": 85,
+              "pointsFixedToSensor": 4,
+              "streamsNotCopied": 0
+            },
+            "peakMemoryBytes": 512000000,
+            "notes": [
+              "Registration did not hold for every frame; those frames have no temporal step.",
+              "Points the original does not confirm were dissolved before the gate."
+            ]
+          },
+          "gate": {
+            "statistic": "detector",
+            "variantThresholdSnr": 6,
+            "confirmThresholdSnr": 4.75,
+            "tilePx": 256,
+            "matchRadiusPx": 1.5,
+            "framesChecked": 360,
+            "variantPointCount": 1200,
+            "unconfirmedPointCount": 0,
+            "framesWithUnconfirmed": 0,
+            "clippedPointsLeftOut": 31,
+            "starsMeasured": 900,
+            "starsNotMeasured": 300,
+            "starsOutsideFluxTolerance": 0,
+            "fluxToleranceSigma": 3,
+            "framesFluxNotChecked": 0,
+            "worstFluxChangeSigma": 2.2,
+            "medianFluxRatio": 1.01,
+            "passed": true
+          }
+        },
+        "observationSolutionId": "sol_0a1b2c3d4e5f6071",
+        "disclosure": "Restored from the original's own pixels with deterministic filters. Nothing was generated.",
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 52811814,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        }
+      },
+      "reason": "a clip naming an exported file",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825831,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file more than the one chunk longer",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825792,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file no longer than its variant",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 8
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file turned otherwise than its variant",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 7
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file mirrored where its variant is only turned",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 2
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file mirrored and unturned where its variant is turned",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 1
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file whose tag turns nothing",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 0,
+            "mirrored": true
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "a mirrored still's manifest not naming its exported file",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file hashing to its variant's own bytes",
+      "message": "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "tEXt",
+          "exifOrientation": 6
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an exported file naming another chunk",
+      "message": null
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 0
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an EXIF orientation of 0",
+      "message": null
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 9
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "an EXIF orientation of 9",
+      "message": null
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
+        "formatVersion": 1,
+        "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+        "variant": {
+          "id": "var_cb7714362b152f56",
+          "kind": "display_copy",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "sourceAssetId": "src_3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "attemptId": "att_cb7714362b152f56",
+          "sha256": "b1cdf820bcb1486665a40f17c47896e89da5ad79dde806224a6f1a5e6ca4231f",
+          "uri": "/api/media/3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d/variants/var_cb7714362b152f56/file",
+          "byteSize": 17825792,
+          "mimeType": "image/png",
+          "durationMs": 0,
+          "frameCount": 1,
+          "audioStreams": [],
+          "width": 3024,
+          "height": 4032,
+          "colour": {
+            "model": "rgb",
+            "bitDepth": 8,
+            "range": "full",
+            "matrix": "identity",
+            "transfer": "srgb",
+            "primaries": "p3_d65",
+            "chromaSubsampling": "444",
+            "assumptions": [
+              {
+                "field": "transfer",
+                "assumed": "srgb",
+                "reason": "The file has no ICC profile and no EXIF ColorSpace, so sRGB is assumed."
+              }
+            ]
+          },
+          "displayOrientation": {
+            "quarterTurnsClockwise": 1,
+            "mirrored": false
+          },
+          "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
+          "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6,
+          "path": "Users/me/Pictures/IMG_0001.png"
+        },
+        "graph": {
+          "id": "graph_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "kind": "display_copy",
+          "pipelineVersion": "1.0.0",
+          "request": {
+            "kind": "display_copy"
+          },
+          "steps": [
+            {
+              "kind": "decode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "matrix",
+                  "value": "bt601",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "transfer",
+                  "value": "srgb",
+                  "origin": "measured",
+                  "basis": "Read from the file's own colour tags."
+                },
+                {
+                  "name": "chromaSiting",
+                  "value": "left",
+                  "origin": "default",
+                  "basis": "Proposed in design section 1."
+                }
+              ]
+            },
+            {
+              "kind": "encode",
+              "version": "1.0.0",
+              "parameters": [
+                {
+                  "name": "container",
+                  "value": "png",
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                },
+                {
+                  "name": "bitDepth",
+                  "value": 8,
+                  "origin": "measured",
+                  "basis": "Read from the decoded original."
+                },
+                {
+                  "name": "zlibLevel",
+                  "value": 6,
+                  "origin": "default",
+                  "basis": "Proposed in design section 8."
+                }
+              ]
+            }
+          ]
+        },
+        "attempt": {
+          "id": "att_cb7714362b152f56",
+          "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
+          "graphId": "graph_cb7714362b152f56",
+          "jobId": "job_cb7714362b152f567a778a3fb9505121",
+          "status": "ready",
+          "startedAtUTC": "2031-05-02T19:20:01Z",
+          "finishedAtUTC": "2031-05-02T19:20:07.500Z",
+          "elapsedMs": 6500,
+          "cpuMs": 6100,
+          "variantId": "var_cb7714362b152f56",
+          "measured": {
+            "colour": {
+              "model": "ycbcr",
+              "bitDepth": 8,
+              "range": "full",
+              "matrix": "bt601",
+              "transfer": "srgb",
+              "primaries": "p3_d65",
+              "chromaSubsampling": "420",
+              "chromaSiting": "left",
+              "assumptions": [
+                {
+                  "field": "chromaSiting",
+                  "assumed": "left",
+                  "reason": "The file does not state its chroma siting, so left is assumed, the common default of H.264 and HEVC."
+                }
+              ]
+            },
+            "notes": []
+          }
+        },
+        "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored."
+      },
+      "reason": "a path beside the exported file",
+      "message": null
+    },
+    {
+      "schema": "ExportManifest",
+      "sample": {
+        "format": "albedian.export-manifest",
         "formatVersion": 2,
         "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
         "variant": {
@@ -23843,6 +26423,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -23985,6 +26571,12 @@
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
         },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
+        },
         "graph": {
           "id": "graph_cb7714362b152f56",
           "sourceSha256": "3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d3c4d5e6f7a8b9c0d",
@@ -24125,6 +26717,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",
@@ -24267,6 +26865,12 @@
           },
           "disclosure": "The original's own pixels, re-encoded without loss so a browser can show them. Nothing was restored.",
           "createdAtUTC": "2031-05-02T19:20:07.500Z"
+        },
+        "exportedFile": {
+          "sha256": "6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e",
+          "byteSize": 17825830,
+          "addedChunk": "eXIf",
+          "exifOrientation": 6
         },
         "graph": {
           "id": "graph_cb7714362b152f56",

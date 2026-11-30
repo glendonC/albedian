@@ -6,7 +6,7 @@
    "services/media/clip_io.py",
    "services/media/variants.py"
   ],
-  "digest": "c55f5cfc0c88f0cac07826ec8d527e2d7003b8484d93846433f43c187a5f7859"
+  "digest": "151a84a870a7ddf97f7f8b48abdd60e0dc87d72af40375a79264a52468cad9b3"
  },
  "albedian.restore": {
   "revision": 24,
@@ -31,7 +31,7 @@
    "services/media/frame_pool.py",
    "services/media/temporal.py"
   ],
-  "digest": "0995176a5f32d9a3e033a92b9dfcdd8c7f4dbcdbc945a737fee021fd1b1a6236"
+  "digest": "9909e42fbeba7f8a09cb76d6471e65b7050d77758d0c2977666691460744feae"
  },
  "albedian.solve_chain": {
   "revision": 41,

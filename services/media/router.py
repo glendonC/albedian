@@ -19,7 +19,7 @@ router = APIRouter()
 # Restoration jobs and their variants (spec restoration-for-every-upload, design sections 9 and 11; restore-2b)
 # =============================================================================================
 
-from collections.abc import Iterable  # noqa: E402
+from collections.abc import Callable, Iterable, Iterator  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 import hashlib  # noqa: E402
@@ -40,7 +40,7 @@ from services.ingest.router import get_ingest_store  # noqa: E402
 from services.ingest.runner import NoUpload, runner_for  # noqa: E402
 from services.ingest.store import IngestStore  # noqa: E402
 from services.contracts.jobs import PLAYBACK_NOT_COPYABLE  # noqa: E402
-from services.media import playback_jobs, variants  # noqa: E402
+from services.media import playback_jobs, png16, variants  # noqa: E402
 
 SHA256_PATTERN = media_contract.MEDIA_PATTERNS["sha256"]
 VARIANT_PATTERN = media_contract.MEDIA_ID_PATTERNS["variant"]
@@ -359,9 +359,13 @@ FILE_CHANGED = "the stored file does not match its record"
 READ_BLOCK = 1 << 20
 
 
-def _export_records(store: IngestStore, sha256: str, variant_id: str) -> tuple[Path, dict[str, Any], dict[str, Any]]:
-    """The variant's folder, its manifest and its variant record. 404 and 500 as _variant_records answers them, and 404
-    when its attempt is not `ready`: a rejected or failed attempt has nothing to export (REQ-JOB-5.4, REQ-RST-9.6)."""
+def _export_records(store: IngestStore, sha256: str,
+                    variant_id: str) -> tuple[Path, dict[str, Any], Callable[[Optional[dict[str, Any]]], dict[str, Any]]]:
+    """The variant's folder, its variant record and its manifest's maker, which takes the exported file a turned still's
+    export names (None for any other) and answers 500 when the contract refuses the manifest. 404 and 500 as
+    _variant_records answers them, and 404 when its attempt is not `ready`: a rejected or failed attempt has nothing to
+    export (REQ-JOB-5.4, REQ-RST-9.6). The manifest of a variant exported byte for byte is made here, before its file is
+    read, as before export-upright-one."""
     jobs = JobStore(store)
     folder, (variant, graph, attempt) = _variant_records(jobs, store, sha256, variant_id, VARIANT_RECORDS)
     if attempt.get("status") != "ready":
@@ -371,11 +375,50 @@ def _export_records(store: IngestStore, sha256: str, variant_id: str) -> tuple[P
     mime = variant.get("mimeType")
     if not isinstance(mime, str) or mime not in variants.EXPORT_EXTENSIONS:
         raise HTTPException(status_code=500, detail=RECORDS_REFUSED)
+    solution_id = jobs.newest_solution_id(sha256)
+
+    def manifest(exported: Optional[dict[str, Any]]) -> dict[str, Any]:
+        try:
+            return variants.export_manifest(variant, graph, attempt, solution_id, exported)
+        except ValidationError:
+            raise HTTPException(status_code=500, detail=RECORDS_REFUSED) from None
+
+    if variants.export_orientation_chunk(variant) is None:
+        manifest(None)
+    return folder, variant, manifest
+
+
+def _export_pieces(handle: Any, chunk: Optional[bytes]) -> Iterator[tuple[bytes, bool]]:
+    """What the export holds, read from the file's start in pieces, each with whether it is the added chunk: the stored
+    file's bytes, and for a turned still (`chunk` given) its orientation chunk right after the IHDR (export-upright-one).
+    ValueError when a file given a chunk does not begin with the signature and an IHDR of 13 bytes."""
+    handle.seek(0)
+    first = handle.read(max(READ_BLOCK, variants.PNG_IHDR_END))
+    if chunk is not None:
+        if first[:len(png16.SIGNATURE)] != png16.SIGNATURE or first[8:16] != b"\x00\x00\x00\x0dIHDR" or len(first) < variants.PNG_IHDR_END:
+            raise ValueError("not a PNG whose IHDR comes first")
+        yield first[:variants.PNG_IHDR_END], False
+        yield chunk, True
+        first = first[variants.PNG_IHDR_END:]
+    if first:
+        yield first, False
+    for block in iter(lambda: handle.read(READ_BLOCK), b""):
+        yield block, False
+
+
+def _measured(handle: Any, chunk: Optional[bytes]) -> tuple[str, str, int, int]:
+    """In one read: the stored file's SHA-256, and the export's own SHA-256, CRC-32 and size. 500 as a changed file when
+    a turned still's file is not a PNG whose IHDR comes first."""
+    stored, exported, crc, size = hashlib.sha256(), hashlib.sha256(), 0, 0
     try:
-        manifest = variants.export_manifest(variant, graph, attempt, jobs.newest_solution_id(sha256))
-    except ValidationError:
-        raise HTTPException(status_code=500, detail=RECORDS_REFUSED) from None
-    return folder, manifest, variant
+        for piece, added in _export_pieces(handle, chunk):
+            if not added:
+                stored.update(piece)
+            exported.update(piece)
+            crc, size = zlib.crc32(piece, crc), size + len(piece)
+    except ValueError:
+        raise HTTPException(status_code=500, detail=FILE_CHANGED) from None
+    return stored.hexdigest(), exported.hexdigest(), crc & 0xFFFFFFFF, size
 
 
 def _open_unlinked(path: Path) -> int:
@@ -422,9 +465,11 @@ def get_variant_export(
 ) -> StreamingResponse:
     """A ready variant to take away (REQ-RST-9.1, review row D22): one zip stored without compression, an attachment
     named `Albedian restored photo.zip`, holding `Albedian restored photo.png`, the stored file byte for byte, and
-    `Albedian restored photo.png.json`, its manifest; a clip's is `Albedian restored clip.zip`. The file is read once
-    to check it hashes to its record before a byte is sent, and again as it is sent."""
-    folder, manifest, variant = _export_records(store, sha256, variant_id)
+    `Albedian restored photo.png.json`, its manifest; a clip's is `Albedian restored clip.zip`. A still whose record
+    names a turn or a mirror is exported with one orientation chunk after its IHDR, which its manifest names
+    (export-upright-one). The file is read once to check it hashes to its record before a byte is sent, and again as
+    it is sent."""
+    folder, variant, manifest = _export_records(store, sha256, variant_id)
     name = _export_name(variant)
     try:
         # The variant's own file: a still's PNG, or a clip's `.mov` or `.mp4` as restore-7 stored it, exported as
@@ -433,21 +478,21 @@ def get_variant_export(
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail=NO_VARIANT) from None
     handle = os.fdopen(fd, "rb")
-    digest, crc, size = hashlib.sha256(), 0, 0
-    for block in iter(lambda: handle.read(READ_BLOCK), b""):
-        digest.update(block)
-        crc, size = zlib.crc32(block, crc), size + len(block)
-    if digest.hexdigest() != variant["sha256"]:
+    chunk = variants.export_orientation_chunk(variant)
+    try:
+        stored_sha, exported_sha, crc, size = _measured(handle, chunk)
+        if stored_sha != variant["sha256"]:
+            raise HTTPException(status_code=500, detail=FILE_CHANGED)
+        sidecar = variants.manifest_bytes(manifest(variants.exported_file(variant, exported_sha, size)))
+    except BaseException:
         handle.close()
-        raise HTTPException(status_code=500, detail=FILE_CHANGED)
-    sidecar = variants.manifest_bytes(manifest)
+        raise
 
     def file_blocks():
-        handle.seek(0)
-        return iter(lambda: handle.read(READ_BLOCK), b"")
+        return (piece for piece, _ in _export_pieces(handle, chunk))
 
     entries = [
-        variants.ZipEntry(name, size, crc & 0xFFFFFFFF, file_blocks),
+        variants.ZipEntry(name, size, crc, file_blocks),
         variants.ZipEntry(f"{name}.json", len(sidecar), zlib.crc32(sidecar) & 0xFFFFFFFF, lambda: iter((sidecar,))),
     ]
     length = variants.stored_zip_size(entries)
@@ -472,8 +517,21 @@ def get_variant_manifest(
     store: IngestStore = Depends(get_ingest_store),
 ) -> Response:
     """A ready variant's manifest alone (REQ-RST-9.2), the export's own sidecar, as an attachment named
-    `Albedian restored photo.png.json` (a clip's `Albedian restored clip.mov.json` or `.mp4.json`)."""
-    _, manifest, variant = _export_records(store, sha256, variant_id)
-    return Response(variants.manifest_bytes(manifest), media_type="application/json", headers={
+    `Albedian restored photo.png.json` (a clip's `Albedian restored clip.mov.json` or `.mp4.json`). For a turned still
+    it names the exported file as the export does, so its file is read and checked against its record first."""
+    folder, variant, manifest = _export_records(store, sha256, variant_id)
+    chunk = variants.export_orientation_chunk(variant)
+    exported = None
+    if chunk is not None:
+        try:
+            fd = _open_unlinked(folder / variants.variant_file_name(variant["mimeType"]))
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail=NO_VARIANT) from None
+        with os.fdopen(fd, "rb") as handle:
+            stored_sha, exported_sha, _, size = _measured(handle, chunk)
+        if stored_sha != variant["sha256"]:
+            raise HTTPException(status_code=500, detail=FILE_CHANGED)
+        exported = variants.exported_file(variant, exported_sha, size)
+    return Response(variants.manifest_bytes(manifest(exported)), media_type="application/json", headers={
         **EXPORT_HEADERS, "Content-Disposition": f'attachment; filename="{_export_name(variant)}.json"',
     })

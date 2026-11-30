@@ -29,7 +29,7 @@ from typing import Annotated, Any, Literal, Optional, Union
 
 from pydantic import AfterValidator, BeforeValidator, Field, StrictBool, StrictInt, StrictStr, StringConstraints, model_validator
 
-from services.contracts.ingest import JOB_ID_PATTERN, AudioStreamDescriptor, DisplayOrientation
+from services.contracts.ingest import EXIF_ORIENTATIONS, JOB_ID_PATTERN, AudioStreamDescriptor, DisplayOrientation
 from services.contracts.wire import (
     M_CALENDAR,
     M_NOT_A_NUMBER,
@@ -126,6 +126,10 @@ ENCODER_PRESETS = ("ultrafast", "superfast", "veryfast", "faster", "fast", "medi
 RENDERING_INTENTS = ("perceptual", "relative_colorimetric", "saturation", "absolute_colorimetric")
 EXPORT_MANIFEST_FORMAT = "albedian.export-manifest"
 EXPORT_MANIFEST_FORMAT_VERSION = 1
+# What a turned still's exported copy adds to the variant's bytes (export-upright-one, the lead's yes of 12:09 on 30 Nov): one
+# eXIf chunk, its length, type and CRC (12 bytes) around a big-endian TIFF block of one IFD holding the EXIF
+# Orientation tag alone as one SHORT (26 bytes)
+EXPORT_ORIENTATION_CHUNK_BYTES = 38
 # The largest exposure a request may ask for, in EV [proposed in design section 14; the lift's own bounds decide]
 EXPOSURE_EV_MAX = 6
 # A playback copy is kept only when every frame is at least this close to the lossless restoration, in dB of PSNR
@@ -532,6 +536,7 @@ M_MANIFEST_NOISE = "a restoration records its noise table or why it has none"
 M_MANIFEST_FRAMES = "the measured clip has the variant's frame count"
 M_STILL_GATE = "a still's gate checks one frame"
 M_SOLUTION = "the solution is the source's own"
+M_MANIFEST_EXPORTED = "only a turned still names its exported file, one orientation chunk longer and turned as the variant"
 
 
 def _attempt_fit(status: str) -> str:
@@ -551,7 +556,7 @@ REFINEMENT_MESSAGES = (
     M_ATTEMPT_TIMES, M_DISCLOSURE, M_SOURCE_ASSET, M_STILL, M_CLIP_TIMES, M_DISPLAY_COPY_STILL, M_VARIANT_URI,
     M_PLAYBACK_CLIP, M_PLAYBACK_URI, M_PLAYBACK_GATE, M_PLAYBACK_DEPTH,
     M_VARIANT_COLOUR, M_MANIFEST_SOURCE, M_MANIFEST_IDS, M_MANIFEST_READY, M_MANIFEST_DISCLOSURE, M_MANIFEST_GATE,
-    M_MANIFEST_NOISE, M_MANIFEST_FRAMES, M_STILL_GATE, M_SOLUTION, M_CONVERTED_DISCLOSURE,
+    M_MANIFEST_NOISE, M_MANIFEST_FRAMES, M_STILL_GATE, M_SOLUTION, M_CONVERTED_DISCLOSURE, M_MANIFEST_EXPORTED,
 )
 
 
@@ -1148,11 +1153,23 @@ class MediaVariant(_Record):
         return self
 
 
+class ExportedFile(_Record):
+    """The file a turned still's export holds in place of its variant's bytes (export-upright-one): the variant's PNG
+    with one eXIf chunk after its IHDR holding the EXIF Orientation tag alone, so a viewer outside the app shows it
+    upright; every other byte is the variant's."""
+
+    sha256: Sha256
+    byte_size: Positive
+    added_chunk: Literal["eXIf"]
+    exif_orientation: Annotated[WireInt, Field(ge=1, le=8)]
+
+
 class ExportManifest(_Record):
     format: Literal["albedian.export-manifest"]
     format_version: Annotated[Literal[1], BeforeValidator(wire_int)]
     source_sha256: Sha256
     variant: MediaVariant
+    exported_file: Optional[ExportedFile] = None
     graph: ProcessingGraph
     attempt: ProcessingAttempt
     observation_solution_id: Optional[SolutionId] = None
@@ -1190,6 +1207,15 @@ class ExportManifest(_Record):
         # REQ-JOB-5.8: the solution of this upload is sol_ and its hash's first 16 hex characters
         if self.observation_solution_id is not None and self.observation_solution_id != f"sol_{self.source_sha256[:16]}":
             failures.append(M_SOLUTION)
+        # export-upright-one: a still whose variant names a turn or a mirror is exported with its one orientation chunk,
+        # and only it: the file is the chunk longer, not the variant's bytes, and its tag turns as the variant says
+        turn = variant.display_orientation
+        turned = variant.mime_type == "image/png" and turn is not None and (turn.quarter_turns_clockwise, turn.mirrored) != (0, False)
+        exported = self.exported_file
+        if (exported is not None) != turned or (exported is not None and turn is not None and (
+                exported.byte_size != variant.byte_size + EXPORT_ORIENTATION_CHUNK_BYTES or exported.sha256 == variant.sha256
+                or EXIF_ORIENTATIONS[exported.exif_orientation] != turn.model_dump(by_alias=True))):
+            failures.append(M_MANIFEST_EXPORTED)
         _refuse(failures)
         return self
 
@@ -1512,10 +1538,17 @@ def build_media_samples() -> dict[str, Any]:
     variants.append({**variants[2], "colour": {**variants[2]["colour"], "bitDepth": 10},
                      "playbackCopy": {**variants[2]["playbackCopy"], "codecs": "hvc1.2.4.L93.90"}})
 
-    def manifest(variant_record: dict, graph: dict, attempt_record: dict, **fields: Any) -> dict[str, Any]:
+    def manifest(variant_record: dict, graph: dict, attempt_record: dict, exported: Optional[dict] = None,
+                 **fields: Any) -> dict[str, Any]:
         return {"format": EXPORT_MANIFEST_FORMAT, "formatVersion": EXPORT_MANIFEST_FORMAT_VERSION,
-                "sourceSha256": graph["sourceSha256"], "variant": variant_record, "graph": graph, "attempt": attempt_record,
+                "sourceSha256": graph["sourceSha256"], "variant": variant_record,
+                **({} if exported is None else {"exportedFile": exported}), "graph": graph, "attempt": attempt_record,
                 **fields, "disclosure": variant_record["disclosure"]}
+
+    def exported_file(variant_record: dict, value: int) -> dict[str, Any]:
+        """A turned still's exported file (export-upright-one): its own hash, the chunk longer, its EXIF orientation."""
+        return {"sha256": "6e" * 32, "byteSize": variant_record["byteSize"] + EXPORT_ORIENTATION_CHUNK_BYTES,
+                "addedChunk": "eXIf", "exifOrientation": value}
 
     before = [a for a in attempts if a["graphId"] == graph_before["id"]]
     variants += [variant(a["variantId"], "restoration", graph_before, a, byteSize=46137344, **still_file, width=4032,
@@ -1524,7 +1557,8 @@ def build_media_samples() -> dict[str, Any]:
 
     manifests = [
         manifest(variants[0], graph_still, attempts[0], observationSolutionId=f"sol_{still_sha[:16]}"),
-        manifest(variants[1], graph_display, attempts[1]),
+        # A display copy of a photo held upright: its export carries the turn in one orientation chunk (EXIF 6)
+        manifest(variants[1], graph_display, attempts[1], exported_file(variants[1], 6)),
         manifest(variants[2], graph_clip, attempts[2], observationSolutionId=f"sol_{clip_sha[:16]}"),
         manifest(variants[3], graph_black, attempts[3]),
         # Restorations made before the two counts export as they were written; one whose version reads lower as
@@ -2043,6 +2077,35 @@ def _invalid_samples(valid: dict[str, list[dict[str, Any]]]) -> list[dict[str, A
         bad("ExportManifest", {**display_manifest, "observationSolutionId": probe}, f"a file name, stem or time as the solution id: {probe[:24]}")
     bad("ExportManifest", edit(clip_manifest, ["variant", "audioStreams", 0, "codec"], "Users/me/Pictures/IMG_0001.MOV"),
         "a path as the codec of an exported clip")
+    # export-upright-one: only a turned still names its exported file, the one chunk longer and turned as its variant
+    turned_size = display_manifest["variant"]["byteSize"]
+    assert display_manifest["variant"]["displayOrientation"] == EXIF_ORIENTATIONS[6] and "exportedFile" in display_manifest
+    assert manifest["variant"].get("displayOrientation") is None and clip_manifest["variant"]["displayOrientation"]
+    bad("ExportManifest", edit(display_manifest, ["exportedFile"], _DROP), "a turned still's manifest not naming its exported file",
+        M_MANIFEST_EXPORTED)
+    for unturned, what in ((manifest, "a still with no turn"), (clip_manifest, "a clip")):
+        named = {**display_manifest["exportedFile"], "byteSize": unturned["variant"]["byteSize"] + EXPORT_ORIENTATION_CHUNK_BYTES}
+        bad("ExportManifest", {**unturned, "exportedFile": named}, f"{what} naming an exported file", M_MANIFEST_EXPORTED)
+    for size, what in ((turned_size + EXPORT_ORIENTATION_CHUNK_BYTES + 1, "more than the one chunk longer"),
+                       (turned_size, "no longer than its variant")):
+        bad("ExportManifest", edit(display_manifest, ["exportedFile", "byteSize"], size), f"an exported file {what}",
+            M_MANIFEST_EXPORTED)
+    for value, what in ((8, "turned otherwise than its variant"), (7, "mirrored where its variant is only turned"),
+                        (2, "mirrored and unturned where its variant is turned"), (1, "whose tag turns nothing")):
+        bad("ExportManifest", edit(display_manifest, ["exportedFile", "exifOrientation"], value), f"an exported file {what}",
+            M_MANIFEST_EXPORTED)
+    # A mirror with no quarter turn is a turn of its own: such a still names its exported file too
+    mirrored_only = edit(display_manifest, ["variant", "displayOrientation"], EXIF_ORIENTATIONS[2])
+    bad("ExportManifest", edit(mirrored_only, ["exportedFile"], _DROP), "a mirrored still's manifest not naming its exported file",
+        M_MANIFEST_EXPORTED)
+    bad("ExportManifest", edit(display_manifest, ["exportedFile", "sha256"], display_manifest["variant"]["sha256"]),
+        "an exported file hashing to its variant's own bytes", M_MANIFEST_EXPORTED)
+    bad("ExportManifest", edit(display_manifest, ["exportedFile", "addedChunk"], "tEXt"), "an exported file naming another chunk")
+    for value in (0, 9):
+        bad("ExportManifest", edit(display_manifest, ["exportedFile", "exifOrientation"], value),
+            f"an EXIF orientation of {value}")
+    bad("ExportManifest", edit(display_manifest, ["exportedFile", "path"], "Users/me/Pictures/IMG_0001.png"),
+        "a path beside the exported file")
     bad("ExportManifest", edit(display_manifest, ["formatVersion"], 2), "a format version this contract does not read")
     bad("ExportManifest", edit(display_manifest, ["formatVersion"], True), "a format version that is a boolean")
     bad("ExportManifest", {**display_manifest, "capturedAtUTC": "2031-05-02T19:20:00Z"}, "a capture time in the manifest")
