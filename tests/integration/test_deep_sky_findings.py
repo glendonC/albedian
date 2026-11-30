@@ -361,6 +361,17 @@ def test_a_calibrated_frame_leaves_a_row_openngc_types_as_a_star_to_the_star_cat
     assert prediction.not_included == len(deep) - len(kept)
 
 
+def test_a_calibrated_frame_on_the_eagle_nebula_marks_it_once_as_m16() -> None:
+    """deep-sky-one-name-one: OpenNGC lists the Eagle Nebula on NGC 6611 (M16) and on IC 4703, whose centre lies 3
+    arcmin from M16's, inside its extent, both at V 6.0; a frame on it marked both under one name (the sample night)."""
+    at = _at()
+    m16 = _row("NGC6611")
+    solution = _verified(m16[at["raDeg"]], m16[at["decDeg"]], 0.0)
+    findings = dsf.predict_deep_sky_findings(solution, 640, 480).findings
+    assert [(f.id, f.title) for f in findings if f.title == "Eagle Nebula"] == [("finding-openngc-NGC6611", "Eagle Nebula")]
+    assert "IC4703" not in {r[at["name"]] for r, _ in _inside(solution, 640, 480)}
+
+
 def _verified(ra0: float, dec0: float, rotation: float, width: int = 640, height: int = 480) -> ObservationSolution:
     wcs = WCSModel(
         crval_ra_deg=ra0, crval_dec_deg=dec0, crpix_x=width / 2.0, crpix_y=height / 2.0, scale_deg_per_px=0.05,

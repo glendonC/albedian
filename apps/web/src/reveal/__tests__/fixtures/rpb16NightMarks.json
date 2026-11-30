@@ -1,5 +1,5 @@
 {
- "about": "names-drawn-width-one: the public sample night rp-b-16 (\"Starry sky 2\") as the reveal reads it on main 6e522a9fc: its asset from GET /api/samples/night-rp-b-16/asset and the kept solve from its solution route, reduced to the findings the reveal draws on a verified solve (every matched star and every deep-sky prediction no fainter than magnitude 6.0 in the shipped OpenNGC table; the observed points and other predictions left out). The drawn width of each name is in rpb16NameWidths.json beside it.",
+ "about": "names-drawn-width-one: the public sample night rp-b-16 (\"Starry sky 2\") as the reveal reads it on main 6e522a9fc: its asset from GET /api/samples/night-rp-b-16/asset and the kept solve from its solution route, reduced to the findings the reveal draws on a verified solve (every matched star and every deep-sky prediction no fainter than magnitude 6.0 in the shipped OpenNGC table; the observed points and other predictions left out). The drawn width of each name is in rpb16NameWidths.json beside it. IC 4703's finding, the Eagle Nebula's second catalog row, is left out, as the server's rows leave it out since deep-sky-one-name-one.",
  "asset": {
   "id": "src_a97af11b3cbd09a0",
   "title": "Starry sky 2",
@@ -4276,47 +4276,6 @@
      "decDeg": -22.490056,
      "citation": "OpenNGC, Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0",
      "apparentMagnitude": 5.9
-    }
-   },
-   {
-    "id": "finding-openngc-IC4703",
-    "observationSolutionId": "sol_a97af11b3cbd09a0",
-    "evidenceClass": "predicted",
-    "title": "Eagle Nebula",
-    "subtitle": "Nebula · Se2 · OpenNGC CC BY-SA 4.0",
-    "skyPosition": {
-     "raDeg": 274.73425,
-     "decDeg": -13.845389,
-     "uncertaintyArcsec": 0.15
-    },
-    "evidence": {
-     "id": "ev-finding-openngc-IC4703",
-     "evidenceClass": "predicted",
-     "verificationMethod": "OpenNGC catalog position projected through the solved WCS, which passed held-out verification; not measured in the image",
-     "sourceAssetSha256": "a97af11b3cbd09a0b258f638e797b0cd46d92a5027e31a5a11ef0423811d3b1e",
-     "wcsSolutionId": "sol_a97af11b3cbd09a0",
-     "catalogReferenceId": "openngc-IC4703",
-     "limitations": [
-      "Catalog centre from OpenNGC (J2000), projected through the solved WCS: nothing about the object is measured in the image.",
-      "An extended object is marked at its catalog centre; its outline is not drawn from the image.",
-      "Coordinates printed to 0.15 arcsec in OpenNGC; it gives no accuracy per row.",
-      "The centre of a large or diffuse object is a convention, known far less precisely than its printed coordinates."
-     ],
-     "verifiedByIndependentHoldout": false
-    },
-    "catalogRef": {
-     "id": "openngc-IC4703",
-     "provider": "OpenNGC",
-     "releaseVersion": "OpenNGC v20260501",
-     "catalogSourceId": "IC4703",
-     "commonName": "Eagle Nebula",
-     "constellation": "Se2",
-     "objectType": "deep_sky",
-     "coordinateEpoch": "J2000.0",
-     "raDeg": 274.73425,
-     "decDeg": -13.845389,
-     "citation": "OpenNGC, Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0",
-     "apparentMagnitude": 6
     }
    },
    {

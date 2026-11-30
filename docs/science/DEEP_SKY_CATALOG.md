@@ -85,6 +85,10 @@ Since FIELD field-6 (2026-11-19) every predicted sky lists the rows `sky_reason`
 (Messier, Caldwell, or V, else B, at most 4.5; no row typed as a star), and a calibrated solution also gets the rows
 inside its verified frame that the frame's keep rules hold for (`predict_deep_sky_findings`), all as `predicted`
 findings (`docs/science/PREDICTED_SKY.md`, "Deep-sky objects"). Before it no production code made one. [tested]
+Since deep-sky-one-name-one, two rows that share a shown name, one centre within half the other's major axis, are
+one object and one row stands (the Messier row, else the one whose extent holds the other, else the brighter, else
+the lower name), unless both carry a PGC number of their own (two galaxies). In v20260501 that leaves out IC 4703
+alone, so the Eagle Nebula is one finding, as NGC 6611 (M16); the counts above are of the table and unchanged. [tested]
 
 ## Limits
 

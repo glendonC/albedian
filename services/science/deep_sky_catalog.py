@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from itertools import combinations
 import json
+import math
 from pathlib import Path
 import re
 from typing import Any
@@ -110,13 +112,83 @@ def duplicated_name(row: list[Any], at: dict[str, int]) -> str | None:
 
 
 def _candidate_rows() -> list[list[Any]]:
-    """Every row that can be emitted: positioned, existing, and not a duplicate of another row."""
+    """Every row that can be emitted: positioned, existing, not a duplicate of another row, and not the second row of
+    one named object (`second_rows_of_one_name`)."""
     table, at = table_and_columns()
-    return [
+    rows = [
         row
         for row in table["rows"]
         if row[at["type"]] not in (DUPLICATE_TYPE, NONEXISTENT_TYPE) and row[at["raDeg"]] is not None
     ]
+    second = second_rows_of_one_name(rows, at)
+    return [row for row in rows if row[at["name"]] not in second] if second else rows
+
+
+# One finding for one named object listed twice (UIUX-marks-keys-READY.md part two, RULED at the lead's line stamped
+# 12:09 on 30 Nov, deep-sky-one-name-one): two rows that share a shown name, one centre within half the other's major
+# axis of it, are one object, and one row stands, chosen by the first of these that decides: the row with a Messier
+# number; the row whose extent holds the other's centre; where each holds the other, the brighter by V, then by B (a
+# magnitude OpenNGC does not give counts as fainter); the lower catalog name. Beside the Dup rule above, so every
+# reader of these rows (the solve's findings, the predicted sky, the voice's names, the count) sees one. A pair whose
+# two rows each carry a PGC number of their own is two galaxies that share a pair's name, not one object listed twice,
+# and both stand (version two, RULED at the lead's line stamped 14:08 on 30 Nov from AUDIT-D's verdict: NGC 4039 is
+# Caldwell 61). On the baked table it leaves out IC 4703 alone, which carries no identifier of its own and NGC 6611's
+# very magnitudes: the Eagle Nebula stands once, as NGC 6611 (M16). The Antennae, Butterfly and Eyes pairs stay two, as
+# do the Eastern Veil's two rows, 32 arcmin apart. The row that stands keeps its own catalog line: nothing names the
+# row left out.
+def second_rows_of_one_name(rows: list[list[Any]], at: dict[str, int]) -> frozenset[str]:
+    """The names of the rows left out as the second row of one named object, among `rows`."""
+    by_name: dict[str, list[list[Any]]] = {}
+    for row in rows:
+        common_names = row[at["commonNames"]]
+        if common_names:
+            by_name.setdefault(display_name(row[at["name"]], common_names), []).append(row)
+    second: set[str] = set()
+    for group in by_name.values():
+        for a, b in combinations(group, 2):
+            if _two_galaxies(a, b, at):
+                continue
+            if _holds(a, b, at) or _holds(b, a, at):
+                second.add((b if _stands(a, b, at) is a else a)[at["name"]])
+    return frozenset(second)
+
+
+def _two_galaxies(a: list[Any], b: list[Any], at: dict[str, int]) -> bool:
+    """Whether both rows carry a PGC number of their own, and not the same one: two galaxies."""
+    numbers = [{i for i in row[at["identifiers"]] or [] if i.startswith("PGC ")} for row in (a, b)]
+    return all(numbers) and not numbers[0] & numbers[1]
+
+
+def _separation_arcmin(a: list[Any], b: list[Any], at: dict[str, int]) -> float:
+    """The angle between two rows' catalog centres, in arcminutes (the haversine form, sound at small angles)."""
+    ra_a, dec_a, ra_b, dec_b = (
+        math.radians(float(value)) for value in (a[at["raDeg"]], a[at["decDeg"]], b[at["raDeg"]], b[at["decDeg"]])
+    )
+    h = math.sin((dec_b - dec_a) / 2) ** 2 + math.cos(dec_a) * math.cos(dec_b) * math.sin((ra_b - ra_a) / 2) ** 2
+    return math.degrees(2 * math.asin(min(1.0, math.sqrt(h)))) * 60
+
+
+def _holds(outer: list[Any], inner: list[Any], at: dict[str, int]) -> bool:
+    """Whether `inner`'s centre lies within half `outer`'s major axis of `outer`'s centre."""
+    major = outer[at["majorAxisArcmin"]]
+    return major is not None and _separation_arcmin(outer, inner, at) <= float(major) / 2
+
+
+def _stands(a: list[Any], b: list[Any], at: dict[str, int]) -> list[Any]:
+    """Of two rows of one named object, the one that stands, by the rule above."""
+    if (a[at["messier"]] is not None) != (b[at["messier"]] is not None):
+        return a if a[at["messier"]] is not None else b
+    if _holds(a, b, at) != _holds(b, a, at):
+        return a if _holds(a, b, at) else b
+    for column in ("vMag", "bMag"):
+        mag_a, mag_b = a[at[column]], b[at[column]]
+        if mag_a is None and mag_b is None:
+            continue
+        if mag_a is None or mag_b is None:
+            return a if mag_b is None else b
+        if float(mag_a) != float(mag_b):
+            return a if float(mag_a) < float(mag_b) else b
+    return a if a[at["name"]] < b[at["name"]] else b
 
 
 def catalog_reference(row: list[Any]) -> dict[str, Any]:
@@ -159,5 +231,6 @@ __all__ = [
     "duplicated_name",
     "finding_id",
     "openngc_table",
+    "second_rows_of_one_name",
     "table_and_columns",
 ]

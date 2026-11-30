@@ -180,6 +180,9 @@ Added by FIELD field-6 (2026-11-19). Before it no upload had a deep-sky finding:
 - A calibrated solution with a verified WCS also gets the objects inside its frame that the frame's keep rules hold
   for (a common name, a Messier number, a magnitude no fainter than the faintest matched star, or a major axis of at
   least 3 px), worded as placed through that WCS; an object both passes find is listed once, from the frame. [tested]
+- Neither lists IC 4703, the Eagle Nebula's second OpenNGC row (no identifier of its own, NGC 6611's magnitudes):
+  the Eagle is one finding, as NGC 6611 (M16), by the one-name rule in `docs/science/DEEP_SKY_CATALOG.md`. Two
+  galaxies that share a pair's name (the Antennae, Butterfly and Eyes) are both listed. [tested]
 - Measured 2026-11-19: a dark synthetic photo at the open-ocean point (-45, -130) a fortnight ahead listed 89; the
   public Southern Cross photo rp-b-01 listed 200 (110 inside its frame, 90 more above the horizon). [tested]
 - How one is drawn on screen has no design record yet; the server only produces them. [open]
