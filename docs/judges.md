@@ -1,0 +1,81 @@
+# The judges' path
+
+Albedian runs on your own laptop: a Python service and a web app, with no account and no sign-in. These are the
+README's Quick Start steps in the same order, with what to try once it is running. It was built and walked on
+macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu
+24.04, never the app).
+
+## 1. What you need
+
+Node 22 or later; pnpm 10.7.1 (without pnpm, `npm install -g pnpm@10.7.1` installs it);
+[uv](https://docs.astral.sh/uv/); ffmpeg with ffprobe on the `PATH` (7.1 or later for iPhone HEIC photos; JPEG works
+with any); a browser with WebGL 2, such as Chrome.
+
+## 2. Install and start
+
+Clone the repository and, in it, run in order:
+
+```bash
+pnpm install
+uv sync --compile-bytecode
+uv run python scripts/prepare_api.py
+uv run python scripts/fetch_music_sources.py
+pnpm field --check
+pnpm field
+```
+
+- `uv run python scripts/prepare_api.py` makes the service's Python ready once, so the first `pnpm field` starts as
+  a later one does.
+- `uv run python scripts/fetch_music_sources.py` fetches the music's 144 sample files (CC0 and CC BY 4.0, about
+  262 MB) listed in [`data/music_sources.json`](../data/music_sources.json); without them the app runs and the
+  music stays silent.
+- `pnpm field --check` starts nothing and prints one line per need: fix any `MISSING` line first.
+- `pnpm field` starts the API on 127.0.0.1:8000, the web app on http://localhost:5173 and the music sources server
+  on 127.0.0.1:5199. A start that does not yet have the app's sample night solved by this version fetches and
+  solves it before it says it is ready, for at most 7 minutes (the solve's own time limit); past that it is ready
+  with Upload alone until the sample is made.
+
+## 3. Try a sample night, or your own photo
+
+When `pnpm field` says Albedian is ready, open http://localhost:5173 and press **Try a sample night**, beside
+Upload: the finished reveal of TBOE PC Ohm's public-domain (CC0) photo
+[Starry sky 2](https://commons.wikimedia.org/w/index.php?curid=178297645) from Wikimedia Commons, with its stars
+named and its credit shown. Or press **Upload** and give it a night photo of your own.
+
+## 4. On the reveal
+
+- Each mark carries one of four tags, a word and a shape: *Observed* (measured in the photo's pixels), *Catalog
+  matched* (tied to Gaia DR3 or Hipparcos only after the sky solution passes a check on stars held back from the
+  fit), *Predicted* (worked out from the time and place in the file) and *Simulated* (drawn by the app).
+- Tap a *Catalog matched* star for its card, then **Go there**: it flies you out to the star and brings you to rest beside it,
+  among the other stars at their catalog distances, everything tagged *Simulated*. **Back to Moment** (or Esc) brings
+  you back to the view you left.
+- On a photo you uploaded, **Restore** makes a restored copy and leaves the original as it was; the wipe compares
+  Original and Restored, and Download saves the restored file with its provenance record.
+- When the stars of a photo do not solve and the file carries its time and place, **Show predicted sky** draws the
+  sky that was above it then, labelled *Predicted* ([`docs/science/PREDICTED_SKY.md`](science/PREDICTED_SKY.md)).
+
+## What to expect
+
+- Many real night photos do not calibrate yet: on main at `3d9b8f0fc` the product calibrated 18 of 60 public test
+  photos; an independent solver, astrometry.net, judged 13 of them correct and 2 imprecise, could not check the
+  other 3, and found none wrong ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The
+  sample night is one that calibrates: astrometry.net confirmed all 43 of its catalog matched stars.
+- The iPhone companion ([`apps/ios`](../apps/ios/README.md)) was built and tested only in the iOS Simulator and in
+  tests on a Mac, never on an iPhone. It was built with Xcode 26.6 and needs iOS 26; its README says how to build
+  it, and what the simulator shows. The simulator has no camera or motion sensors, so the companion takes no
+  photo there.
+- Any phone's browser can open the app itself: `pnpm field --lan` prints a QR code to scan
+  ([`docs/FIELD_USE.md`](FIELD_USE.md)). Use `--lan` only on a network you trust.
+- Typed commands work offline; spoken input depends on the browser's own speech recognition. The optional Claude
+  voice reading is off unless `ALBEDIAN_ENABLE_LIVE_CLAUDE=1` and `ANTHROPIC_API_KEY` are set.
+
+## The tests
+
+```bash
+pnpm test
+pnpm test:python
+pnpm typecheck
+```
+
+How Kiro was used to build Albedian is in [`docs/KIRO.md`](KIRO.md).

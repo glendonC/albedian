@@ -84,7 +84,7 @@ Albedian is an observation-centered media restoration and 3D astronomy app built
     agents/                 # The albedian-auditor custom agent and the agent role definitions
 ```
 
-The roadmap as it stood on 9 November is [`docs/ROADMAP.md`](docs/ROADMAP.md); how Kiro was used is [`docs/KIRO.md`](docs/KIRO.md).
+The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md); how Kiro was used is [`docs/KIRO.md`](docs/KIRO.md); the judges' path, step by step, is [`docs/judges.md`](docs/judges.md).
 
 ---
 
@@ -104,6 +104,8 @@ pnpm field
 ```
 
 `uv sync --compile-bytecode` and `uv run python scripts/prepare_api.py` make the service's Python ready once, so the first `pnpm field` starts as a later one does: on a fresh clone the service's first load took 44 s and every later one 2 s; the script starts nothing. `pnpm field --check` starts nothing and prints one line per need; fix any `MISSING` line first. `pnpm field` starts the API on 127.0.0.1:8000, the web app on http://localhost:5173 and the music sample server; open the web app and press Try a sample night, which stands beside Upload from the moment `pnpm field` says it is ready, because a start that does not yet have the app's sample night solved by this version fetches and solves it before it says so (for at most 7 min, the solve's own time limit, past which it is ready with Upload alone until the sample is made): the finished reveal of TBOE PC Ohm's public-domain (CC0) photo [Starry sky 2](https://commons.wikimedia.org/w/index.php?curid=178297645) from Wikimedia Commons (corpus photo `rp-b-16`, [`docs/science/REAL_PHOTO_CORPUS.md`](docs/science/REAL_PHOTO_CORPUS.md)), named as the sample photo with its credit. Or press Upload and give it a night photo of your own; to upload this one, download its original file from that page; on main at `3d9b8f0fc` on 29 November 2026 it calibrated in 10 s, and astrometry.net confirmed all 43 of its catalog matched stars ([`docs/science/REAL_PHOTO_BENCHMARK.md`](docs/science/REAL_PHOTO_BENCHMARK.md)). The music's samples are not in the repository: `uv run python scripts/fetch_music_sources.py` fetches the 144 files the app plays (CC0 and CC BY 4.0, about 262 MB, listed in [`data/music_sources.json`](data/music_sources.json)) into `.cache/music/sources`, and is safe to run again; without them the app runs and the music stays silent, and `pnpm field --check` counts them ([`docs/FIELD_USE.md`](docs/FIELD_USE.md)).
+
+On the reveal, tap a *Catalog matched* star for its card, then Go there: it flies you out to the star and brings you to rest beside it; Back to Moment, or Esc, brings you back. On a photo you uploaded, Restore makes a restored copy and the wipe compares Original and Restored. When the stars of a photo do not solve and the file carries its time and place, Show predicted sky draws the sky that was above it then. The same steps, in the same order, are [`docs/judges.md`](docs/judges.md).
 
 ### 3. Run Verification & Property-Based Test Suites
 ```bash
