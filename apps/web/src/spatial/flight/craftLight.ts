@@ -212,6 +212,50 @@ export interface SkyRim {
   readonly tint: Vec3;
 }
 
+/** The buckets brightestFirst sorts the sky's luminance into, from none to the brightest pixel's. */
+const SKY_BUCKETS = 4096;
+
+/**
+ * picker-sky-sort-zero: the pixels brightestSkyDirection's loop reads, brightest first with ties in index order, without
+ * sorting every pixel. A pixel's bucket never falls as its luminance rises (each step is one correctly rounded
+ * operation) and equal luminances share one, so every pixel in the top buckets that hold the share's solid angle is
+ * brighter than every pixel left out: those, sorted by the same comparator in the same stable sort, are exactly the
+ * first pixels of every pixel sorted. They are kept only when the loop's own test, its solid angle added in their order
+ * as the loop adds it, stops inside them or at the first pixel after them; else (a sky with no light, or the buckets'
+ * sums rounded the other way) every pixel is sorted, as it always was. So the loop meets the same pixels in the same
+ * order either way.
+ */
+export function brightestFirst(lum: Float64Array, solid: Float64Array, width: number, wanted: number): number[] {
+  const n = lum.length;
+  const every = () => Array.from({ length: n }, (_, i) => i).sort((a, b) => lum[b]! - lum[a]!);
+  let max = 0;
+  for (let i = 0; i < n; i++) if (lum[i]! > max) max = lum[i]!;
+  if (!(max > 0)) return every();
+  const bucket = new Uint16Array(n);
+  const bucketSolid = new Float64Array(SKY_BUCKETS);
+  for (let i = 0; i < n; i++) {
+    const b = Math.min(SKY_BUCKETS - 1, Math.floor((lum[i]! / max) * SKY_BUCKETS));
+    bucket[i] = b;
+    bucketSolid[b] = bucketSolid[b]! + solid[(i - (i % width)) / width]!;
+  }
+  let low = SKY_BUCKETS - 1;
+  let held = bucketSolid[low]!;
+  while (low > 0 && !(held >= wanted)) {
+    low -= 1;
+    held += bucketSolid[low]!;
+  }
+  const few: number[] = [];
+  for (let i = 0; i < n; i++) if (bucket[i]! >= low) few.push(i);
+  few.sort((a, b) => lum[b]! - lum[a]!);
+  let taken = 0;
+  for (const i of few) {
+    if (taken >= wanted || !(lum[i]! > 0)) return few;
+    taken += solid[(i - (i % width)) / width]!;
+  }
+  // Holding the share after the last of them, the loop stops at the first pixel left out, which it never reads
+  return taken >= wanted || few.length === n ? few : every();
+}
+
 /**
  * craft-light-two (DECIDED-BY-LEAD: every light keeps a source the scene has): where the craft's sky is brightest, for
  * the rim. The light-weighted mean direction of the sky's brightest pixels, the top `share` of the sphere by solid
@@ -225,8 +269,8 @@ export function brightestSkyDirection(px: ArrayLike<number>, width: number, heig
   const solid = new Float64Array(height);
   for (let y = 0; y < height; y++) solid[y] = Math.cos(Math.PI / 2 - ((y + 0.5) / height) * Math.PI) * (Math.PI / height) * ((2 * Math.PI) / width);
   for (let i = 0; i < n; i++) lum[i] = 0.2126 * linearOfCode(px[4 * i]!) + 0.7152 * linearOfCode(px[4 * i + 1]!) + 0.0722 * linearOfCode(px[4 * i + 2]!);
-  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => lum[b]! - lum[a]!);
   const wanted = share * 4 * Math.PI;
+  const order = brightestFirst(lum, solid, width, wanted);
   let taken = 0;
   const sum: [number, number, number] = [0, 0, 0];
   const rgb: [number, number, number] = [0, 0, 0];
