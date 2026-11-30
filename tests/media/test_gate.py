@@ -23,7 +23,7 @@ from hypothesis import strategies as st
 from scipy import ndimage
 
 from services.contracts import media as contracts
-from services.media import gate, noise, stars
+from services.media import encode, gate, noise, stars, temporal, tone
 from services.science.detector import _build_gaussian_psf_kernel, detect_point_sources
 
 
@@ -693,8 +693,6 @@ def many_tile_scene(seed: int) -> tuple[np.ndarray, np.ndarray, gate.Kept]:
 
 
 def still_codes():
-    from services.media import encode, tone
-
     transfer = encode.StillTransfer.of("srgb", None)
 
     def to_codes(light: np.ndarray) -> np.ndarray:
@@ -842,8 +840,6 @@ def test_kept_samples_on_uint16_codes_holds_at_most_five_and_a_half_float_frames
 def test_dissolve_holds_at_most_seven_frames_beyond_its_inputs() -> None:
     # Whole-frame float64 stored codes and blends held 9.95 frames here across three passes; uint16 stored codes let go
     # after confirmation and channel-by-channel blends hold 5.83
-    from services.media import encode, tone
-
     rng = np.random.default_rng(44)
     linear = 0.01 + 0.00002 * rng.standard_normal((400, 500, 3))
     working = linear.copy()
@@ -1628,8 +1624,6 @@ FAINT_PEAK = 4.0
 def clip_window(offsets: list[tuple[float, float]], draw, seed: int, sigma: float = CLIP_SIGMA):
     """Seven luma frames of one scene, frame k seen at `offsets[k]` (dy, dx), with noise: `draw(k, offset)` is frame
     k's light without noise, in codes. The window registers each neighbour by its true shift."""
-    from services.media import temporal
-
     rng = np.random.default_rng(seed)
     shape = (CLIP_PX, CLIP_PX)
     frames = [CLIP_SKY + draw(k, o) + rng.normal(0.0, sigma, shape) for k, o in enumerate(offsets)]
@@ -1747,8 +1741,6 @@ def test_p_rst_24_a_patch_on_one_sensor_place_is_no_star_where_no_neighbours_blo
     # guard-one-places-one: in the job scene's draws a bright fixed patch kept its 128 px block from holding for every
     # neighbour (31 of 100 at the faint star's peak 0.005), and there J_k and U_k were both frame k alone, so guard 2
     # read nothing and the patch was kept as a star. Guard 2 compares the frames wherever they overlap
-    from services.media import temporal
-
     offsets = panning()
     fixed, moving = (100.2, 90.6), (60.4, 130.3)
     draw = lambda k, o: at_sensor(*fixed, 25.0)(k, o) + at_scene(*moving, 25.0)(k, o)
@@ -1767,8 +1759,6 @@ def test_p_rst_24_a_patch_on_one_sensor_place_is_no_star_where_no_neighbours_blo
 
 
 def test_guard_2_leaves_a_codec_copy_out_of_its_means_so_a_star_in_a_block_every_neighbour_repeated_stays_a_star() -> None:
-    from services.media import temporal
-
     offsets = panning()
     x, y = 96.3, 95.7
     frames, window = clip_window(offsets, at_scene(x, y, 25.0), 7)
@@ -1806,8 +1796,6 @@ def test_where_the_scene_moves_less_than_the_guards_distance_the_frames_own_pixe
 
 
 def test_a_frame_with_no_registered_neighbour_has_nothing_together() -> None:
-    from services.media import temporal
-
     frames = [np.full((CLIP_PX, CLIP_PX), CLIP_SKY)] * 7
     assert gate.Together.of(frames, frames, CENTRE, temporal.Window((), (), 0.0)) is None
     found = gate.clip_stars(frames[CENTRE], 255.0, None)
@@ -1888,8 +1876,6 @@ def test_a_clip_whose_one_fault_is_a_frames_star_flux_is_refused_by_its_record()
 
 
 def test_guard_one_reads_a_frame_that_gives_only_part_of_an_annulus_against_the_frames_together_sky() -> None:
-    from services.media import temporal
-
     offsets = panning()
     # Neighbour +1 sees frame k's own view: no shift, so its samples are its own
     offsets[CENTRE + 1] = offsets[CENTRE]
