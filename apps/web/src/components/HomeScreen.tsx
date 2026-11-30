@@ -185,8 +185,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <>
-    {!pageOpen && (
-    <div className="home-screen" data-testid="home-screen" data-hud-interactive="true" ref={home}>
+    {/* credits-no-black-one (LEAD ANSWER 30 Nov 05:02, on MOTION's walk): the home stays beneath a page that stands in its
+        place, inert and hidden from assistive technology, so the page frames in over the Milky Way and leaves over it
+        whole, never over black (0.1 to 0.2 s of black on the laptop before it opened, a dip to luma 2.7 as it left) */}
+    <div className="home-screen" data-testid="home-screen" data-hud-interactive="true" ref={home} inert={pageOpen} aria-hidden={pageOpen || undefined}>
       <div className="home-sky" style={homeBackdropStyle()} aria-hidden="true" />
       <div className="home-shade" style={homeShadeStyle()} aria-hidden="true" />
       <div className="home-top">
@@ -261,7 +263,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       )}
     </div>
-    )}
     {creditsPage}
     {phoneCodePage}
     </>

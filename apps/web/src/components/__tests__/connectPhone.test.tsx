@@ -126,7 +126,7 @@ describe('the home: Connect phone, before Credits, only with an address', () => 
     const page = q('[data-testid="connect-phone-page"]')!;
     expect(page.className).toBe('credits-page');
     expect(page.tagName).toBe('SECTION');
-    expect(q('[data-testid="home-screen"]')).toBeNull();
+    expect(q('[data-testid="home-screen"]')!.hasAttribute('inert')).toBe(true);
     expect(page.querySelector('button')!.getAttribute('aria-label')).toBe('Back');
     const title = page.querySelector('h1')!;
     expect([title.className, title.textContent]).toEqual(['credits-title', 'Connect phone']);
@@ -188,7 +188,7 @@ describe('the home: Connect phone, before Credits, only with an address', () => 
     key('a');
     key('Escape', true);
     expect(q('[data-testid="connect-phone-page"]')!.className).toBe('credits-page');
-    expect(q('[data-testid="home-screen"]')).toBeNull();
+    expect(q('[data-testid="home-screen"]')!.hasAttribute('inert')).toBe(true);
     key('Escape');
     expect(q('[data-testid="connect-phone-page"]')!.className).toBe('credits-page is-leaving');
     expect(q('[data-testid="home-screen"]')).not.toBeNull();

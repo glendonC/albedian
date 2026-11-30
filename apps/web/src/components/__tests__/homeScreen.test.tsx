@@ -175,7 +175,8 @@ describe('HomeScreen: the approved home, word for word', () => {
     try {
       renderHome();
       act(() => (q('button.look-second') as HTMLButtonElement).click());
-      expect(q(HOME_SCREEN)).toBeNull();
+      // credits-no-black-one: the home stays beneath the page, inert and hidden from assistive technology
+      expect(q(HOME_SCREEN)!.hasAttribute('inert')).toBe(true);
       const page = q('[data-testid="credits-page"]');
       expect(page).not.toBeNull();
       act(() => buttonNamed('Back')!.click());

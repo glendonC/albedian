@@ -204,7 +204,8 @@ describe('a photo dragged onto the home', () => {
     const onFileChosen = vi.fn();
     renderHome({ onFileChosen });
     act(() => (q('button.look-second') as HTMLButtonElement).click());
-    expect(q(HOME_SCREEN)).toBeNull();
+    // credits-no-black-one: the home stays beneath the page, inert
+    expect(q(HOME_SCREEN)!.hasAttribute('inert')).toBe(true);
     expect(drag('dragenter', withFiles(photo())).defaultPrevented).toBe(false);
     expect(q(DROP)).toBeNull();
     expect(drag('drop', withFiles(photo())).defaultPrevented).toBe(false);
