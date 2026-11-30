@@ -105,15 +105,17 @@ function flightRefusalExplanation(finding: CelestialFinding, kind: FlightRefusal
  * (predflight-noplace-words-one, UIUX-predflight-READY.md item 6c, the lead's 08:49 line): on a recording whose solve says
  * it has no recorded place, capture time or neither (the predicted sky's own warning, NO_PREDICTION_WARNINGS), C38's
  * sentence for the missing one, with the reason the contract pairs it with, as the parser refuses a body on such a
- * recording; else the words for a sky not worked out.
+ * recording; else the words for a sky not worked out. A camera time with no zone and a place (NO_ZONE) maps to no C38
+ * kind (UIUX-enginewords-READY.md section 10, RULED 13:38 on 30 Nov), so it takes those words too.
  */
 function noFlightSourceRefusal(session: ObservationSession, base: ObservationSession, requestId: string, finding: CelestialFinding) {
   const warnings = base.observationSolution?.warnings ?? [];
   const missing = warnings.find((w): w is keyof typeof NO_PREDICTION_WARNINGS => Object.hasOwn(NO_PREDICTION_WARNINGS, w));
-  if (missing !== undefined) {
+  const kind = missing === undefined ? undefined : NO_PREDICTION_WARNINGS[missing];
+  if (kind !== undefined && kind !== 'sky_not_worked_out') {
     const name = KNOWN_FINDING_NAMES.get(finding.id)?.shown ?? finding.catalogRef?.commonName ?? finding.title;
     const media = base.sourceAsset?.mediaKind === 'video' ? 'video' : 'photo';
-    return rejectAction(session, requestId, 'ambiguous_target', refusalSentence({ kind: NO_PREDICTION_WARNINGS[missing], said: name.toLowerCase(), name }, media), []);
+    return rejectAction(session, requestId, 'ambiguous_target', refusalSentence({ kind, said: name.toLowerCase(), name }, media), []);
   }
   return rejectAction(session, requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
 }

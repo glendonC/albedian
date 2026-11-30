@@ -42,6 +42,7 @@ from services.science.predicted_sky import (
     NO_PLACE,
     NO_TIME,
     NO_TIME_OR_PLACE,
+    NO_ZONE,
     NO_ZONE_OR_PLACE,
     OUT_OF_RANGE,
     PREDICTED_BODIES,
@@ -605,23 +606,28 @@ def test_the_reasons_name_what_is_missing_in_plain_words() -> None:
     assert NO_PLACE == "The file gives no place, so no sky can be predicted for it."
     assert NO_TIME_OR_PLACE == "The file gives no capture time or place, so no sky can be predicted for it."
     assert NO_ZONE_OR_PLACE == "The file gives the camera's time but no time zone or place, so no sky can be predicted for it."
+    # Section 10 (RULED 13:05 on 30 Nov, zone-with-place-one)
+    assert NO_ZONE == "The file gives the camera's time but no time zone, so no sky can be predicted for it."
     assert OUT_OF_RANGE == (
         "The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be "
         "predicted for it.")
 
 
 @pytest.mark.parametrize(("zoneless", "place", "reason"), [
-    (True, None, "zone_or_place"), (False, None, "time_or_place"), (True, {"latDeg": 30.0, "lonDeg": -40.0}, "time")])
-def test_a_camera_time_with_no_zone_and_no_place_is_named_as_such(zoneless: bool, place: Any, reason: str) -> None:
-    """A file whose camera time has no time zone and that gives no place: its reason says the camera's time is there
-    but no zone or place; with a place, or with no camera time at all, the reasons stay as they were."""
+    (True, None, "zone_or_place"), (False, None, "time_or_place"), (True, {"latDeg": 30.0, "lonDeg": -40.0}, "zone"),
+    (False, {"latDeg": 30.0, "lonDeg": -40.0}, "time")])
+def test_a_camera_time_with_no_zone_is_named_as_such_with_or_without_a_place(zoneless: bool, place: Any, reason: str) -> None:
+    """A file whose camera time has no time zone: its reason says the camera's time is there but no zone, or no zone
+    or place when it gives none (section 2); with a place that did not settle the zone, no zone (section 10, where
+    "gives no capture time" was said, untrue of it). With no camera time at all, the reasons stay as they were."""
     solution = _build_unresolved_solution(
         [], "sol_synthetic", ASSET_ID, SHA, 0.0, None, None, None, "No detections.", "Pixel position only.",
         triangle_solver_identity(get_catalog_stars()),
     )
     asset = {"id": ASSET_ID, **({} if place is None else {"observerLocation": place})}
     out = complete_sky(solution, asset, zoneless_time=zoneless)
-    assert out.warnings[-1] == {"zone_or_place": NO_ZONE_OR_PLACE, "time_or_place": NO_TIME_OR_PLACE, "time": NO_TIME}[reason]
+    assert out.warnings[-1] == {"zone_or_place": NO_ZONE_OR_PLACE, "time_or_place": NO_TIME_OR_PLACE, "zone": NO_ZONE,
+                                "time": NO_TIME}[reason]
     assert not any(f.evidence_class == "predicted" for f in out.findings)
 
 
@@ -631,6 +637,8 @@ def test_the_job_reads_a_camera_time_with_no_zone_from_the_uploads_hint() -> Non
     assert not zoneless_camera_time({"hints": {"captureTime": {**zoneless, "utcOffsetMinutes": 120,
                                                                 "utc": "2031-05-02T03:42:18Z"}}})
     assert not zoneless_camera_time({"hints": {"captureTime": {**zoneless, "marks": "file_written"}}})
+    # An offset the file gives that could not be applied (the instant past the calendar's end) is a time zone given
+    assert not zoneless_camera_time({"hints": {"captureTime": {**zoneless, "offsetNotApplied": "instant_outside_the_calendar"}}})
     assert not zoneless_camera_time({"hints": {}}) and not zoneless_camera_time({})
 
 

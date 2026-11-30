@@ -459,8 +459,10 @@ def test_a_body_with_no_place_to_predict_from_is_refused_in_the_solves_own_words
     no place and no time clauses follow the solve's word for word, and neither takes C38n's shorter words, which an
     answer's spoken sentence has room for. Since UIUX's words of 30 Nov the solve says them in new words; each map keeps
     the earlier wording for solves stored before, and a camera time with no zone or place takes the no place refusal,
-    the one still true of such a file (LEAD ANSWER 05:40, 30 Nov)."""
-    from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE_OR_PLACE
+    the one still true of such a file (LEAD ANSWER 05:40, 30 Nov). A camera time with no zone and a place has a time and a
+    place, so no C38 kind is true of it: it takes the existing kind for a sky not worked out, read only where the sky was
+    not (UIUX-enginewords-READY.md section 10, RULED 13:05 and 13:38 on 30 Nov)."""
+    from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE, NO_ZONE_OR_PLACE
 
     earlier = {
         "The file has no recorded place, so no sky can be predicted for it.": "no_place_to_predict",
@@ -470,7 +472,8 @@ def test_a_body_with_no_place_to_predict_from_is_refused_in_the_solves_own_words
     }
     assert voice.NO_PREDICTION_WARNINGS == {
         **earlier, NO_PLACE: "no_place_to_predict", NO_TIME: "no_time_to_predict",
-        NO_TIME_OR_PLACE: "no_time_or_place_to_predict", NO_ZONE_OR_PLACE: "no_place_to_predict"}
+        NO_TIME_OR_PLACE: "no_time_or_place_to_predict", NO_ZONE_OR_PLACE: "no_place_to_predict",
+        NO_ZONE: "sky_not_worked_out"}
     assert voice.build_voice_samples()["noPredictionWarnings"] == voice.NO_PREDICTION_WARNINGS
     for kind in NO_PREDICTION_KINDS:
         assert voice.REFUSAL_KINDS[kind] == {

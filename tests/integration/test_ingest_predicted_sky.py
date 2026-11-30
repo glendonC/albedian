@@ -55,7 +55,7 @@ from services.science.catalog import get_catalog_stars
 from services.science.camera_profiles import META_RAY_BAN_DISPLAY_MODEL
 from services.science.detector import NOISE_LIMIT_WORDS
 from services.science.pose_estimate import MOON_NOT_UP, NO_FRAMES, NO_PROFILE
-from services.science.predicted_sky import NO_PLACE, NO_TIME, OUT_OF_RANGE, frame_moment, sky_phase
+from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_ZONE, OUT_OF_RANGE, frame_moment, sky_phase
 from services.science.solver import render_synthetic_starfield, triangle_solver_identity
 
 FFMPEG = shutil.which("ffmpeg")
@@ -232,8 +232,9 @@ def test_a_search_stopped_at_its_time_limit_still_shows_the_predicted_sky(
     [
         ({"place": False}, NO_PLACE, True),
         ({"time": None}, NO_TIME, False),
-        # An EXIF time without its UTC offset is not a capture time (REQ-SKY-2.2)
-        ({"offset": None}, NO_TIME, False),
+        # An EXIF time without its UTC offset is not a capture time (REQ-SKY-2.2); with the place this file gives, said as
+        # the camera's time with no time zone (UIUX-enginewords-READY.md section 10, zone-with-place-one)
+        ({"offset": None}, NO_ZONE, False),
         ({"time": "2051:01:01 00:00:00"}, OUT_OF_RANGE, True),
     ],
 )

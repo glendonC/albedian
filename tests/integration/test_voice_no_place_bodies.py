@@ -16,7 +16,7 @@ import pytest
 
 from services.contracts import voice as contract
 from services.science import predicted_sky
-from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE
+from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE
 from services.voice import answers, claude, intent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,6 +52,8 @@ def test_a_question_about_a_body_says_the_file_gives_nothing_to_predict_it_from(
 
 def test_the_sentence_is_the_app_parsers_refusal_of_a_command_about_the_same_body() -> None:
     for warning, kind in contract.NO_PREDICTION_WARNINGS.items():
+        if kind == "sky_not_worked_out":
+            continue  # no C38 kind: the zone key's own tests below
         for noun, media in (("photo", "photo"), ("clip", "video")):
             answer = answers.answer_question("where is the moon?", without_prediction(warning), None, noun=noun)
             refusal = {"kind": kind, "said": "moon", "name": "the Moon"}
@@ -235,3 +237,27 @@ def test_the_app_parsers_phase_phrases_are_the_routes() -> None:
 def test_a_body_other_than_the_moon_asked_its_phase_keeps_its_refusal() -> None:
     answer = answers.answer_question("what phase is mars?", unresolved(NO_TIME), None)
     assert answer["reason"] == "outside_the_data", answer
+
+
+# UIUX-enginewords-READY.md section 10 (RULED at the lead's lines stamped 13:05 and 13:38 on 30 Nov, zone-with-place-one):
+# a camera time with no time zone and a place that did not settle one has a time and a place, so no C38 kind is true of
+# it. Its key maps to the existing kind for a sky not worked out, read only where the sky was not: on a worked out sky
+# a body is not found in it, as in a file with a place; on one not worked out, the sky not worked out.
+@pytest.mark.parametrize("question", ["where is the moon?", "how far is Mars?", "where is the sun?"])
+def test_a_camera_time_with_no_zone_and_a_place_says_the_body_is_not_found_on_a_worked_out_sky(question: str) -> None:
+    assert contract.NO_PREDICTION_WARNINGS[NO_ZONE] == "sky_not_worked_out"
+    answer = answers.answer_question(question, without_prediction(NO_ZONE), None)
+    contract.VOICE_ANSWER.validate_python(answer)
+    assert answer["reason"] == "not_found_in_this_sky", answer
+    assert answer["sentence"].startswith("No finding in this photo is named "), answer
+
+
+@pytest.mark.parametrize("question", ["where is the moon?", "how far is Mars?", "how far is Vega?", *PHASE_QUESTIONS])
+def test_a_camera_time_with_no_zone_and_a_place_keeps_the_sky_not_worked_out(question: str) -> None:
+    for solution in (unresolved(NO_ZONE), {**unresolved(NO_ZONE), "observedAtUTC": None}):
+        answer = answers.answer_question(question, solution, None)
+        if answer["status"] == "answered":
+            # The phase from a capture time the stored solve still holds (the fixture's), as for any reason
+            assert question in PHASE_QUESTIONS and isinstance(solution.get("observedAtUTC"), str), answer
+            continue
+        assert (answer["reason"], answer["sentence"]) == ("photo_not_solved", NOT_WORKED_OUT.format(noun="photo")), answer

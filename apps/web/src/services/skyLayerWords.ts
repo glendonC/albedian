@@ -82,6 +82,8 @@ function openPredictedSkySentence(kind: 'photo' | 'clip'): string {
  */
 export const NO_SKY_REASONS = {
   cameraTimeNoZoneOrPlace: "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+  // Section 10 (RULED 13:05 on 30 Nov, zone-with-place-one): a camera time with no zone and a place that did not settle one
+  cameraTimeNoZone: "The file gives the camera's time but no time zone, so no sky can be predicted for it.",
   noTimeOrPlace: 'The file gives no capture time or place, so no sky can be predicted for it.',
   noPlace: 'The file gives no place, so no sky can be predicted for it.',
   noTime: 'The file gives no capture time, so no sky can be predicted for it.',

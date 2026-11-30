@@ -125,7 +125,10 @@ export const RefusalKindSchema = z.enum(Object.keys(REFUSAL_KINDS) as [RefusalKi
  * (UIUX-enginewords-READY.md section 2); neither is said in C38n's shorter words (13:31), so the sentence fits an
  * answer's. Each reason is here in both wordings, the earlier kept for solves stored before. A camera time with no
  * time zone and no place (NO_ZONE_OR_PLACE) takes the no place refusal, the one whose sentence stays true of such a
- * file: the no time ones would say the file has no time (LEAD ANSWER 05:40, 30 Nov).
+ * file: the no time ones would say the file has no time (LEAD ANSWER 05:40, 30 Nov). A camera time with no time zone
+ * and a place that does not settle one (NO_ZONE) has a time and a place, so no C38 kind is true of it: it maps to
+ * sky_not_worked_out, read only where the sky was not worked out; on a sky that was, a body the predicted sky would
+ * place takes not_in_this_sky (UIUX-enginewords-READY.md section 10, RULED 13:05 and 13:38 on 30 Nov).
  */
 export const NO_PREDICTION_WARNINGS = {
   'The file has no recorded place, so no sky can be predicted for it.': 'no_place_to_predict',
@@ -135,6 +138,7 @@ export const NO_PREDICTION_WARNINGS = {
   'The file gives no capture time, so no sky can be predicted for it.': 'no_time_to_predict',
   'The file gives no capture time or place, so no sky can be predicted for it.': 'no_time_or_place_to_predict',
   "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.": 'no_place_to_predict',
+  "The file gives the camera's time but no time zone, so no sky can be predicted for it.": 'sky_not_worked_out',
 } as const satisfies Record<string, RefusalKind>;
 /** [proposed] What a refusal quotes back: at most six words and 80 characters with " ..." (services/voice/names.py
  * MAX_QUOTED_*), so 80 astral characters and the cut mark fit. Counted in UTF-16 code units. */

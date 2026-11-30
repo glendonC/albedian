@@ -824,7 +824,8 @@
     "The file gives no place, so no sky can be predicted for it.": "no_place_to_predict",
     "The file gives no capture time, so no sky can be predicted for it.": "no_time_to_predict",
     "The file gives no capture time or place, so no sky can be predicted for it.": "no_time_or_place_to_predict",
-    "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.": "no_place_to_predict"
+    "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.": "no_place_to_predict",
+    "The file gives the camera's time but no time zone, so no sky can be predicted for it.": "sky_not_worked_out"
   },
   "valid": {
     "AlbedianAction": [

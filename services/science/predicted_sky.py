@@ -155,6 +155,11 @@ NO_PLACE = "The file gives no place, so no sky can be predicted for it."
 NO_TIME_OR_PLACE = "The file gives no capture time or place, so no sky can be predicted for it."
 # A camera time with no time zone and no place: the time cannot be placed in UTC without one or the other
 NO_ZONE_OR_PLACE = "The file gives the camera's time but no time zone or place, so no sky can be predicted for it."
+# A camera time with no time zone and a place that does not settle one (no GPS time stamp, a stamp more than
+# 300 s from the camera's time, GPS_TIME_STAMP_LEFTOVER_LIMIT_SEC, or a place with two offsets then; services/ingest/
+# metadata.py): true with or without the place, so it does not name it (UIUX-enginewords-READY.md section 10, RULED at
+# the lead's line stamped 13:05 on 30 Nov, zone-with-place-one); NO_TIME's "gives no capture time" is untrue of it
+NO_ZONE = "The file gives the camera's time but no time zone, so no sky can be predicted for it."
 OUT_OF_RANGE = (
     "The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be predicted "
     "for it."
@@ -1289,8 +1294,8 @@ def complete_sky(
 
     - No recorded `capturedAtUTC`, no `observerLocation`, or a frame moment outside 1800 to 2050: the solver's
       solution with one more warning saying which. No other time or place stands in. `zoneless_time` says the file
-      gives the camera's own time with no time zone (the upload's capture time hint), which, with no place either,
-      the warning names (NO_ZONE_OR_PLACE).
+      gives the camera's own time with no time zone (the upload's capture time hint), which the warning names, with
+      no place (NO_ZONE_OR_PLACE) or with one that did not settle the zone (NO_ZONE).
     - Calibrated: status, WCS, quality and every finding stay; the deep-sky objects inside the frame that its keep
       rules hold for are added through the verified WCS (`predict_deep_sky_findings`), then the predicted objects not
       already catalog_matched (same catalog id) or already present (same finding id).
@@ -1329,8 +1334,10 @@ def complete_sky(
     if not has_time or place is None:
         if not has_time and place is None:
             reason = NO_ZONE_OR_PLACE if zoneless_time else NO_TIME_OR_PLACE
+        elif not has_time:
+            reason = NO_ZONE if zoneless_time else NO_TIME
         else:
-            reason = NO_TIME if not has_time else NO_PLACE
+            reason = NO_PLACE
         return replace(solution, warnings=[*solution.warnings, reason])
     try:
         # The frame's own moment is judged (a recording that starts at 1799's last second has its frames in 1800); one

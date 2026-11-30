@@ -956,8 +956,11 @@ function whatIsNotHeld(
   const missing = said.absent[0];
   if (missing) {
     // A body the predicted sky places, in a file that gives nothing to predict it from, in the solve's own words
-    // (C38), and that first in a sky not worked out too, since no solve could place it (C38u)
-    const lasting = Object.hasOwn(PREDICTED_BODY_NAMES, missing.spoken) ? noPredictionKind(session) : undefined;
+    // (C38), and that first in a sky not worked out too, since no solve could place it (C38u). A camera time with no
+    // zone and a place (NO_ZONE) is no C38 kind: where the sky was not worked out it is said as such, below, and on a
+    // sky that was, the body takes not_in_this_sky (UIUX-enginewords-READY.md section 10, RULED 13:38 on 30 Nov)
+    const told = Object.hasOwn(PREDICTED_BODY_NAMES, missing.spoken) ? noPredictionKind(session) : undefined;
+    const lasting = told === 'sky_not_worked_out' ? undefined : told;
     // Only a sky that was worked out can lack a name: of any other, all that is known is that nothing is placed
     // yet. The reason is the unresolved sky where the view marks it so, else the one a missing name always had
     if (!lasting && !skyWasWorkedOut(context, session)) {

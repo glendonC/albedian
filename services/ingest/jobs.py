@@ -1359,9 +1359,12 @@ class SolveContext:
 
 def zoneless_camera_time(upload: Mapping[str, Any]) -> bool:
     """Whether the stored upload's capture time hint is the camera's recorded time with no time zone: a local time
-    and no UTC instant (services/contracts/ingest.py CaptureTimeHint), so the asset holds no capturedAtUTC."""
+    and no UTC instant (services/contracts/ingest.py CaptureTimeHint), so the asset holds no capturedAtUTC. A time
+    whose file gives an offset that could not be applied (`offsetNotApplied`: the instant would lie outside the
+    calendar) is not one: the file gives a time zone (zone-with-place-one)."""
     hint = (upload.get("hints") or {}).get("captureTime") or {}
-    return hint.get("marks") == "recorded" and bool(hint.get("localDateTime")) and hint.get("utc") is None
+    return (hint.get("marks") == "recorded" and bool(hint.get("localDateTime")) and hint.get("utc") is None
+            and "offsetNotApplied" not in hint)
 
 
 def solve_upload(ctx: SolveContext) -> ObservationSolution:
@@ -1832,8 +1835,10 @@ SOLVE_PRODUCER_FILES = (
 # its wait showed; a clip keeps its own (detect-once-2); 41, both solvers say a search that kept no possible match and
 # a frame with too few points of light to try one in plain words, with no count of measured points (solver-words-plain-one);
 # 42, one finding for one named object listed twice: the Eagle Nebula is marked once, as NGC 6611 (M16), not again as
-# IC 4703 (`deep_sky_catalog.second_rows_of_one_name`, deep-sky-one-name-one)
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 42, SOLVE_PRODUCER_FILES)
+# IC 4703 (`deep_sky_catalog.second_rows_of_one_name`, deep-sky-one-name-one);
+# 43, a camera time with no time zone and a place that did not settle one is said as such (`predicted_sky.NO_ZONE`), not
+# as no capture time (zone-with-place-one)
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 43, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at

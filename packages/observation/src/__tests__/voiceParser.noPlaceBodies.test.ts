@@ -51,6 +51,8 @@ describe('@albedian/observation voice parser: a body with no place to predict it
       'The file gives no capture time, so no sky can be predicted for it.',
       'The file gives no capture time or place, so no sky can be predicted for it.',
       "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+      // Section 10 (RULED 13:05 on 30 Nov): no C38 kind, read in the block below
+      "The file gives the camera's time but no time zone, so no sky can be predicted for it.",
     ];
     expect(Object.keys(NO_PREDICTION_WARNINGS).sort()).toEqual([NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, ...now].sort());
   });
@@ -177,6 +179,50 @@ describe('@albedian/observation voice parser: a body with no place to predict it
   it('keeps the sky not worked out for a body where no solve is held', () => {
     const { observationSolution: _none, ...rest } = unresolved(photo, NO_PLACE);
     expect(parse('where is the moon', rest as ObservationSession).refusal).toEqual({ kind: 'sky_not_worked_out' });
+  });
+});
+
+/**
+ * UIUX-enginewords-READY.md section 10 (RULED at the lead's lines stamped 13:05 and 13:38 on 30 Nov, zone-with-place-one):
+ * a file whose camera time has no time zone and whose place did not settle one has a time and a place, so no C38 kind
+ * is true of it. Where its stars were matched, a body the predicted sky would place is not among the findings, said
+ * as any name the sky lacks is; where they were not, the sky not worked out, as for a body with no such reason.
+ */
+describe('@albedian/observation voice parser: a camera time with no time zone and a place', () => {
+  const NO_ZONE = "The file gives the camera's time but no time zone, so no sky can be predicted for it.";
+  const clip = createSyntheticCalibratedSession();
+  const photo = asPhoto(clip);
+
+  it('maps to the existing kind for a sky not worked out, no C38 kind', () => {
+    expect(NO_PREDICTION_WARNINGS[NO_ZONE]).toBe('sky_not_worked_out');
+  });
+
+  it.each([
+    ['show me Saturn', 'saturn', 'Saturn'],
+    ['where is the moon', 'moon', 'the Moon'],
+    ['fly to the moon', 'moon', 'the Moon'],
+  ])('on a matched sky, %s is not found in it, in a clip and in a photo', (text, said, name) => {
+    for (const [session, noun] of [[clip, 'clip'], [photo, 'photo']] as const) {
+      const result = parse(text, withoutPrediction(session, NO_ZONE));
+      expect(result.action).toBeUndefined();
+      expect(result.refusal).toEqual({ kind: 'not_in_this_sky', said, name });
+      expect(result.reason).toBe('ambiguous_target');
+      expect(result.error).toBe(`${name.charAt(0).toUpperCase()}${name.slice(1)} was not found in this ${noun}'s sky.`);
+    }
+  });
+
+  it('on a sky not worked out, says so, for a body and for a star alike', () => {
+    for (const [session, noun] of [[clip, 'clip'], [photo, 'photo']] as const) {
+      const held = withoutPrediction(session, NO_ZONE);
+      const unworked = { ...held, machines: { ...held.machines, calibration: 'unresolved' as const },
+        observationSolution: { ...held.observationSolution!, status: 'unresolved', findings: [] } } as ObservationSession;
+      for (const text of ['show me Saturn', 'where is the moon', 'how far is Vega']) {
+        const result = parse(text, unworked);
+        expect(result.refusal, text).toEqual({ kind: 'sky_not_worked_out' });
+        expect(result.reason, text).toBe('unresolved_sky');
+        expect(result.error, text).toBe(`The sky in this ${noun} has not been worked out, so nothing in it can be found by name.`);
+      }
+    }
   });
 });
 

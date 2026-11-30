@@ -293,6 +293,7 @@ describe('skyLayerSentence: one plain line for each layer (REQ-SKY-6.1)', () => 
     }
     expect(NO_SKY_REASONS).toEqual({
       cameraTimeNoZoneOrPlace: "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+      cameraTimeNoZone: "The file gives the camera's time but no time zone, so no sky can be predicted for it.",
       noTimeOrPlace: 'The file gives no capture time or place, so no sky can be predicted for it.',
       noPlace: 'The file gives no place, so no sky can be predicted for it.',
       noTime: 'The file gives no capture time, so no sky can be predicted for it.',

@@ -227,13 +227,16 @@ def no_prediction_sentence(name: str, solution: dict[str, Any], noun: str = "pho
     """The sentence for a body the predicted sky would place, named `name` as the answer's targets name it ("Moon",
     "Mars"), when the stored solve says the file gives no place, no capture time or neither to predict it from (C38
     and C38n: the predicted sky's own warning, the contract's NO_PREDICTION_WARNINGS); None when either is not so. It
-    is the app parser's refusal of a command about the same body (packages/observation/src/voiceParser.ts)."""
+    is the app parser's refusal of a command about the same body (packages/observation/src/voiceParser.ts). A camera
+    time with no zone and a place (NO_ZONE) maps to no C38 kind (UIUX-enginewords-READY.md section 10, RULED 13:38 on
+    30 Nov): None, so the question takes the route's own words, a sky not worked out where it was not, and on a sky
+    that was, the body not found in it, as the parser says not_in_this_sky."""
     if name not in PREDICTED_BODY_LABELS:
         return None
     warnings = solution.get("warnings")
     kind = next((contract.NO_PREDICTION_WARNINGS[warning] for warning in warnings or []
                  if isinstance(warning, str) and warning in contract.NO_PREDICTION_WARNINGS), None)
-    if kind is None:
+    if kind is None or kind == "sky_not_worked_out":
         return None
     # The Moon and the Sun take their article in a sentence, as the app's refusals name them; a planet takes none
     shown = f"the {name}" if name in ("Moon", "Sun") else name

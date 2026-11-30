@@ -114,11 +114,20 @@ describe('@albedian/observation: the flight rule in space.enter and space.viewpo
     const session = withFindings(base, [zosma(base)]);
     const media = session.sourceAsset?.mediaKind === 'video' ? 'video' : 'photo';
     for (const [warning, kind] of Object.entries(NO_PREDICTION_WARNINGS)) {
+      if (kind === 'sky_not_worked_out') continue;
       const told = { ...session, observationSolution: { ...session.observationSolution!, warnings: [...(session.observationSolution!.warnings ?? []), warning] } } as ObservationSession;
       for (const result of [enter(told, ZOSMA_ID), viewpoint(told, ZOSMA_ID)]) {
         expect(result.outcome).toMatchObject({ status: 'rejected', reason: 'ambiguous_target', explanation: refusalSentence({ kind, said: 'zosma', name: 'Zosma' }, media) });
         expect(result.session.spatialView.mode).toBe(session.spatialView.mode);
       }
+    }
+    // A camera time with no zone and a place has a time and a place: no C38 kind, so the words for a sky not worked out
+    // (UIUX-enginewords-READY.md section 10, RULED 13:05 and 13:38 on 30 Nov, zone-with-place-one)
+    const zone = "The file gives the camera's time but no time zone, so no sky can be predicted for it.";
+    const told = { ...session, observationSolution: { ...session.observationSolution!, warnings: [...(session.observationSolution!.warnings ?? []), zone] } } as ObservationSession;
+    const noun = media === 'video' ? 'clip' : 'photo';
+    for (const result of [enter(told, ZOSMA_ID), viewpoint(told, ZOSMA_ID)]) {
+      expect(result.outcome).toMatchObject({ status: 'rejected', reason: 'unresolved_sky', explanation: `The sky in this ${noun} has not been worked out, so nothing in it can be flown to.` });
     }
   });
 

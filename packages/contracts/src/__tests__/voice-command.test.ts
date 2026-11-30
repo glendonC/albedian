@@ -277,7 +277,9 @@ describe('@albedian/contracts: typed refusals', () => {
   it("says a body the predicted sky places has no place to predict from in the solve's own words (C38)", () => {
     // The solve's three reasons for predicting nothing, each with the refusal said for a body it would place
     expect(fixture.noPredictionWarnings).toEqual(NO_PREDICTION_WARNINGS);
-    expect([...new Set(Object.values(NO_PREDICTION_WARNINGS))].sort()).toEqual(['no_place_to_predict', 'no_time_or_place_to_predict', 'no_time_to_predict']);
+    expect([...new Set(Object.values(NO_PREDICTION_WARNINGS))].sort()).toEqual([
+      'no_place_to_predict', 'no_time_or_place_to_predict', 'no_time_to_predict', 'sky_not_worked_out',
+    ]);
     // UIUX's words of 30 Nov beside the earlier ones; a camera time with no zone or place takes the no place refusal,
     // the one still true of such a file (LEAD ANSWER 05:40, 30 Nov)
     expect(NO_PREDICTION_WARNINGS['The file gives no place, so no sky can be predicted for it.']).toBe('no_place_to_predict');
@@ -286,7 +288,13 @@ describe('@albedian/contracts: typed refusals', () => {
     expect(NO_PREDICTION_WARNINGS["The file gives the camera's time but no time zone or place, so no sky can be predicted for it."]).toBe(
       'no_place_to_predict'
     );
+    // A camera time with no zone and a place has a time and a place, so no C38 kind is true of it: the existing kind for
+    // a sky not worked out, read only where the sky was not (UIUX-enginewords-READY.md section 10, RULED 13:05, 13:38)
+    expect(NO_PREDICTION_WARNINGS["The file gives the camera's time but no time zone, so no sky can be predicted for it."]).toBe(
+      'sky_not_worked_out'
+    );
     for (const kind of Object.values(NO_PREDICTION_WARNINGS)) {
+      if (kind === 'sky_not_worked_out') continue;
       expect(REFUSAL_KINDS[kind]).toEqual({ reasons: ['ambiguous_target'], said: true, name: true, catalogRow: false, backend: false });
     }
     const moon = { said: 'moon', name: 'the Moon' };
@@ -306,7 +314,7 @@ describe('@albedian/contracts: typed refusals', () => {
     // The earlier wording's no place and no time clauses follow the solve's reason word for word; voice's own sentences
     // were not reworded with the solve's (UIUX's note of 30 Nov does not cover them)
     for (const [warning, kind] of Object.entries(NO_PREDICTION_WARNINGS)) {
-      if (kind === 'no_time_or_place_to_predict' || !warning.includes(' has no recorded ')) continue;
+      if (kind === 'no_time_or_place_to_predict' || kind === 'sky_not_worked_out' || !warning.includes(' has no recorded ')) continue;
       const clause = /^The file (.+), so no sky can be predicted for it\.$/.exec(warning)?.[1];
       expect(clause, warning).toBeDefined();
       expect(refusalSentence({ kind, said: 'saturn', name: 'Saturn' }, 'photo')).toBe(`This photo ${clause}, so the app cannot predict where Saturn is.`);

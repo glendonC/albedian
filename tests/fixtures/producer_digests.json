@@ -34,7 +34,7 @@
   "digest": "9909e42fbeba7f8a09cb76d6471e65b7050d77758d0c2977666691460744feae"
  },
  "albedian.solve_chain": {
-  "revision": 42,
+  "revision": 43,
   "files": [
    "services/ingest/jobs.py",
    "services/science/detector.py",
@@ -82,6 +82,6 @@
    "services/science/sun_pose.py",
    "services/science/anet_stage.py"
   ],
-  "digest": "3b695973a6f2a1e33641c2d0a658563af711bab96c06f79cb1cea0c7c572ca75"
+  "digest": "c2172c59c36d30b9963cd43f6c25c5297c775eae2572bb10863fd0d270696876"
  }
 }
