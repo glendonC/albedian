@@ -11,6 +11,7 @@ import { RECORDING } from '../../audio/music/directions.js';
 import {
   CHANGES,
   CREDIT_ROWS,
+  LICENCE_PAGE,
   PROVENANCE_RECORD_URLS,
   SOURCE_ROW,
   creditRows,
@@ -97,8 +98,10 @@ describe('creditRows: rows by what a person sees, every source credited from the
       const block = rowNamed(SOURCE_ROW[source.id]!)?.blocks.find((b) => b.credits[0] === source.credit);
       // Once by its name where its sources give it one page; where they give it several, once per page with the titles
       // of the sources whose page it is in brackets (UIUX-creditlinks-READY.md L3)
+      // Linked by the licence's page where the Credits rows keep one for its text file (credits-links-two)
+      const href = LICENCE_PAGE[source.license.url] ?? source.license.url;
       const licence = block?.licences.find(
-        (l) => l.href === source.license.url && (l.name === source.license.name || (l.name.startsWith(`${source.license.name} (`) && l.name.includes(source.title)))
+        (l) => l.href === href && (l.name === source.license.name || (l.name.startsWith(`${source.license.name} (`) && l.name.includes(source.title)))
       );
       expect(licence, source.id).toBeDefined();
     }
@@ -383,9 +386,9 @@ describe('CreditsPage: the approved layout, and every failure named', () => {
     expect(link?.getAttribute('aria-label')).toBe('ESO/S. Brunier: the source');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.querySelector('svg.look-i')?.getAttribute('aria-hidden')).toBe('true');
-    // A block whose records hold no page of their own shows no link out, and still links its licence
+    // A block whose record holds only a query links the page the Credits rows keep for it (credits-links-two), and its licence
     const exoplanets = shown.find((r) => r.querySelector('.credits-label')?.textContent === 'Planets around other stars');
-    expect(exoplanets?.querySelector('a.credits-link')).toBeNull();
+    expect(exoplanets?.querySelector('a.credits-link')?.getAttribute('href')).toBe('https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html');
     expect(exoplanets?.querySelector('a.credits-licence')?.getAttribute('href')).toBe('https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html');
     // Its acknowledgement and its citation are drawn, word for word: its terms ask for both
     const exoplanetSource = sources.find((s) => s.id === 'nasa-exoplanet-archive-pscomppars')!;

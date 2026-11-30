@@ -230,6 +230,42 @@ function pageOf(url: string | undefined): string | null {
   return url && url.length <= 200 && !url.includes('?') ? url : null;
 }
 
+/**
+ * credits-links-two (DECIDED-BY-LEAD 21:01 on 29 Nov; FIELD's walk-credits246): a Credits link opens a source's own page
+ * and never starts a download. A record's `url` is where its bytes were fetched, for some sources the data file itself
+ * (a 466 MB TIFF, a CSV) or a query; those sources' own pages are kept here by source id, as the rows keep their rows and
+ * change lines, each read live (ASSETS' page-addresses.md: status 200, text/html, naming its source) and pinned in a
+ * test. A public repository's file takes its own file page at the record's commit or tag; the Moon's two maps take the
+ * kit's page, which names each. An optional page field on a source is parked as proposed.
+ */
+export const SOURCE_PAGE: Readonly<Record<string, string>> = {
+  'd3-celestial-constellation-lines': 'https://github.com/ofrohn/d3-celestial/blob/d2e20e104b86429d90ac8227a5b021262b45d75a/data/constellations.lines.json',
+  'd3-celestial-constellation-bounds': 'https://github.com/ofrohn/d3-celestial/blob/d2e20e104b86429d90ac8227a5b021262b45d75a/data/constellations.bounds.json',
+  'openngc-v20260501-ngc': 'https://github.com/mattiaverga/OpenNGC/blob/v20260501/database_files/NGC.csv',
+  'openngc-v20260501-addendum': 'https://github.com/mattiaverga/OpenNGC/blob/v20260501/database_files/addendum.csv',
+  'nasa-gsfc-5mkse': 'https://eclipse.gsfc.nasa.gov/SEcat5/SEcatalog.html',
+  'nasa-gsfc-5mkle': 'https://eclipse.gsfc.nasa.gov/LEcat5/LEcatalog.html',
+  'nasa-exoplanet-archive-pscomppars': 'https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html',
+  'gaia-edr3-hipparcos2-best-neighbour': 'https://cdn.gea.esac.esa.int/Gaia/gedr3/cross_match/hipparcos2_best_neighbour/',
+  'hyg-v41': 'https://github.com/astronexus/HYG-Database/blob/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv',
+  'iau-csn': 'https://www.pas.rochester.edu/~emamajek/WGSN/',
+  'hipparcos-2007-bright-3d': 'https://www.cosmos.esa.int/web/hipparcos/hipparcos-2',
+  'nasa-svs-4720-ldem-16': 'https://svs.gsfc.nasa.gov/4720/',
+  'nasa-svs-4720-lroc-color-8k': 'https://svs.gsfc.nasa.gov/4720/',
+  'natural-earth-10m-ocean': 'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-ocean/',
+  'natural-earth-10m-lakes': 'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-lakes/',
+  'noaa-etopo-2022-60s': 'https://www.ncei.noaa.gov/products/etopo-global-relief-model',
+};
+
+/**
+ * A licence whose own address is its text file, linked to its page (credits-links-two): Unicode's Terms of Use page holds
+ * the whole of the Unicode License v3 (read live). The IAU states the IAU-CSN's licence only in the list's own header,
+ * plain text the browser shows, and no IAU page states it, so that link stays as its record gives it.
+ */
+export const LICENCE_PAGE: Readonly<Record<string, string>> = {
+  'https://www.unicode.org/license.txt': 'https://www.unicode.org/copyright.html',
+};
+
 const pushOnce = <T>(list: T[], item: T, same: (a: T, b: T) => boolean = (a, b) => a === b) => {
   if (!list.some((x) => same(x, item))) list.push(item);
 };
@@ -327,7 +363,8 @@ export function creditRows(
       };
       blocks.push(block);
     }
-    named.set(block, [...(named.get(block) ?? []), { title: source.title, page: pageOf(source.url), licence: { name: source.license.name, href: source.license.url } }]);
+    const licence = { name: source.license.name, href: LICENCE_PAGE[source.license.url] ?? source.license.url };
+    named.set(block, [...(named.get(block) ?? []), { title: source.title, page: SOURCE_PAGE[source.id] ?? pageOf(source.url), licence }]);
     for (const href of notices.get(source.id) ?? []) pushOnce(block.notices, { name: 'Notice', href }, (a, b) => a.href === b.href);
     // An acknowledgement that is the credit word for word is already shown as the credit's line
     if (source.acknowledgement && !block.credits.includes(source.acknowledgement)) pushOnce(block.acknowledgements, source.acknowledgement);
