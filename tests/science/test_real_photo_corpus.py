@@ -52,6 +52,10 @@ from research.benchmarks.real_photos import corpus as rp
 from services.contracts.deep_sky import DEEP_SKY_CONSTELLATIONS
 from services.ingest.probe import ProbeError
 from services.ingest.store import Refused
+# Imported at collection: its import puts its resource-tracker filter on PYTHONWARNINGS once (REQ-JOB-9.1), so that
+# change is made before the environment guards take their baseline, and read_facts' lazy import of the upload router
+# leaves no test named for it when this file runs alone
+import services.science.bounded_worker  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC_PATH = ROOT / "docs" / "science" / "REAL_PHOTO_CORPUS.md"

@@ -40,6 +40,10 @@ from PIL.TiffImagePlugin import IFDRational
 
 from research.benchmarks.real_photos import measure, oracle, score
 from research.benchmarks.real_photos.corpus import ROOT, load_corpus
+# Imported at collection: its import puts its resource-tracker filter on PYTHONWARNINGS once (REQ-JOB-9.1), so that
+# change is made before the environment guards take their baseline, and measure's lazy imports and its first
+# BoundedWorker leave no test named for it when this file runs alone
+import services.science.bounded_worker  # noqa: F401
 
 INDEX_4119 = ".cache/astrometry-net/4100/index-4119.fits"
 LEAD_PHOTOS = (".cache/real-photos/rp-b-01/rp-b-01.jpg", ".cache/real-photos/rp-b-02/rp-b-02.jpg")
