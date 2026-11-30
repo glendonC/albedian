@@ -135,8 +135,16 @@ final class CompanionModel {
         return nil
     }
 
-    /// When the phone asked for the solve, for a step that reports no total.
-    var solveStartedAt: ContinuousClock.Instant? { solver.startedAt }
+    /// matching-row-elapsed-m: when the wait's row first showed its step in this job (`StepClock`), for the time passed
+    /// in a timed row's count place (C19 item 1; Matching, UIUX-matching-row-NOTE).
+    @ObservationIgnored private var stepClock = StepClock()
+    private(set) var rowBegan: (stage: SolveJob.Stage, at: ContinuousClock.Instant)?
+
+    private func noteRowBegan(_ state: SolveState) {
+        guard case .running(let job) = state, let row = WaitRow.current(job) else { return }
+        let at = stepClock.start(of: row.stage, jobId: job.id, now: .now)
+        if rowBegan?.stage != row.stage || rowBegan?.at != at { rowBegan = (row.stage, at) }
+    }
 
     // MARK: Moving between screens
 
@@ -588,6 +596,7 @@ final class CompanionModel {
                      each: { [weak self] state in
                          // kept-solve-retry-one: the photo is done once the laptop took the ask for its solve
                          if state.laptopTookTheAsk { self?.ledger.recordSolveTaken(sha256) }
+                         self?.noteRowBegan(state)
                          self?.watchEarlySky(state, sha256: sha256, address: address)
                      })
     }

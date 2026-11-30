@@ -75,7 +75,8 @@ struct WaitingScreen: View {
                     .atTop(Arrive.topControls, alignment: .leading).padding(.leading, CGFloat(Arrive.edge))
                 if let row = rowShown {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        let passed = model.solveStartedAt.map { Double((ContinuousClock.now - $0).components.seconds) } ?? 0
+                        // matching-row-elapsed-m: from the row's own step's first sight in this job, not from the solve's ask
+                        let passed = model.rowBegan.flatMap { $0.stage == row.stage ? Double((ContinuousClock.now - $0.at).components.seconds) : nil } ?? 0
                         // A new step is a new row: its line starts from its own count, never sliding back from the last
                         VStack(alignment: .leading, spacing: 14) {
                             StepRow(name: WaitRow.word(row.stage), count: row.count.words(secondsPassed: passed), fraction: row.count.fraction)

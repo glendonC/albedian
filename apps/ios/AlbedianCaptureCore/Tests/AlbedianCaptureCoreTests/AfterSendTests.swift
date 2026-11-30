@@ -69,9 +69,10 @@ final class AfterSendTests: XCTestCase {
                        WaitRow(stage: .decode, count: .of(done: 12, total: 36)))
         // The stage after the last, when the last is full and has not been followed yet: its name alone
         XCTAssertEqual(WaitRow.current(job(.running, [store])), WaitRow(stage: .decode, count: .none))
+        // Matching shows the time passed, never a search's count (UIUX-matching-row-NOTE)
         XCTAssertEqual(WaitRow.current(job(.running, [store, stage(.decode, .frames, 1, 1), stage(.detect, .frames, 1, 1),
                                                       stage(.solve, .candidates, 2080, 4160)])),
-                       WaitRow(stage: .solve, count: .of(done: 2080, total: 4160)))
+                       WaitRow(stage: .solve, count: .secondsPassed))
         // A total not known: the seconds passed in the count's place
         XCTAssertEqual(WaitRow.current(job(.running, [store, stage(.decode, .frames, 1, 1), stage(.detect, .frames, 0, nil)])),
                        WaitRow(stage: .detect, count: .secondsPassed))
@@ -89,6 +90,76 @@ final class AfterSendTests: XCTestCase {
         // Every stage full on a running job: nothing is being worked that the app knows of
         let all = SolveJob.Stage.allCases.map { stage($0, .steps, 1, 1) }
         XCTAssertNil(WaitRow.current(job(.running, all)))
+    }
+
+    /// matching-row-elapsed-m (UIUX-matching-row-NOTE, the lead 30 Nov 05:50): the searches Matching runs are
+    /// conditional, so no whole is known: while the solve stage is worked the row shows the time passed in the count's
+    /// place, no count and no bar, and it stays the worked row until the job reports Checking or ends; a search's count
+    /// reaching its own total does not end it, and a new search does not take the row back from Checking.
+    func testMatchingStaysTheRowWithTheTimePassedUntilCheckingIsReported() {
+        let store = stage(.store, .bytes, 2_382_523, 2_382_523)
+        let measured = [store, stage(.decode, .frames, 1, 1), stage(.detect, .frames, 1, 1)]
+        let matching = WaitRow(stage: .solve, count: .secondsPassed)
+        // Measured full and no search reported yet: Matching has begun
+        XCTAssertEqual(WaitRow.current(job(.running, measured)), matching)
+        // A search under way, a search full, a short one: Matching, the time passed, never a count
+        for (done, total) in [(1, 364), (60_720, 91_080), (91_080, 91_080), (364, 364), (0, 4160)] {
+            XCTAssertEqual(WaitRow.current(job(.running, measured + [stage(.solve, .candidates, done, total)])), matching, "\(done) of \(total)")
+        }
+        XCTAssertEqual(WaitRow.current(job(.running, measured + [stage(.solve, .candidates, 3, nil)])), matching)
+        XCTAssertNil(matching.count.fraction, "no bar")
+        // Checking reported: Checking is the row, with its own count or the time passed
+        XCTAssertEqual(WaitRow.current(job(.running, measured + [stage(.solve, .candidates, 91_080, 91_080), stage(.verify, .steps, 3, 10)])),
+                       WaitRow(stage: .verify, count: .of(done: 3, total: 10)))
+        XCTAssertEqual(WaitRow.current(job(.running, measured + [stage(.solve, .candidates, 2, 364), stage(.verify, .steps, 0, nil)])),
+                       WaitRow(stage: .verify, count: .secondsPassed), "a search's count left short once Checking is reported")
+        // Every stage full: nothing being worked, as before
+        XCTAssertNil(WaitRow.current(job(.running, measured + [stage(.solve, .candidates, 4, 4), stage(.verify, .steps, 1, 1)])))
+        // Done or stopped: no row
+        XCTAssertNil(WaitRow.current(job(.failed, measured + [stage(.solve, .candidates, 1, 364)])))
+    }
+
+    /// C19 item 1's words, as the web writes them (`elapsedWords`, apps/web/src/reveal/elapsedRows.ts).
+    func testTheTimePassedIsWrittenInSecondsThenMinutesAndSeconds() {
+        XCTAssertEqual(WaitRow.Count.secondsPassed.words(secondsPassed: 0), "0 s")
+        XCTAssertEqual(WaitRow.Count.secondsPassed.words(secondsPassed: 59.99), "59 s")
+        XCTAssertEqual(WaitRow.Count.secondsPassed.words(secondsPassed: 60), "1 min 0 s")
+        XCTAssertEqual(WaitRow.Count.secondsPassed.words(secondsPassed: 65.4), "1 min 5 s")
+        XCTAssertEqual(WaitRow.Count.secondsPassed.words(secondsPassed: 3725), "62 min 5 s")
+        XCTAssertNil(WaitRow.Count.secondsPassed.words(secondsPassed: -1))
+        XCTAssertNil(WaitRow.Count.secondsPassed.words(secondsPassed: .infinity))
+        XCTAssertNil(WaitRow.Count.secondsPassed.words(secondsPassed: .nan))
+    }
+
+    /// The time is counted from when the wait first showed the step in this job, as the web keys it by stage: once, never
+    /// reset when the row comes back or a new search starts; another job starts over.
+    func testAStepsTimeIsCountedOnceFromItsFirstSightInTheJob() {
+        let t0 = ContinuousClock.now
+        var clock = StepClock()
+        XCTAssertEqual(clock.start(of: .detect, jobId: "job_a", now: t0), t0)
+        XCTAssertEqual(clock.start(of: .solve, jobId: "job_a", now: t0 + .seconds(4)), t0 + .seconds(4))
+        XCTAssertEqual(clock.start(of: .solve, jobId: "job_a", now: t0 + .seconds(30)), t0 + .seconds(4), "a new search: the same start")
+        XCTAssertEqual(clock.start(of: .verify, jobId: "job_a", now: t0 + .seconds(41)), t0 + .seconds(41))
+        XCTAssertEqual(clock.start(of: .solve, jobId: "job_a", now: t0 + .seconds(50)), t0 + .seconds(4), "back on Matching: still its first start")
+        XCTAssertEqual(clock.start(of: .solve, jobId: "job_b", now: t0 + .seconds(60)), t0 + .seconds(60), "another job starts over")
+        XCTAssertEqual(clock.start(of: .detect, jobId: "job_b", now: t0 + .seconds(61)), t0 + .seconds(61))
+    }
+
+    /// The wait's row reads its time from that clock: the model notes each running record's row, and the screen counts
+    /// from the row's own start, no longer from when the phone asked for the solve.
+    func testTheWaitRowCountsFromItsOwnStepsStart() throws {
+        let screens = repositoryRoot.appendingPathComponent("apps/ios/AlbedianCapture/Screens")
+        func flat(_ file: String) throws -> String {
+            try SourceReader.split(String(contentsOf: screens.appendingPathComponent(file), encoding: .utf8), .swift).code.filter { !$0.isWhitespace }
+        }
+        let view = try flat("AfterSendScreens.swift")
+        XCTAssertTrue(view.contains("letpassed=model.rowBegan.flatMap{$0.stage==row.stage?Double((ContinuousClock.now-$0.at).components.seconds):nil}??0"))
+        XCTAssertFalse(view.contains("solveStartedAt"), "not from the solve's ask")
+        let model = try flat("CompanionModel.swift")
+        XCTAssertTrue(model.contains("@ObservationIgnoredprivatevarstepClock=StepClock()"))
+        XCTAssertTrue(model.contains("privatefuncnoteRowBegan(_state:SolveState){guardcase.running(letjob)=state,letrow=WaitRow.current(job)else{return}"
+            + "letat=stepClock.start(of:row.stage,jobId:job.id,now:.now)"))
+        XCTAssertTrue(model.contains("self?.noteRowBegan(state)"), "every running record the solve reports")
     }
 
     func testTheCountIsWrittenAsTheWorkingScreenWritesIt() {

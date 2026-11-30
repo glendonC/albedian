@@ -6,16 +6,17 @@ public struct WaitRow: Equatable, Sendable {
     public enum Count: Equatable, Sendable {
         /// The step's own count, "done of total".
         case of(done: Int, total: Int)
-        /// The step reports no total: the seconds passed since the phone asked for the solve, in the count's place.
+        /// The step reports no total, or it is Matching (UIUX-matching-row-NOTE): the time passed since the wait first
+        /// showed the step in this job (`StepClock`), in the count's place, with no bar.
         case secondsPassed
         /// The name alone: a step that has not reported yet, a count of one, or a count in bytes.
         case none
 
-        /// The count as the working screen writes it ("2,080 of 4,160"), or the whole seconds passed ("12 s").
+        /// The count as the working screen writes it ("2,080 of 4,160"), or the time passed ("12 s", "1 min 5 s").
         public func words(secondsPassed: Double) -> String? {
             switch self {
             case .of(let done, let total): return "\(Self.grouped(done)) of \(Self.grouped(total))"
-            case .secondsPassed: return secondsPassed.isFinite && secondsPassed >= 0 ? "\(Int(secondsPassed)) s" : nil
+            case .secondsPassed: return secondsPassed.isFinite && secondsPassed >= 0 ? Self.elapsed(secondsPassed) : nil
             case .none: return nil
             }
         }
@@ -24,6 +25,13 @@ public struct WaitRow: Equatable, Sendable {
         public var fraction: Double? {
             guard case .of(let done, let total) = self, total > 0 else { return nil }
             return min(max(Double(done) / Double(total), 0), 1)
+        }
+
+        /// C19 item 1's words, as the web writes them (`elapsedWords`, apps/web/src/reveal/elapsedRows.ts): whole seconds
+        /// under a minute ("12 s"), then minutes and seconds ("1 min 5 s").
+        static func elapsed(_ seconds: Double) -> String {
+            let s = Int(min(seconds, 1e9).rounded(.down))
+            return s < 60 ? "\(s) s" : "\(s / 60) min \(s % 60) s"
         }
 
         /// Thousands with a comma, as `toLocaleString('en-US')` writes them, whatever the phone's own locale.
@@ -66,7 +74,9 @@ public struct WaitRow: Equatable, Sendable {
         let last = order.lastIndex { entries[$0] != nil } ?? -1
         let lastFull = last >= 0 && entries[order[last]].map { $0.total != nil && $0.done >= $0.total! } == true
         let at: Int
-        if !lastFull {
+        // matching-row-elapsed-m (UIUX-matching-row-NOTE, the lead 30 Nov 05:50): Matching stays the worked row until the
+        // job reports Checking; a search's count reaching its own total does not end it
+        if !lastFull || order[last] == .solve {
             at = max(0, last)
         } else if last < order.count - 1 {
             at = last + 1
@@ -74,10 +84,33 @@ public struct WaitRow: Equatable, Sendable {
             return nil
         }
         let stage = order[at]
+        // Matching's searches are conditional, so no whole is known: the time passed, never a search's count or a bar
+        if stage == .solve { return WaitRow(stage: stage, count: .secondsPassed) }
         guard let entry = entries[stage] else { return WaitRow(stage: stage, count: .none) }
         guard let total = entry.total else { return WaitRow(stage: stage, count: .secondsPassed) }
         guard entry.unit != .bytes, total != 1 else { return WaitRow(stage: stage, count: .none) }
         return WaitRow(stage: stage, count: .of(done: entry.done, total: total))
+    }
+}
+
+/// matching-row-elapsed-m (C19 item 1, as the web's `useElapsedRows` keys its time by stage): when the wait's row first
+/// showed each step of one job, so a step's time is counted once, never reset when its row comes back or a new search
+/// starts; another job starts over.
+public struct StepClock: Sendable {
+    private var jobId: String?
+    private var starts: [SolveJob.Stage: ContinuousClock.Instant] = [:]
+
+    public init() {}
+
+    /// When `stage` was first seen in `jobId`, `now` the first time it is asked.
+    public mutating func start(of stage: SolveJob.Stage, jobId: String, now: ContinuousClock.Instant) -> ContinuousClock.Instant {
+        if jobId != self.jobId {
+            self.jobId = jobId
+            starts = [:]
+        }
+        if let seen = starts[stage] { return seen }
+        starts[stage] = now
+        return now
     }
 }
 
