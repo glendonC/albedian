@@ -9,7 +9,8 @@ macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs
 
 Node 22 or later; pnpm 10.7.1 (without pnpm, `npm install -g pnpm@10.7.1` installs it);
 [uv](https://docs.astral.sh/uv/); ffmpeg with ffprobe on the `PATH` (7.1 or later for iPhone HEIC photos; JPEG works
-with any); a browser with WebGL 2, such as Chrome.
+with any); a browser with WebGL 2. The app was tested in Chrome and in Safari on the iPhone simulator; desktop
+Safari was not tested.
 
 ## 2. Install and start
 
