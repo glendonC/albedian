@@ -381,6 +381,23 @@ describe('the credit stands with the photo view only, laptop and phone (item 3)'
     expect([...container.querySelectorAll('.reveal-phone-top .look-views__item')].map((b) => b.textContent)[0]).toBe('Sample photo');
   });
 
+  // sample-credit-card-one (WEB-UX's walk of main c875489c2 at 390 by 844): with a star picked the phone's card stands
+  // from 469 to 814 over the photo's foot, and the credit at 638 was drawn over the card's numbers; the credit goes with
+  // the card up, as the ask bar does, and comes back when it closes
+  it('is not drawn over a picked star\'s card on the phone, and comes back when the card closes', async () => {
+    serve();
+    const opened = (await openSample(ID))!;
+    setWindow(390, 844);
+    const star = opened.session.observationSolution!.findings.find((finding) => finding.evidenceClass === 'catalog_matched')!;
+    openViewport({ ...slotted(opened.session, 390, 844), selectedFindingId: star.id }, night);
+    expect(q('.reveal-card')).not.toBeNull();
+    expect(q('[data-testid="sample-credit"]')).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(container);
+    openViewport(slotted(opened.session, 390, 844), night);
+    expect(q('[data-testid="sample-credit"]')!.style.top).toBe('638px');
+  });
+
   it('is not drawn for anyone\'s own photo, which keeps Your photo and Restore', async () => {
     serve();
     const opened = (await openSample(ID))!;

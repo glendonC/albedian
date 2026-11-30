@@ -1212,11 +1212,12 @@ export const SpatialObservatoryViewport: React.FC<
         </button>
       )}
       {/* sample-reveal-one (item 3): the sample photo's credit with the photo view only; on the phone held upright under
-          the photo's foot (held sideways no place is recorded) */}
+          the photo's foot (held sideways no place is recorded), and not while a picked star's card stands over that foot
+          (sample-credit-card-one), as the ask bar goes */}
       {sample && revealShown && !realSkyShown && !flightShown && !phone && pastPhoto && (
         <SampleCredit night={sample} rightPx={REVEAL_CREDITS_RIGHT_PX + creditsWidthPx + SAMPLE_CREDIT_GAP_PX} />
       )}
-      {sample && phoneReveal && pastPhoto && !realSkyShown && !flightShown && !isSideways(windowSize.widthPx, windowSize.heightPx) && (
+      {sample && phoneReveal && pastPhoto && !realSkyShown && !flightShown && !pickedFinding && !isSideways(windowSize.widthPx, windowSize.heightPx) && (
         <SampleCredit night={sample} topPx={phoneSlotIn(windowSize.heightPx, windowSize.widthPx).topPx + phoneSlotIn(windowSize.heightPx, windowSize.widthPx).heightPx} />
       )}
       {creditsShown.mounted &&
