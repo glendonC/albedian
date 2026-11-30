@@ -36,7 +36,7 @@ import {
   type UploadEvent,
 } from './services/apiClient.js';
 import { openAddressedUpload, readStoredReceipt, storedPhotoDecoded, uploadAddressed } from './services/openUpload.js';
-import { afterFirstPaint, isSampleShown, openSample, readySample, sampleAddressed, type OpenedSample } from './services/openSample.js';
+import { addressLeavingSample, afterFirstPaint, isSampleShown, openSample, readySample, sampleAddressed, type OpenedSample } from './services/openSample.js';
 
 /** The sample night the page's address names, when it names no upload: a sample never takes ?upload= (item 4). */
 function addressedSample(): string | null {
@@ -547,6 +547,9 @@ export const App: React.FC = () => {
   // A photo or clip chosen on the home starts its upload and solve, and clears the last refusal; a refusal brings
   // the home back with the file's name and the server's reason
   const handleFileChosen = (file: File) => {
+    // address-leaves-sample-one: the address stops naming the sample once one's own photo is chosen
+    const leaving = addressLeavingSample(window.location);
+    if (leaving !== null) window.history.replaceState(window.history.state, '', leaving);
     const url = URL.createObjectURL(file);
     latestChoiceRef.current = file;
     inFlightRef.current = { file, url, receipt: null };

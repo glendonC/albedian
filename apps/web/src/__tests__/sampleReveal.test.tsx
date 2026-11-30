@@ -8,7 +8,7 @@ import postcss from 'postcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObservationSolutionSchema, SampleRecordSchema, type ObservationSession, type ObservationSolution, type SampleAsset } from '@albedian/contracts';
 import { HOME_SCREEN } from '../components/__tests__/homeEntry.js';
-import { isSampleShown, openSample, readySample, sampleAddressed } from '../services/openSample.js';
+import { addressLeavingSample, isSampleShown, openSample, readySample, sampleAddressed } from '../services/openSample.js';
 import { HomeScreen } from '../components/HomeScreen.js';
 import { OWN_PHOTO, photoNames, SAMPLE_PHOTO } from '../reveal/sampleWords.js';
 import { SampleCredit, sampleCreditLine } from '../reveal/SampleCredit.js';
@@ -175,6 +175,17 @@ describe('the sample night\'s address (item 4)', () => {
     expect(sampleAddressed('?sample=Night-RP')).toBeNull();
     expect(sampleAddressed(`?sample=${ID}&sample=${ID}`)).toBeNull();
     expect(sampleAddressed(`?upload=${sha256}`)).toBeNull();
+  });
+
+  it('takes every sample value out of an address and keeps the rest, or says there is none to take (address-leaves-sample-one)', () => {
+    const at = (pathname: string, search: string, hash = '') => ({ pathname, search, hash });
+    expect(addressLeavingSample(at('/', `?sample=${ID}`))).toBe('/');
+    expect(addressLeavingSample(at('/app/', `?a=1&sample=${ID}&b=2`, '#x'))).toBe('/app/?a=1&b=2#x');
+    expect(addressLeavingSample(at('/', `?sample=${ID}&sample=other`))).toBe('/');
+    expect(addressLeavingSample(at('/', '?sample=..%2Fetc'))).toBe('/');
+    expect(addressLeavingSample(at('/', '?a=1'))).toBeNull();
+    expect(addressLeavingSample(at('/', ''))).toBeNull();
+    expect(addressLeavingSample(at('/', `?upload=${sha256}`))).toBeNull();
   });
 
   it('opens the sample from its record, its asset and its kept solve, and nothing else', async () => {
@@ -570,6 +581,38 @@ describe('sample-pill-one: Try a sample night on the home', () => {
     expect([...container.querySelectorAll('.reveal-nav .look-views__item')].map((b) => b.textContent)[0]).toBe('Sample photo');
     expect(q('[data-testid="sample-credit"]')).not.toBeNull();
     expect(button('Restore')).toBeUndefined();
+  });
+
+  // address-leaves-sample-one (WEB-UX's walk on main, WEB-UX-walk-main-NOTE.md item 3; the lead's order of 05:31): the
+  // address names the sample only while the sample is what the person chose; once they choose their own photo it
+  // stops naming it, so a reload never opens the sample over their photo. Every other part of the address stays.
+  it('stops naming the sample in the address once a photo of ones own is chosen, and keeps the rest of the address', async () => {
+    await openAppAt('/');
+    await waitUntil(() => expect(pill()).not.toBeUndefined());
+    await act(async () => pill()!.click());
+    await waitUntil(() => expect(q('[data-testid="reveal-marks"]')).not.toBeNull());
+    expect(window.location.search).toBe(`?sample=${ID}`);
+    // The home: the address still names the sample (a reload there reopens it, as item 4 says)
+    act(() => q('[data-testid="reveal-home"]')!.click());
+    await waitUntil(() => expect(q(HOME_SCREEN)).not.toBeNull());
+    expect(window.location.search).toBe(`?sample=${ID}`);
+    window.history.replaceState(window.history.state, '', `/?music=off&sample=${ID}#top`);
+    window.history.replaceState({ kept: 1 }, '');
+    choosePhotoOnHome(container);
+    expect(window.location.search).toBe('?music=off');
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.hash).toBe('#top');
+    // The page's history entry keeps its own state
+    expect(window.history.state).toEqual({ kept: 1 });
+  });
+
+  it('leaves an address that names no sample alone when a photo is chosen', async () => {
+    await openAppAt('/?music=off');
+    await waitUntil(() => expect(q(HOME_SCREEN)).not.toBeNull());
+    const before = window.history.state;
+    choosePhotoOnHome(container);
+    expect(window.location.search).toBe('?music=off');
+    expect(window.history.state).toBe(before);
   });
 
   it('draws no pill when the sample does not answer', async () => {

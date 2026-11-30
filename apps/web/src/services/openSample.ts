@@ -27,6 +27,19 @@ export function sampleAddressed(search: string): string | null {
   return SAMPLE_ID_PATTERN.test(value) ? value : null;
 }
 
+/**
+ * The address once it no longer names a sample (address-leaves-sample-one): every `sample` value taken out, the rest of
+ * the address as it was; none when it names no sample. A photo of one's own is not the sample, so a reload after
+ * choosing one must not reopen the sample over it.
+ */
+export function addressLeavingSample(address: { pathname: string; search: string; hash: string }): string | null {
+  const params = new URLSearchParams(address.search);
+  if (!params.has('sample')) return null;
+  params.delete('sample');
+  const rest = params.toString();
+  return `${address.pathname}${rest ? `?${rest}` : ''}${address.hash}`;
+}
+
 /** `fetch` for a JSON answer, or undefined for no answer, an error status or a body that is not JSON. */
 async function readJson(url: string): Promise<unknown> {
   try {
