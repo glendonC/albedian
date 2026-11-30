@@ -58,7 +58,10 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
   **Go there**: it flies you out to the star and brings you to rest beside it,
   among the other stars at their catalog distances, everything tagged *Simulated*. **Back to Moment** (or Esc) brings
   you back to the view you left.
-- On a photo you uploaded, **Restore** makes a restored copy and leaves the original as it was; the wipe compares
+- On a photo you uploaded, **Restore** makes a restored copy and leaves the original as it was: it keeps the
+  centre of each star's own disc and of bright areas as the camera recorded it, blends their edges into the
+  sky, and smooths the sky round them, the faint stars beside a kept star with the grain; a check then refuses a restored photo that shows a point of light the
+  original does not, or in which a measured star's light changed, and you keep the original. The wipe compares
   Original and Restored, and Download saves the restored file with its provenance record.
 - When the stars of a photo do not solve and the file carries its time and place, **Show predicted sky** draws the
   sky that was above it then, labelled *Predicted* ([`docs/science/PREDICTED_SKY.md`](science/PREDICTED_SKY.md)).
