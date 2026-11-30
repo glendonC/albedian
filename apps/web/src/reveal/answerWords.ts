@@ -45,7 +45,8 @@ function sourceWords(statement: AnswerStatement, solution: ObservationSolution |
   if (source.kind !== 'solution_field') return null;
   const row = sourceRow(source, statement.quantity);
   if (typeof row === 'string') return null;
-  if (row.rule === 'solve') return "this photo's solve";
+  // The solver's own measures, and its count of stars matched to the catalog (catalog matched, voice-matched-class-one)
+  if (row.rule === 'solve' || row.rule === 'match') return "this photo's solve";
   if (row.rule === 'pose') return null;
   // A finding's own field: the statement must name the finding the path reaches
   const [root, index] = source.path;

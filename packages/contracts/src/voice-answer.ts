@@ -22,7 +22,8 @@ import { EvidenceClassSchema, type EvidenceClass } from './primitives.js';
  * - a finding's sky position carries the finding's own class;
  * - an ephemeris value is predicted, or simulated about a simulated finding;
  * - a statement about the whole solution states only the solution's own quantities: its counts, residuals and
- *   status (what the solver measured, observed) and its pose offset (computed from assumptions, predicted).
+ *   status (what the solver measured, observed), its count of stars matched to the catalog (catalog_matched) and
+ *   its pose offset (computed from assumptions, predicted).
  * One answer gives each finding one class, and an id of the predicted form is only ever predicted.
  *
  * Every number lies in its quantity's range (QUANTITY_SPECS), intervals included; every text is bounded in UTF-16
@@ -184,6 +185,9 @@ export const CLASS_RULES = {
   ephemeris: { observed: 'predicted', catalog_matched: 'predicted', predicted: 'predicted', simulated: 'simulated', ephemeris_body: 'predicted' },
   // What the solver measured of the photo as a whole
   solve: { solution: 'observed' },
+  // How many of the photo's stars the solver matched to the catalog: catalog matched evidence, as the reveal's legend
+  // calls the same number (voice-matched-class-one, DECIDED-BY-LEAD 29 Nov 18:59)
+  match: { solution: 'catalog_matched' },
   // How far an approximate pose may be off, computed from stated assumptions, never checked against stars
   pose: { solution: 'predicted' },
 } as const satisfies Record<string, Partial<Record<EvidenceClass | 'ephemeris_body' | 'solution', EvidenceClass>>>;
@@ -196,7 +200,7 @@ type SourceRow = { quantity: AnswerQuantity; unit: AnswerUnit | null; rule: Clas
 export const SOLUTION_FIELD_SOURCES = [
   { path: ['status'], quantity: 'solution_status', unit: null, rule: 'solve' },
   { path: ['quality', 'detectedCandidateCount'], quantity: 'detected_source_count', unit: 'count', rule: 'solve' },
-  { path: ['quality', 'matchedInlierCount'], quantity: 'matched_star_count', unit: 'count', rule: 'solve' },
+  { path: ['quality', 'matchedInlierCount'], quantity: 'matched_star_count', unit: 'count', rule: 'match' },
   { path: ['quality', 'heldOutPairCount'], quantity: 'held_out_pair_count', unit: 'count', rule: 'solve' },
   { path: ['quality', 'medianResidualPx'], quantity: 'held_out_median_residual', unit: 'px', rule: 'solve' },
   { path: ['quality', 'medianResidualArcsec'], quantity: 'held_out_median_residual', unit: 'arcsec', rule: 'solve' },

@@ -104,6 +104,22 @@ def test_every_kind_row_and_rule_has_a_valid_sample() -> None:
     assert all(s in statements for s in in_answers)
 
 
+def test_a_matched_count_is_catalog_matched_evidence_and_nothing_else() -> None:
+    # voice-matched-class-one (DECIDED-BY-LEAD 29 Nov 18:59): the typed answer tagged its matched count Observed where
+    # the legend beside it calls the same number Catalog matched; one number, one class on one screen
+    assert [row["quantity"] for row in voice.SOLUTION_FIELD_SOURCES if row["rule"] == "match"] == ["matched_star_count"]
+    statement = {"subject": {"kind": "solution"}, "quantity": "matched_star_count",
+                 "value": {"kind": "number", "amount": 43, "unit": "count"},
+                 "source": {"kind": "solution_field", "path": ["quality", "matchedInlierCount"]}}
+    assert _accepts("AnswerStatement", statement | {"evidenceClass": "catalog_matched"})
+    for refused in ("observed", "predicted", "simulated"):
+        assert not _accepts("AnswerStatement", statement | {"evidenceClass": refused}), refused
+    # The solver's other counts stay what it measured
+    detected = statement | {"quantity": "detected_source_count", "source": {"kind": "solution_field", "path": ["quality", "detectedCandidateCount"]}}
+    assert _accepts("AnswerStatement", detected | {"evidenceClass": "observed"})
+    assert not _accepts("AnswerStatement", detected | {"evidenceClass": "catalog_matched"})
+
+
 def test_the_class_tables_hold_the_leads_decision() -> None:
     rules = voice.CLASS_RULES
     for rule, classes in rules.items():
@@ -116,16 +132,18 @@ def test_the_class_tables_hold_the_leads_decision() -> None:
     assert set(rules["ephemeris"].values()) == {"predicted", "simulated"}
     assert rules["own_class"] == {c: c for c in FINDING_CLASSES}
     assert set(rules["solve"]) == {"solution"} and set(rules["pose"]) == {"solution"}
+    # A count of stars matched to a catalog is catalog matched evidence (voice-matched-class-one)
+    assert rules["match"] == {"solution": "catalog_matched"}
     for row in voice.SOLUTION_FIELD_SOURCES:
         # The solution as a whole states only its own quantities: counts, residuals, status and pose offset
-        if row["rule"] in ("solve", "pose"):
+        if row["rule"] in ("solve", "pose", "match"):
             assert row["path"][0] in ("status", "quality", "poseEstimate")
         else:
             assert row["path"][:2] == ["findings", "*"]
             assert (row["path"][2] == "sourceDetection") == (row["rule"] == "measured")
             assert (row["path"][2] == "skyPosition") == (row["rule"] == "own_class")
             assert (row["path"][2] in ("catalogRef", "inferredDistancePc")) == (row["rule"] == "catalog")
-    solution_quantities = {row["quantity"] for row in voice.SOLUTION_FIELD_SOURCES if row["rule"] in ("solve", "pose")}
+    solution_quantities = {row["quantity"] for row in voice.SOLUTION_FIELD_SOURCES if row["rule"] in ("solve", "pose", "match")}
     assert solution_quantities == {
         "solution_status", "detected_source_count", "matched_star_count", "held_out_pair_count",
         "held_out_median_residual", "pose_max_offset",

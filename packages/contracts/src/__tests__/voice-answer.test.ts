@@ -273,6 +273,26 @@ describe('@albedian/contracts: the answer', () => {
     });
   });
 
+  // voice-matched-class-one (DECIDED-BY-LEAD 29 Nov 18:59): a count of stars matched to a catalog is catalog matched
+  // evidence, as the legend beside the answer calls the same number; the solver's other counts stay observed
+  it('takes a matched count as catalog matched evidence and nothing else', () => {
+    expect(CLASS_RULES.match).toEqual({ solution: 'catalog_matched' });
+    expect(SOLUTION_FIELD_SOURCES.filter((row) => row.rule === 'match').map((row) => row.quantity)).toEqual(['matched_star_count']);
+    const statement = {
+      subject: { kind: 'solution' },
+      quantity: 'matched_star_count',
+      value: { kind: 'number', amount: 43, unit: 'count' },
+      source: { kind: 'solution_field', path: ['quality', 'matchedInlierCount'] },
+    };
+    expect(AnswerStatementSchema.safeParse({ ...statement, evidenceClass: 'catalog_matched' }).success).toBe(true);
+    for (const refused of ['observed', 'predicted', 'simulated']) {
+      expect(AnswerStatementSchema.safeParse({ ...statement, evidenceClass: refused }).success).toBe(false);
+    }
+    const detected = { ...statement, quantity: 'detected_source_count', source: { kind: 'solution_field', path: ['quality', 'detectedCandidateCount'] } };
+    expect(AnswerStatementSchema.safeParse({ ...detected, evidenceClass: 'observed' }).success).toBe(true);
+    expect(AnswerStatementSchema.safeParse({ ...detected, evidenceClass: 'catalog_matched' }).success).toBe(false);
+  });
+
   it('takes its lists and every cited field from the solution contract', () => {
     const reference = CatalogReferenceSchema.innerType();
     expect([...OBJECT_TYPES]).toEqual([...reference.shape.objectType.options]);

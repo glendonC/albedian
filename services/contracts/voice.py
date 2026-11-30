@@ -795,6 +795,9 @@ CLASS_RULES: dict[str, dict[str, str]] = {
     "ephemeris": {"observed": "predicted", "catalog_matched": "predicted", "predicted": "predicted", "simulated": "simulated", "ephemeris_body": "predicted"},
     # What the solver measured of the photo as a whole
     "solve": {"solution": "observed"},
+    # How many of the photo's stars the solver matched to the catalog: catalog matched evidence, as the reveal's legend
+    # calls the same number (voice-matched-class-one, DECIDED-BY-LEAD 29 Nov 18:59)
+    "match": {"solution": "catalog_matched"},
     # How far an approximate pose may be off, computed from stated assumptions, never checked against stars
     "pose": {"solution": "predicted"},
 }
@@ -808,7 +811,7 @@ def _row(path: list[Any] | None, quantity: str, unit: str | None, rule: str) -> 
 SOLUTION_FIELD_SOURCES: list[dict[str, Any]] = [
     _row(["status"], "solution_status", None, "solve"),
     _row(["quality", "detectedCandidateCount"], "detected_source_count", "count", "solve"),
-    _row(["quality", "matchedInlierCount"], "matched_star_count", "count", "solve"),
+    _row(["quality", "matchedInlierCount"], "matched_star_count", "count", "match"),
     _row(["quality", "heldOutPairCount"], "held_out_pair_count", "count", "solve"),
     _row(["quality", "medianResidualPx"], "held_out_median_residual", "px", "solve"),
     _row(["quality", "medianResidualArcsec"], "held_out_median_residual", "arcsec", "solve"),
@@ -1687,9 +1690,9 @@ def build_answer_samples() -> dict[str, Any]:
     detected = say(solution, "detected_source_count", number(120, "count"), "observed",
                    field("quality", "detectedCandidateCount"))
     # An integral float is a whole count, as it is to JavaScript, and minus zero is zero
-    matched_count = say(solution, "matched_star_count", number(12.0, "count"), "observed",
+    matched_count = say(solution, "matched_star_count", number(12.0, "count"), "catalog_matched",
                         field("quality", "matchedInlierCount"))
-    no_match = say(solution, "matched_star_count", number(-0.0, "count"), "observed", field("quality", "matchedInlierCount"))
+    no_match = say(solution, "matched_star_count", number(-0.0, "count"), "catalog_matched", field("quality", "matchedInlierCount"))
     safe_count = say(solution, "detected_source_count", number(SAFE_INTEGER_MAX, "count"), "observed",
                      field("quality", "detectedCandidateCount"))
     status = say(solution, "solution_status", words("calibrated"), "observed", field("status"))
@@ -1791,7 +1794,8 @@ def build_answer_samples() -> dict[str, Any]:
         ("b3 ephemeris source labelled catalog_matched", say(a_finding("catalog_matched"), "altitude", number(30, "deg"), "catalog_matched", a_ephemeris)),
         ("b4 catalog_matched statement about an observed finding", say(a_finding("observed"), "name", words("Sample"), "catalog_matched", a_catalog)),
         ("b4 catalog_matched statement about a predicted finding", say(a_finding("predicted"), "name", words("Sample"), "catalog_matched", a_catalog)),
-        ("b5 catalog_matched statement about the solution", say(solution, "matched_star_count", number(10, "count"), "catalog_matched", field("quality", "matchedInlierCount"))),
+        ("b5 observed matched count: a count of catalog matches is catalog_matched", say(solution, "matched_star_count", number(10, "count"), "observed", field("quality", "matchedInlierCount"))),
+        ("b5 catalog_matched count of what the solver detected", say(solution, "detected_source_count", number(10, "count"), "catalog_matched", field("quality", "detectedCandidateCount"))),
         ("b5 solution subject observed distance", say(solution, "distance", number(10, "pc"), "observed", field("findings", 0, "inferredDistancePc", "median"))),
         ("b5 solution subject observed name", say(solution, "name", words("Sample Star"), "observed", field("findings", 0, "catalogRef", "commonName"))),
         ("b5 solution subject observed constellation", say(solution, "constellation", words("Orion"), "observed", field("findings", 0, "catalogRef", "constellation"))),
@@ -1839,7 +1843,7 @@ def build_answer_samples() -> dict[str, Any]:
         ("b3 the solution from the ephemeris", _with(phase_name, ["subject"], solution)),
         ("b3 a catalog row about an ephemeris body", _with(magnitude, ["subject"], body("Moon"))),
         ("b4 a catalog row about the solution", _with(_with(magnitude, ["subject"], solution), ["evidenceClass"], "observed")),
-        ("b5 the solution's count stated catalog_matched", _with(matched_count, ["evidenceClass"], "catalog_matched")),
+        ("b5 the solution's matched count stated observed", _with(matched_count, ["evidenceClass"], "observed")),
         ("b5 the solution's count stated predicted", _with(detected, ["evidenceClass"], "predicted")),
         ("b5 the solution's status stated predicted", _with(status, ["evidenceClass"], "predicted")),
         ("b5 the solution's residual stated catalog_matched", _with(residual, ["evidenceClass"], "catalog_matched")),

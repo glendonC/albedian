@@ -774,6 +774,12 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
     elif kind in SOLUTION_PATHS:
         for path in SOLUTION_PATHS[kind]:
             row = _row(path, finding=False)
+            # A count of stars matched to the catalog is catalog matched evidence, which only a sky whose held-out
+            # check passed has (voice-matched-class-one, DECIDED-BY-LEAD 29 Nov 18:59; the solution contract's own
+            # condition for a catalog_matched finding): on any other sky it is not stated
+            if row is not None and contract.CLASS_RULES[row["rule"]].get("solution") == "catalog_matched" and \
+                    _get(solution, ("quality", "passedIndependentVerification")) is not True:
+                continue
             statement = _statement({"kind": "solution"}, row, _get(solution, path), list(path)) if row else None
             if statement is not None:
                 statements.append(statement)

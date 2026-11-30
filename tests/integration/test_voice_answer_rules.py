@@ -352,7 +352,7 @@ def test_a_calibrated_sky_with_many_points_and_few_named_says_the_named_count_al
     assert "1,586" not in said and "1586" not in said and "point" not in said
     # Nor does the answer carry the count of points, which the panel would draw as a line under its tag
     assert [(s["quantity"], s["value"]["amount"], s["evidenceClass"]) for s in answer["statements"]] == [
-        ("matched_star_count", 21, "observed")]
+        ("matched_star_count", 21, "catalog_matched")]
 
 
 @pytest.mark.parametrize(
@@ -367,7 +367,6 @@ def test_a_calibrated_sky_with_many_points_and_few_named_says_the_named_count_al
         ("horizon_approximate", "approximate", 6, 0, "The points of light could not be matched to stars."),
         ("horizon_predicted_only", "predicted_only", 0, 0, "Too few points of light to match to stars."),
         # Where no star search's count is held, the answer is as it was
-        ("horizon_approximate", "approximate", None, 3, "This photo has 3 stars matched to catalog stars."),
         ("plate_calibrated", "calibrated", None, 9, "This photo has 9 stars matched to catalog stars."),
     ],
 )
@@ -379,7 +378,45 @@ def test_with_no_named_star_the_no_match_line_is_said_with_no_number(
     # The one statement the sentence rests on: the detected count under the no-match line, kept with its Observed tag
     # (the panel draws it with no number), else the matched count
     rests_on = "matched_star_count" if detected is None else "detected_source_count"
-    assert [(s["quantity"], s["evidenceClass"]) for s in answer["statements"]] == [(rests_on, "observed")]
+    evidence = "catalog_matched" if detected is None else "observed"
+    assert [(s["quantity"], s["evidenceClass"]) for s in answer["statements"]] == [(rests_on, evidence)]
+
+
+# ---- voice-matched-class-one (DECIDED-BY-LEAD 29 Nov 18:59): a matched count is catalog matched evidence, said only
+# where it is verified, which is what its class means: on a solution whose held-out check passed ----
+def test_a_matched_count_is_stated_only_on_a_sky_whose_held_out_check_passed() -> None:
+    verified = ask("how sure are you", None, CALIBRATED)
+    assert verified["sentence"] == "The sky is calibrated, from 9 matched stars."
+    assert [s["evidenceClass"] for s in verified["statements"] if s["quantity"] == "matched_star_count"] == ["catalog_matched"]
+    # One matched star on a sky lined up from a pose and never checked against stars: not a catalog match
+    unverified = SOLUTIONS["pose_moon_level_head"]
+    assert (unverified["status"], unverified["quality"]["passedIndependentVerification"], unverified["quality"]["matchedInlierCount"]) == ("approximate", False, 1)
+    sure = ask("how sure are you", None, unverified)
+    assert sure["sentence"] == "The sky is approximate."
+    assert all(s["quantity"] != "matched_star_count" for s in sure["statements"])
+    # A sky whose record says nothing of the check is not a checked one either
+    unsaid = copy.deepcopy(unverified)
+    del unsaid["quality"]["passedIndependentVerification"]
+    assert ask("how sure are you", None, unsaid)["sentence"] == "The sky is approximate."
+    # With no star search's count either, nothing of the photo's contents is left to say
+    only_matched = copy.deepcopy(SOLUTIONS["horizon_approximate"])
+    del only_matched["quality"]["detectedCandidateCount"]
+    only_matched["quality"]["matchedInlierCount"] = 3
+    refused = answers.answer_question("what's in this photo", only_matched, None)
+    assert (refused["status"], refused["reason"]) == ("unanswerable", "not_in_the_data")
+
+
+def test_no_answer_states_a_catalog_match_of_a_sky_that_was_not_verified() -> None:
+    seen = 0
+    for label, question, answer in every_answer():
+        if answer["status"] != "answered":
+            continue
+        sky = SOLUTIONS[label.removesuffix(" simulated")]
+        for s in answer["statements"]:
+            if s["subject"]["kind"] == "solution" and s["evidenceClass"] == "catalog_matched":
+                assert (sky.get("quality") or {}).get("passedIndependentVerification") is True, (label, question)
+                seen += 1
+    assert seen > 0
 
 
 # ---- The exact sentence of each form the reader's mutants changed ----

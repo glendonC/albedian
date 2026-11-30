@@ -372,6 +372,9 @@
       "solve": {
         "solution": "observed"
       },
+      "match": {
+        "solution": "catalog_matched"
+      },
       "pose": {
         "solution": "predicted"
       }
@@ -401,7 +404,7 @@
         ],
         "quantity": "matched_star_count",
         "unit": "count",
-        "rule": "solve"
+        "rule": "match"
       },
       {
         "path": [
@@ -1775,7 +1778,7 @@
           "amount": 12.0,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -1794,7 +1797,7 @@
           "amount": -0.0,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -2087,7 +2090,7 @@
           "amount": 3,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -5655,7 +5658,7 @@
           "amount": 0,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -5674,7 +5677,7 @@
           "amount": 9007199254740991,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -7739,7 +7742,7 @@
               "amount": 12.0,
               "unit": "count"
             },
-            "evidenceClass": "observed",
+            "evidenceClass": "catalog_matched",
             "source": {
               "kind": "solution_field",
               "path": [
@@ -7827,7 +7830,7 @@
               "amount": 12.0,
               "unit": "count"
             },
-            "evidenceClass": "observed",
+            "evidenceClass": "catalog_matched",
             "source": {
               "kind": "solution_field",
               "path": [
@@ -9438,7 +9441,7 @@
           "amount": 10,
           "unit": "count"
         },
-        "evidenceClass": "catalog_matched",
+        "evidenceClass": "observed",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -9447,7 +9450,30 @@
           ]
         }
       },
-      "reason": "auditor b5 catalog_matched statement about the solution"
+      "reason": "auditor b5 observed matched count: a count of catalog matches is catalog_matched"
+    },
+    {
+      "schema": "AnswerStatement",
+      "sample": {
+        "subject": {
+          "kind": "solution"
+        },
+        "quantity": "detected_source_count",
+        "value": {
+          "kind": "number",
+          "amount": 10,
+          "unit": "count"
+        },
+        "evidenceClass": "catalog_matched",
+        "source": {
+          "kind": "solution_field",
+          "path": [
+            "quality",
+            "detectedCandidateCount"
+          ]
+        }
+      },
+      "reason": "auditor b5 catalog_matched count of what the solver detected"
     },
     {
       "schema": "AnswerStatement",
@@ -10439,7 +10465,7 @@
           "amount": 12.0,
           "unit": "count"
         },
-        "evidenceClass": "catalog_matched",
+        "evidenceClass": "observed",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -10448,7 +10474,7 @@
           ]
         }
       },
-      "reason": "class b5 the solution's count stated catalog_matched"
+      "reason": "class b5 the solution's matched count stated observed"
     },
     {
       "schema": "AnswerStatement",
@@ -12130,7 +12156,7 @@
           "amount": 3,
           "unit": "count"
         },
-        "evidenceClass": "catalog_matched",
+        "evidenceClass": "observed",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -12139,7 +12165,7 @@
           ]
         }
       },
-      "reason": "table quality/matchedInlierCount about solution stated catalog_matched"
+      "reason": "table quality/matchedInlierCount about solution stated observed"
     },
     {
       "schema": "AnswerStatement",
@@ -35966,7 +35992,7 @@
           "amount": -1,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [
@@ -35989,7 +36015,7 @@
           "amount": 9007199254740992,
           "unit": "count"
         },
-        "evidenceClass": "observed",
+        "evidenceClass": "catalog_matched",
         "source": {
           "kind": "solution_field",
           "path": [

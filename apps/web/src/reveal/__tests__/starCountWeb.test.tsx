@@ -164,7 +164,8 @@ describe('the answer panel draws the count of measured points with no number', (
       subject: { kind: 'solution' },
       quantity,
       value: { kind: 'number', amount, unit: 'count' },
-      evidenceClass: 'observed',
+      // A matched count is catalog matched evidence (voice-matched-class-one), the points the solver measured observed
+      evidenceClass: quantity === 'matched_star_count' ? 'catalog_matched' : 'observed',
       source: { kind: 'solution_field', path: ['quality', path] },
     }) as unknown as AnswerStatement;
 

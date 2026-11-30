@@ -63,7 +63,7 @@ describe('statementLine: the small line under an answer, in the approved form "v
         subject: { kind: 'solution' },
         quantity: 'matched_star_count',
         value: { kind: 'number', amount: 1982, unit: 'count' },
-        evidenceClass: 'observed',
+        evidenceClass: 'catalog_matched',
         source: { kind: 'solution_field', path: ['quality', 'matchedInlierCount'] },
       } as Partial<AnswerStatement>)
     ).toBe("1,982 · this photo's solve");
