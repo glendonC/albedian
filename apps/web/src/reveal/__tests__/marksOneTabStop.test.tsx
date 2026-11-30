@@ -19,6 +19,20 @@ vi.mock('../RealSkyLayer.js', async (importOriginal) => {
   return { ...original, RealSkyLayer: () => null };
 });
 
+// marks-tab-stop-test-time-one: the order each render hands the group, read as given, so the whole night's order is
+// asserted with no key pressed (one press re-renders the whole reveal, and a round of sixty took 5.8 s on CI's Node 22)
+const groupOrders = vi.hoisted(() => [] as Array<{ name: string; order: readonly string[] }>);
+vi.mock('../markKeys.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../markKeys.js')>();
+  return {
+    ...original,
+    useMarkGroup: (order: readonly string[], pickedId: string | null, name: string) => {
+      groupOrders.push({ name, order });
+      return original.useMarkGroup(order, pickedId, name);
+    },
+  };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // marks-one-tab-stop-one (UIUX-marks-keys-READY.md part one, RULED by the lead 12:09 on 30 Nov, from WEB-UX's walk: a
@@ -46,6 +60,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  groupOrders.length = 0;
 });
 
 /** The reveal of the night at a size, its arrival over and the deep-sky table read. */
@@ -111,36 +126,67 @@ describe('marks-one-tab-stop-one: the reveal\'s marks are one Tab stop', () => {
     });
   }
 
-  it('moves by Right and Down to the next mark in arrival order and by Left and Up back, each once round, wrapping', async () => {
+  it('orders the whole night\'s marks by arrival, every reachable mark once, deep-sky among the stars, with no key pressed', async () => {
     await reveal(LAPTOP);
-    const first = tabIn();
+    const order = groupOrders.filter((g) => g.name === 'In this photo').at(-1)!.order;
     const n = reachable().length;
-    const seen: string[] = [idOf(first)!];
-    for (let i = 1; i < n; i++) {
+    expect(n).toBeGreaterThan(20);
+    expect(order).toHaveLength(n);
+    expect(new Set(order)).toEqual(new Set(reachable().map((b) => idOf(b)!)));
+    // Brightest first, deep-sky marks among the stars by their own magnitude
+    for (let i = 1; i < n; i++) expect(magnitudeOf(order[i]!)).toBeGreaterThanOrEqual(magnitudeOf(order[i - 1]!));
+    expect(order.some((id) => id.startsWith('finding-openngc-'))).toBe(true);
+    // The one stop is the order's first; End and Home, two presses, reach its two ends, so the keys walk this order
+    expect(idOf(tabIn())).toBe(order[0]);
+    press('End');
+    expect(idOf(document.activeElement)).toBe(order[n - 1]);
+    press('Home');
+    expect(idOf(document.activeElement)).toBe(order[0]);
+  });
+
+  it('moves by Right and Down to the next mark in arrival order and by Left and Up back, each once round, wrapping', async () => {
+    // A made set of five, its data order not its arrival order, two of one magnitude kept in their data order: the
+    // round by the keys, a press per mark, on few marks so it ends far inside the default bound on a slow runner
+    const base = poseSession(sample('plate_calibrated'));
+    const template = base.observationSolution!.findings.find((f) => f.evidenceClass === 'catalog_matched')!;
+    const star = (id: string, title: string, xPx: number, yPx: number, magnitude: number): CelestialFinding => ({
+      ...template,
+      id,
+      title,
+      sourceDetection: { ...template.sourceDetection!, xPx, yPx },
+      catalogRef: { ...template.catalogRef!, apparentMagnitude: magnitude },
+    });
+    const five = {
+      ...base,
+      observationSolution: {
+        ...base.observationSolution!,
+        findings: [star('star-a', 'Rigel', 140, 120, 2.0), star('star-b', 'Bellatrix', 320, 220, 1.6), star('star-c', 'Saiph', 500, 320, 0.5), star('star-d', 'Mintaka', 680, 160, 0.8), star('star-e', 'Alnitak', 820, 400, 1.6)],
+      } as ObservationSolution,
+    } as ObservationSession;
+    await reveal(LAPTOP, five);
+    const order = ['star-c', 'star-d', 'star-b', 'star-e', 'star-a'];
+    expect(reachable().map((b) => idOf(b)).sort()).toEqual([...order].sort());
+    const seen: string[] = [idOf(tabIn())!];
+    for (let i = 1; i < order.length; i++) {
       const event = press(i % 2 ? 'ArrowRight' : 'ArrowDown');
       // The key is the group's: no other handler (the hidden 3D view's look keys among them) takes it
       expect(event.defaultPrevented).toBe(true);
       seen.push(idOf(document.activeElement)!);
     }
-    // Every reachable mark once, brightest first, deep-sky marks among the stars by their own magnitude
-    expect(new Set(seen).size).toBe(n);
-    expect(new Set(seen)).toEqual(new Set(reachable().map((b) => idOf(b)!)));
-    const order = [...seen];
-    for (let i = 1; i < order.length; i++) expect(magnitudeOf(order[i]!)).toBeGreaterThanOrEqual(magnitudeOf(order[i - 1]!));
-    expect(order.some((id) => id.startsWith('finding-openngc-'))).toBe(true);
+    expect(seen).toEqual(order);
     // Past the last, back to the first; before the first, the last
     press('ArrowRight');
-    expect(idOf(document.activeElement)).toBe(order[0]);
+    expect(idOf(document.activeElement)).toBe('star-c');
     press('ArrowLeft');
-    expect(idOf(document.activeElement)).toBe(order[n - 1]);
+    expect(idOf(document.activeElement)).toBe('star-a');
     press('ArrowUp');
-    expect(idOf(document.activeElement)).toBe(order[n - 2]);
+    expect(idOf(document.activeElement)).toBe('star-e');
     press('Home');
-    expect(idOf(document.activeElement)).toBe(order[0]);
+    expect(idOf(document.activeElement)).toBe('star-c');
     press('End');
-    expect(idOf(document.activeElement)).toBe(order[n - 1]);
+    expect(idOf(document.activeElement)).toBe('star-a');
     // The focused mark is the one stop while focus is in the group, so Tab leaves from it
-    expect(inTabOrder().map((b) => idOf(b))).toEqual([order[n - 1]]);
+    expect(inTabOrder().map((b) => idOf(b))).toEqual(['star-a']);
   });
 
   it('leaves Tab, Enter, Space and keys with a modifier to the browser and the button', async () => {
