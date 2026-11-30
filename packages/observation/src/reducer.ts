@@ -3,6 +3,7 @@ import {
   ActionOutcomeSchema,
   AlbedianAction,
   CelestialFinding,
+  EvidenceClass,
   FlightRefusalKind,
   NO_PREDICTION_WARNINGS,
   ObservationSession,
@@ -34,6 +35,19 @@ import {
  */
 
 type RejectionReason = Extract<ActionOutcome, { status: 'rejected' }>['reason'];
+
+/**
+ * answer-evidence-plain-one (AUDIT-C's read of mark-spoken-plain-one; the lead's order 30 Nov 10:35): an answer about a
+ * finding names its class by the tag's own word on screen, the four words of UIUX-enginewords-READY.md section 6
+ * (design-system look.ts LOOK_EVIDENCE), never the badge's long label ("Catalog Matched (Verified WCS)"). Kept here, as
+ * this package does not depend on the design system; a test holds it equal to LOOK_EVIDENCE's words.
+ */
+export const EVIDENCE_TAG_WORDS: Readonly<Record<EvidenceClass, string>> = {
+  observed: 'Observed',
+  catalog_matched: 'Catalog matched',
+  predicted: 'Predicted',
+  simulated: 'Simulated',
+};
 
 const PREDICTED_BODIES: Readonly<Record<string, string>> = {
   sun: 'the Sun',
@@ -354,9 +368,9 @@ export function dispatchAlbedianAction(
       if (!finding) {
         return rejectAction(session, action.requestId, 'ambiguous_target', missingFindingExplanation(base, action.findingId), ['Select a visible star or planet marker']);
       }
-      const badge = getEpistemicBadgeDescriptor(finding.evidenceClass);
       const distInfo = formatDistanceWithUncertainty(finding.inferredDistancePc);
-      const status = `${finding.title} (${finding.subtitle}) · ${badge.label} · ${distInfo.lightYearText}`;
+      const tag = EVIDENCE_TAG_WORDS[finding.evidenceClass];
+      const status = `${finding.title} (${finding.subtitle}) · ${tag} · ${distInfo.lightYearText}`;
       return completeAction(
         {
           ...base,
@@ -368,7 +382,7 @@ export function dispatchAlbedianAction(
         },
         action.requestId,
         nextRev,
-        `${finding.title}, ${finding.subtitle}. ${badge.label}. ${distInfo.lightYearText}.`,
+        `${finding.title}, ${finding.subtitle}. ${tag}. ${distInfo.lightYearText}.`,
         status
       );
     }
@@ -386,7 +400,7 @@ export function dispatchAlbedianAction(
       if (action.fields.includes('motion') && finding.catalogRef?.properMotionRaMasYr !== undefined) {
         segments.push(`Proper motion: (${finding.catalogRef.properMotionRaMasYr}, ${finding.catalogRef.properMotionDecMasYr ?? 0}) mas/yr`);
       }
-      if (action.fields.includes('evidence')) segments.push(`Evidence: ${badge.label}. ${badge.disclosure}`);
+      if (action.fields.includes('evidence')) segments.push(`Evidence: ${EVIDENCE_TAG_WORDS[finding.evidenceClass]}. ${badge.disclosure}`);
       // The view does not draw a sightline cone yet, so behind_sightline reports the sky direction without
       // turning on activeOverlays.sightlineCone; a pixel-only detection has no sky direction to report
       const sky = finding.skyPosition;
