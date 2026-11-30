@@ -9,13 +9,13 @@ import { usesBMinusV, type CatalogStarCoreTile } from '../catalogStars/tileCodec
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
 import { FLIGHT_DRAW_LIMIT_MAG, FLIGHT_LOAD_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
 import { ARRIVAL_BLOOM_FRAGMENT, ARRIVAL_BLOOM_VERTEX, FLIGHT_STAR_FRAGMENT, FLIGHT_STAR_VERTEX, flightStarUniforms } from './flightStarShader.js';
-import { ROW_MATCH_RAD, arrivalBloomOf, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
+import { ROW_MATCH_RAD, arrivalBloomOf, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
 import type * as THREE from 'three';
 import { FlightCraftLayer, prepareCraftSky, type CraftRenderer } from './FlightCraftLayer.js';
 import { lightCandidateOfFinding, withDrawnStarColour, type LightCandidate } from './craftLight.js';
 import { FlightDomeLayer, prepareFlightDome, type DomeView } from '../sky/FlightDomeLayer.js';
 import { createFlightFinish, pickedRowOf, type FlightFinish } from './flightFinish.js';
-import { laptopCraftFraming, type CraftFraming } from './craftScene.js';
+import { laptopCraftFraming, type CraftFraming, type ScreenBox as CraftBox } from './craftScene.js';
 import { craftFromSearch, type Craft } from './crafts.js';
 import { ConeLayer } from './ConeLayer.js';
 import { CONE_ORBIT_START, coneGeometryOf, coneStarView, dragConeOrbit, zoomConeOrbit, type ConeOrbit } from './coneView.js';
@@ -507,6 +507,8 @@ export const FlightStarsLayer: React.FC<{
   // start, moved through the hand-over so the star flown to holds its resting place, then left where it stands
   const hold = useRef<{ active: boolean; errorPx: [number, number]; shiftPx: [number, number] }>({ active: false, errorPx: [0, 0], shiftPx: [0, 0] });
   const orbitUp = useRef<Vec3>([0, 1, 0]);
+  // craft-star-clear-steer-one: the box about the held star the craft keeps clear of, as the last frame drew it
+  const craftClear = useRef<CraftBox | undefined>(undefined);
   /** The steering frame's shift beyond the arrival's own, which the camera the layers are given already carries. */
   const steerShift = (): [number, number] => (flying ? [hold.current.shiftPx[0] - nowShiftRef.current[0], hold.current.shiftPx[1] - nowShiftRef.current[1]] : [0, 0]);
   // go-there-through-one (F1): at rest in a flight to a star (one whose place is not Earth's, so not one placed with no
@@ -1094,13 +1096,16 @@ export const FlightStarsLayer: React.FC<{
       // craft-alive-one: the drawn camera rolls with a share of the craft's bank; the chase keeps its own axes
       const a = alive.current;
       const { drawn, craft: craftAlive } = aliveFrame(s, a);
-      const craftNow = { ...craftAlive, shiftPx, riseShare: rise.current };
       const v = starViewOfSteer(cam, { positionPc: s.positionPc, rows: drawn });
       // Where the star flown to stands in the drawn view, for a take and a test to read
       const held = pacedStar.current;
       const seen = held ? screenThrough(cam, s.positionPc, drawn, held.positionPc) : null;
       if (seen) layerEl.current?.setAttribute('data-star-px', `${seen[0].toFixed(2)},${seen[1].toFixed(2)}`);
       else layerEl.current?.removeAttribute('data-star-px');
+      // craft-star-clear-steer-one: on the phone, while the star flown to is held at its resting point (flying on its own,
+      // and a drag round it, which holds it there), the craft keeps clear of its mark as at the arrival's resting place
+      craftClear.current = phone && hold.current.active && seen ? markClearOf(seen) : undefined;
+      const craftNow = { ...craftAlive, shiftPx, riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) };
       const g = gpu.current;
       const star = arrivalRef.current;
       domeDraw.current?.(v);
@@ -1165,7 +1170,7 @@ export const FlightStarsLayer: React.FC<{
     {!cone && (onPressSky || onDragSky || steering) && (
       <div ref={sky} className="flight-sky" data-testid="flight-sky" data-steering={steer && steering ? 'true' : 'false'} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', touchAction: 'none', cursor: steer ? 'grab' : 'pointer' }} />
     )}
-    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
+    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} steer={steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
     </>
   );
 };

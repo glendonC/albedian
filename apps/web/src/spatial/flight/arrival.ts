@@ -5,7 +5,7 @@ import { distanceKindOf, usesBMinusV, type CatalogStarCoreTile } from '../catalo
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
 import { flightCameraOf, flightViewCone, invertAffine, placeFinding, screenOfPlacement, type Affine2, type FlightCamera } from './flightFrame.js';
 import type { StarView } from './starView.js';
-import { PHONE_SKY_TOP_PX, type CraftFraming } from './craftScene.js';
+import { PHONE_SKY_TOP_PX, type CraftFraming, type ScreenBox } from './craftScene.js';
 import { CRAFT_FRAMING } from './crafts.js';
 import { LIGHT_YEAR_PC, SUN_ON_EARTH_MAG, nearStarShare } from './craftLight.js';
 
@@ -309,6 +309,12 @@ export const ARRIVAL_CRAFT_SHARE = { laptop: [0.361, 0.711], phone: [0.308, 0.78
 export const ARRIVAL_CLEAR_PX = 8;
 export const ARRIVAL_MARK_HALF_PX = 22;
 
+/** The box about a star's mark on screen that a craft's box keeps clear of: the mark's half and the arrival's clearance. */
+export function markClearOf([mx, my]: readonly [number, number]): ScreenBox {
+  const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
+  return { x0: mx - reach, y0: my - reach, x1: mx + reach, y1: my + reach };
+}
+
 /**
  * Where the craft is framed now: from the screen's own framing point (D26 on the laptop, D30's sky band on the phone)
  * to its arrival place, on the same progress as the star's move, its size kept.
@@ -327,9 +333,8 @@ export function arrivalCraftFraming(base: CraftFraming, viewportWidthPx: number,
     // craft-phone-frame-two: the move and the star's mark at its resting point, for the craft layer to fit the resting
     // place to the craft as drawn (whole inside the window's sides, then clear of the mark)
     const [mx, my] = [ARRIVAL_REST_SHARE.phone[0] * viewportWidthPx, ARRIVAL_REST_SHARE.phone[1] * viewportHeightPx];
-    const reach = ARRIVAL_MARK_HALF_PX + ARRIVAL_CLEAR_PX;
     const to: CraftFraming = { ...base, xPx: x, yPx: y };
-    const clearOfPx = { x0: mx - reach, y0: my - reach, x1: mx + reach, y1: my + reach };
+    const clearOfPx = markClearOf([mx, my]);
     return { ...base, xPx: base.xPx + (x - base.xPx) * p, yPx: base.yPx + (y - base.yPx) * p, arrival: { from: base, to, share: p, clearOfPx } };
   } else {
     x = ARRIVAL_CRAFT_SHARE.laptop[0] * viewportWidthPx;

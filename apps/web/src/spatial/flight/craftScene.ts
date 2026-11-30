@@ -1,6 +1,7 @@
 import { craftPlacementInView, photoCameraClipMatrix, wcsCameraRows, type PhotoPinhole, type Vec3, type WcsCameraRows } from '@albedian/camera-rig';
 import type { FlightCamera } from './flightFrame.js';
 import { CRAFT_FRAMING, modelToIcrs, type Craft } from './crafts.js';
+import { ALIVE_TAU } from './craftAlive.js';
 
 /**
  * pilot-1: the craft's scene for its renderer. The scene is laid out in metres along ICRS axes around the camera,
@@ -244,6 +245,70 @@ export function fitFramingClearOf(framing: CraftFraming, band: PhoneBand, clear:
   const above: PhoneBand = { ...band, bottomPx: Math.min(band.bottomPx, clear.y0) };
   if (!(above.bottomPx > above.topPx)) return whole;
   return fitFramingToBand(whole.framing, above, boxAt) ?? whole;
+}
+
+/**
+ * craft-star-clear-steer-one version two (AUDIT-D's verdict on 8d8b259af): how far the star's clearance moves the
+ * framing beyond the band's own place, across, down and its size's ratio, so the layer can ease that lift rather than
+ * draw it at once.
+ */
+export interface ClearLift {
+  readonly dx: number;
+  readonly dy: number;
+  readonly scale: number;
+}
+/** The lift last asked (`target`), the part of it not yet drawn (`owed`, eased away), and when (performance.now, ms). */
+export interface DrawnLift {
+  readonly target: ClearLift;
+  readonly owed: ClearLift;
+  readonly atMs: number;
+}
+export const NO_LIFT: ClearLift = { dx: 0, dy: 0, scale: 1 };
+const NOTHING_OWED: ClearLift = { dx: 0, dy: 0, scale: 0 };
+
+export function liftOf(plain: CraftFraming, cleared: CraftFraming): ClearLift {
+  return { dx: cleared.xPx - plain.xPx, dy: cleared.yPx - plain.yPx, scale: plain.diameterPx > 0 ? cleared.diameterPx / plain.diameterPx : 1 };
+}
+
+export function lifted(plain: CraftFraming, lift: ClearLift): CraftFraming {
+  return { ...plain, xPx: plain.xPx + lift.dx, yPx: plain.yPx + lift.dy, diameterPx: plain.diameterPx * lift.scale };
+}
+
+/**
+ * A change of the lift faster than this is a jump, px a second: AUDIT-D's measure of a hop, 3 px in one frame at 60
+ * frames a second. The lift jumps where the craft's box first reaches the star's clearance from the side (up "only as
+ * far as it must" is then the whole overlap at once) and where the hold ends; it changes slowly as a drag turns the craft.
+ */
+export const LIFT_JUMP_PX_S = 180;
+/** Owed lift under this is drawn: px across and down (and the same share of the craft's size). */
+export const LIFT_SNAP_PX = 0.01;
+
+/**
+ * The lift drawn now. A jump in what the clearance asks is owed and eased away on the brake's own smoothing
+ * (ALIVE_TAU.brake, first order, frame-rate independent), since the clearance engages as the body brakes; a slower change
+ * is drawn as it comes, so a drag never leaves the craft behind its cleared place. A craft with none drawn yet, or under
+ * Reduce Motion, takes the lift at once. `sizePx` is the framed size the scale's change is read against.
+ */
+export function easeClearLift(shown: { clearLift?: DrawnLift }, target: ClearLift, nowMs: number, reduced: boolean, sizePx: number): ClearLift {
+  const prev = shown.clearLift;
+  if (!prev || reduced) {
+    shown.clearLift = { target, owed: NOTHING_OWED, atMs: nowMs };
+    return target;
+  }
+  const dt = Math.max(0, (nowMs - prev.atMs) / 1000);
+  const decay = Math.exp(-dt / ALIVE_TAU.brake);
+  const owe = (owed: number, was: number, now: number, perPx: number) => {
+    const jump = Math.abs(now - was) * perPx > LIFT_JUMP_PX_S * dt;
+    const left = (owed + (jump ? now - was : 0)) * decay;
+    return Math.abs(left) * perPx < LIFT_SNAP_PX ? 0 : left;
+  };
+  const owed: ClearLift = {
+    dx: owe(prev.owed.dx, prev.target.dx, target.dx, 1),
+    dy: owe(prev.owed.dy, prev.target.dy, target.dy, 1),
+    scale: owe(prev.owed.scale, prev.target.scale, target.scale, Math.max(1, sizePx)),
+  };
+  shown.clearLift = { target, owed, atMs: nowMs };
+  return { dx: target.dx - owed.dx, dy: target.dy - owed.dy, scale: target.scale - owed.scale };
 }
 
 /**

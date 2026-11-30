@@ -7,7 +7,7 @@ import dracoWasmUrl from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
 import type { FlightCamera } from './flightFrame.js';
 import { craftModelUrl, type Craft } from './crafts.js';
-import { craftFrameRadiusM, craftSceneOf, fitFramingClearOf, fitFramingToBand, laptopCraftFraming, phoneBandOf, type CraftFraming } from './craftScene.js';
+import { NO_LIFT, craftFrameRadiusM, craftSceneOf, easeClearLift, fitFramingClearOf, fitFramingToBand, laptopCraftFraming, liftOf, lifted, phoneBandOf, type CraftFraming, type DrawnLift, type ScreenBox } from './craftScene.js';
 import { addEdgeLight, craftFrameLighting, createEdgeLightUniforms, type EdgeLightUniforms } from './craftEdgeLight.js';
 import { markFillOcclusion } from './craftFillOcclusion.js';
 import { poseWeights, posesOf, posesReport, sceneWithClips, setPoses, type CraftPoses } from './craftPoses.js';
@@ -186,13 +186,17 @@ interface Shown {
   /** The model's address, which keeps it in the cache while it is on screen. */
   readonly url: string;
   readonly frameRadius: number;
+  /** craft-star-clear-steer-one version two: the clearance's lift as drawn last, and when (performance.now, ms). */
+  clearLift?: DrawnLift;
 }
 
 /**
  * phone-star-open-one: `shiftPx`, the steering frame's shift on the window beyond the camera's own (heldStar.ts).
  * floor-alive-one: `riseShare`, the suit's rise at the floor above its framing point, a share of the window's height.
+ * craft-star-clear-steer-one: `clearOfPx`, on the phone the box about the star flown to that the craft keeps clear of
+ * while the star is held at its resting point (markClearOf), CSS pixels as drawn.
  */
-type Steer = { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number]; riseShare?: number };
+type Steer = { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals; shiftPx?: readonly [number, number]; riseShare?: number; clearOfPx?: ScreenBox; reduced?: boolean };
 
 interface CraftSkySource {
   readonly copy: HTMLCanvasElement;
@@ -357,11 +361,25 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   let drawnFraming = frameNow;
   if (band && frameNow && placed.box) {
     const tried = new Map<CraftFraming, NonNullable<ReturnType<typeof place>>>();
-    const fit = fitFramingToBand(frameNow, band, (f) => {
+    const boxAt = (f: CraftFraming) => {
       const at = place(f);
       if (at) tried.set(f, at);
       return at?.box ?? null;
-    });
+    };
+    // craft-star-clear-steer-one: while the star flown to is held at its resting point, clear of its mark as at the
+    // arrival's resting place (up first, smaller only where up is not enough); the clearance fitted to the framing before
+    // the suit's rise and the rise then added on top, so the rise is never taken up by the clearance (floor-alive-one)
+    const clear = steer?.clearOfPx;
+    const riseNow = steer?.riseShare ? steer.riseShare * camera.viewportHeightPx : 0;
+    const plain = fitFramingToBand(frameNow, band, boxAt);
+    const rested = clear && framed && riseNow ? fitFramingClearOf(framed, band, clear, boxAt) : null;
+    const risen = rested ? { ...rested.framing, yPx: rested.framing.yPx - riseNow } : frameNow;
+    const cleared = clear && plain ? fitFramingClearOf(risen, band, clear, boxAt) : null;
+    // version two (AUDIT-D's verdict): the clearance's lift beyond the band's own place eased in and out on the brake's
+    // own smoothing (ALIVE_TAU.brake), so it never hops where the box first reaches the star's mark or where the hold
+    // ends; under Reduce Motion it stands at once. Whole in the band on every frame.
+    const lift = easeClearLift(shown, plain && cleared ? liftOf(plain.framing, cleared.framing) : NO_LIFT, performance.now(), steer?.reduced === true, plain?.framing.diameterPx ?? 0);
+    const fit = plain && (lift.dx !== 0 || lift.dy !== 0 || lift.scale !== 1) ? fitFramingToBand(lifted(plain.framing, lift), band, boxAt) : plain;
     const at = fit ? tried.get(fit.framing) : undefined;
     if (at && fit) {
       placed = at;
