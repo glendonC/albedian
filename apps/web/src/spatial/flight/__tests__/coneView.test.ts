@@ -13,6 +13,7 @@ import {
   CONE_ORBIT_START,
   PHONE_CONE_CENTRE_Y_PX,
   PHOTO_AT_NEAREST,
+  coneDrawable,
   coneGeometryOf,
   conePose,
   coneReadout,
@@ -265,5 +266,21 @@ describe('coneReadout and CONE_LINES: the record\'s words (D28 items 6 and 7)', 
     const g = { axis: [0, 0, 1] as Vec3, top: [0, 1, 0] as Vec3, lengthPc: 480, photoDepthPc: 9, nearestPc: 40 / LY, farthestPc: 1563 / LY, insideCount: 43 };
     expect(coneReadout(g)).toEqual({ inside: '43', farthestLy: '1,563', nearestLine: 'The nearest is 40 ly away.' });
     expect(CONE_LINES.view).toBe("Your photo's view: the part of the sky your photo holds, from its solve, out to its farthest matched star with a measured distance.");
+  });
+});
+
+// cone-pill-no-pose-one: the photo's view can be drawn only from a photo and its solution's own WCS; the pill and the
+// cone's measures read the same rule
+describe('where the photo\'s view can be drawn (coneDrawable)', () => {
+  it('needs both the photo and its solution\'s WCS, and the cone\'s measures follow it', () => {
+    const session = createSyntheticCalibratedSession() as ObservationSession;
+    expect(coneDrawable(session)).toBe(true);
+    expect(coneGeometryOf(session)).not.toBeNull();
+    const noWcs = { ...session, observationSolution: { ...session.observationSolution!, wcs: undefined } } as ObservationSession;
+    const noPhoto = { ...session, sourceAsset: undefined } as ObservationSession;
+    for (const s of [noWcs, noPhoto]) {
+      expect(coneDrawable(s)).toBe(false);
+      expect(coneGeometryOf(s)).toBeNull();
+    }
   });
 });

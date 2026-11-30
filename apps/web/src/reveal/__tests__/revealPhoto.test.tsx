@@ -2611,3 +2611,24 @@ describe('a predicted star flies with its Predicted tag by its name (predicted-s
     expect(q('[data-testid="flight-readout"] [data-evidence-class="predicted"]')).toBeNull();
   });
 });
+
+// cone-pill-no-pose-one (UIUX-predflight-READY.md item 4, RULED; UIUX's built checks of batch 258, point five; the lead
+// 30 Nov 11:39): a flight from the predicted sky over a photo with no solve and no pose estimate offered Your photo's view,
+// which drew nothing there and emptied the screen. It is offered only where the photo's view can be drawn.
+describe('the photo\'s view is offered only where it can be drawn (cone-pill-no-pose-one)', () => {
+  const flight = { name: 'Rigel', toStarLy: 1, fromEarthLy: 859.4 };
+  const flying = (solved: boolean) => {
+    const session = calibrated();
+    const rigel = session.observationSolution!.findings.find((f) => f.title === 'Rigel')!;
+    const solution = solved ? session.observationSolution! : { ...session.observationSolution!, wcs: undefined };
+    return { ...session, observationSolution: solution, selectedFindingId: rigel.id, spatialView: { ...session.spatialView, transitionPhase: 'at_space' } } as ObservationSession;
+  };
+  for (const phone of [false, true])
+    it(`offers it with the photo's solve and not without one${phone ? ', at phone width' : ''}, the craft pill standing either way`, () => {
+      show(flying(true), { flight, phone });
+      expect(q('[data-testid="cone-pill"]')).not.toBeNull();
+      show(flying(false), { flight, phone });
+      expect(q('[data-testid="flight-pills"]')).not.toBeNull();
+      expect(q('[data-testid="cone-pill"]')).toBeNull();
+    });
+});

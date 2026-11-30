@@ -54,11 +54,20 @@ function unit(a: Vec3): Vec3 {
   return n > 0 ? [a[0] / n, a[1] / n, a[2] / n] : [0, 0, 1];
 }
 
+/**
+ * cone-pill-no-pose-one (UIUX-predflight-READY.md item 4, RULED; UIUX's built checks of batch 258, point five): whether
+ * the photo's view can be drawn: a photo and its solution's own WCS (a verified solve or a pose estimate). A flight
+ * from the predicted sky over a photo with neither has no cone, so "Your photo's view" is not offered there.
+ */
+export function coneDrawable(session: ObservationSession): boolean {
+  return Boolean(session.observationSolution?.wcs && session.sourceAsset);
+}
+
 /** The cone's measures from the verified solve and the matched stars; none without a solve or a photo. */
 export function coneGeometryOf(session: ObservationSession): ConeGeometry | null {
-  const wcs = session.observationSolution?.wcs;
-  const asset = session.sourceAsset;
-  if (!wcs || !asset) return null;
+  if (!coneDrawable(session)) return null;
+  const wcs = session.observationSolution!.wcs!;
+  const asset = session.sourceAsset!;
   const axis = wcsCameraRows(wcs).z;
   // The photo's top as the page shows it: the ray through the upright image's top centre, made square to the axis
   const shown = orientedSize(asset.width, asset.height, asset.displayOrientation);

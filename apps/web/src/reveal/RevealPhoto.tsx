@@ -32,7 +32,7 @@ import { CRAFT_PICKER_FOOT, craftSpeedSource } from '../spatial/flight/pilotRead
 import { FlightClock } from '../spatial/flight/pilotReadout.js';
 import { craftFromSearch, type Craft } from '../spatial/flight/crafts.js';
 import { noDistanceSentence } from '../spatial/flight/flightRings.js';
-import { coneGeometryOf, coneLines } from '../spatial/flight/coneView.js';
+import { coneDrawable, coneGeometryOf, coneLines } from '../spatial/flight/coneView.js';
 import { ConeReadout, FlightPills } from '../spatial/flight/ConePieces.js';
 import { phoneSteerLine, restHintLine, steerLines, steeringSpeedLine } from '../spatial/flight/steering.js';
 import { CameraFlightSpeedLine } from '../spatial/flight/CameraFlightSpeedLine.js';
@@ -1936,7 +1936,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           host with no box of its own, so the row stands where it stood) */}
       {there && (
         <div className={returning ? 'flight-pills-host is-leaving' : 'flight-pills-host'} inert={returning} style={{ display: 'contents' }} data-stacked={flightLine && !cone && !sidewaysFit.pills ? '' : undefined} data-upright-stacked={uprightPills && pillsStacked ? '' : undefined}>
-          <FlightPills craftPill={<CraftPicker craft={craft} onPick={setCraft} phone={phone} />} cone={cone} onCone={() => setConeAsked((on) => !on)} phone={phone} photoView={photo.view} />
+          {/* cone-pill-no-pose-one (UIUX-predflight-READY.md item 4, RULED): the photo's view is offered only where it can be
+              drawn, never in a flight from the predicted sky over a photo with no solve and no pose estimate */}
+          <FlightPills craftPill={<CraftPicker craft={craft} onPick={setCraft} phone={phone} />} cone={cone} onCone={() => setConeAsked((on) => !on)} phone={phone} photoView={photo.view} showCone={coneDrawable(session)} />
         </div>
       )}
       {phone && there && details && (cone || !flightLine) && (
