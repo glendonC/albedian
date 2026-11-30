@@ -309,9 +309,7 @@ describe('CelestialMarkerOverlay (experience-4)', () => {
     // Selection and aria attributes
     expect(catBtn.getAttribute('aria-pressed')).toBe('true');
     expect(obsBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(catBtn.getAttribute('aria-label')).toContain('Betelgeuse');
-    expect(catBtn.getAttribute('aria-label')).toContain('Catalog Matched (Verified WCS)');
-    expect(catBtn.getAttribute('aria-label')).toContain('Selected');
+    expect(catBtn.getAttribute('aria-label')).toBe('Betelgeuse, Catalog matched, selected');
     expect(obsBtn.style.width).toBe('44px');
     expect(obsBtn.style.height).toBe('44px');
 

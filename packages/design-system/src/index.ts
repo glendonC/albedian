@@ -5,7 +5,7 @@ import {
 } from '@albedian/contracts';
 import { getEpistemicBadgeDescriptor } from '@albedian/evidence';
 import { HUD_FONTS } from './hudGlass.js';
-import { MOTION_TOKENS } from './look.js';
+import { LOOK_EVIDENCE, MOTION_TOKENS } from './look.js';
 
 export * from './hudGlass.js';
 export * from './look.js';
@@ -249,7 +249,9 @@ export function getMarkerVisualSpec(params: {
     showElbowConnector: params.isSelected,
     showKeyboardFocusRing: params.isFocused,
     showHoverHalo: params.isHovered && !params.isSelected,
-    ariaDescription: `${params.title} (${badge.label}${params.isSelected ? ', Selected' : ''})`,
+    // What a screen reader says (UIUX-enginewords-READY.md section 6, RULED 05:21 on 30 Nov): the name, the tag's own word
+    // on screen (look.ts), and selected when picked
+    ariaDescription: `${params.title}, ${LOOK_EVIDENCE[params.evidenceClass].word}${params.isSelected ? ', selected' : ''}`,
   };
 }
 

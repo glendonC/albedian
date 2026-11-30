@@ -6,6 +6,7 @@ import {
   computeAudioBusGains,
   computeContrastRatio,
   getMarkerVisualSpec,
+  LOOK_EVIDENCE,
   MOTION_TOKENS,
   resolveTransitionTiming,
   type MotionInteractionKind,
@@ -71,6 +72,22 @@ describe('@albedian/design-system: Tokens, Contrast, Markers, Motion & Audio Bus
 
     expect(selectedSpec.showElbowConnector).toBe(true);
     expect(selectedSpec.visibleRadiusPx).toBeGreaterThan(hoverSpec.visibleRadiusPx);
+  });
+
+  // mark-spoken-plain-one (UIUX-enginewords-READY.md section 6, RULED at the lead's line stamped 05:21 on 30 Nov): a screen
+  // reader hears a mark's name and the tag's own word on screen, then whether it is picked
+  it("speaks a mark as its name and its tag's own word, and selected when picked", () => {
+    const spoken = (evidenceClass: 'observed' | 'catalog_matched' | 'predicted' | 'simulated', isSelected: boolean) =>
+      getMarkerVisualSpec({ evidenceClass, title: 'Altair', isSelected, isFocused: false, isHovered: false }).ariaDescription;
+    expect(spoken('catalog_matched', false)).toBe('Altair, Catalog matched');
+    expect(spoken('catalog_matched', true)).toBe('Altair, Catalog matched, selected');
+    expect(spoken('observed', false)).toBe('Altair, Observed');
+    expect(spoken('predicted', true)).toBe('Altair, Predicted, selected');
+    expect(spoken('simulated', false)).toBe('Altair, Simulated');
+    // The tag's word, the one look.ts draws on the tag
+    for (const cls of ['observed', 'catalog_matched', 'predicted', 'simulated'] as const) {
+      expect(spoken(cls, false)).toBe(`Altair, ${LOOK_EVIDENCE[cls].word}`);
+    }
   });
 
   it('replaces spatial camera flight with the motion record\'s dissolve when reducedMotion is enabled', () => {
