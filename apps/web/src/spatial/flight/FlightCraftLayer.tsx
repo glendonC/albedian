@@ -326,7 +326,7 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   // frame at rest and set at the chase's share of the width, the star ahead in the open side
   const axes = alive ? chaseAxes(shown.craft.flightForward, shown.craft.flightUp) : null;
   const seen = axes ? { ...shown.craft, modelForward: axes.forward, modelUp: axes.up } : shown.craft;
-  const framed = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up) }) : framing;
+  const framed = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up), phone }) : framing;
   // floor-alive-one: at the floor the suit rises and settles above its framing point, before the phone's band fits it
   let frameNow = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
   const rotation = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;

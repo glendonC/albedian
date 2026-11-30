@@ -73,13 +73,14 @@ afterEach(() => {
 });
 
 const layer = () => container.querySelector('[data-testid="flight-stars"]')!;
-interface Sample { t: number; d: number; floor: number; hover: number; cruise: number; brake: number }
+interface Sample { t: number; d: number; floor: number; hover: number; cruise: number; brake: number; speed: number; fallBack: number }
 let clock = 0;
 function sample(): Sample {
-  const [, speed, brake] = layer().getAttribute('data-alive')!.split(' ').map(Number);
+  // craft-alive-four: the fifth value is the phone camera's fall-back
+  const [, speed, brake, , fallBack] = layer().getAttribute('data-alive')!.split(' ').map(Number);
   const [d, floor] = layer().getAttribute('data-near')!.split(' ').map(Number);
-  const w = poseWeights({ bank: 0, speed: speed!, brake: brake!, roll: 0 });
-  return { t: clock, d: d!, floor: floor!, ...w };
+  const w = poseWeights({ bank: 0, speed: speed!, brake: brake!, roll: 0, fallBack: 0 });
+  return { t: clock, d: d!, floor: floor!, ...w, speed: speed!, fallBack: fallBack! };
 }
 
 /** `rounds` frames of `ms` each, a sample taken after every one. */
@@ -190,5 +191,34 @@ describe('the suit\'s poses through a paced approach (craft-alive-three)', { tim
     await fly(1800, 1000 / 60, seen);
     expect(seen.length).toBeGreaterThan(1000);
     for (const s of seen) expect(s.hover).toBe(1);
+    // craft-alive-four: and the phone camera stands at its hover distance throughout
+    for (const s of seen) expect(s.fallBack).toBe(0);
+  });
+});
+
+// craft-alive-four (DECIDED-BY-LEAD 27 Nov 19:07, MOTION's ca3v2-measure.md): on the phone's paced approach the camera
+// falls back as the cruise comes, the figure's height halved 0.45 s after the hand-over as in the owner's reference, three
+// times its hover distance while the cruise is whole, and closes in through the brake to its hover distance at the floor.
+describe('the phone camera\'s fall-back through a paced approach (craft-alive-four)', { timeout: 60_000 }, () => {
+  it('the phone: three times farther at cruise whole, the height halved 0.45 s after the hand-over, at the hover distance from the floor on', async () => {
+    await steer(390, 844, true);
+    const seen: Sample[] = [];
+    await fly(2400, 1000 / 60, seen);
+    // The hand-over: the frame the speed signal first moves from rest (the cruise asked from there)
+    const handed = seen.findIndex((s) => s.speed > 0);
+    expect(handed).toBeGreaterThanOrEqual(0);
+    const t0 = seen[handed]!.t - 1 / 60;
+    const halved = seen.find((s) => 1 / (1 + 2 * s.fallBack) <= 0.5)!;
+    expect(Math.abs(halved.t - t0 - 0.45)).toBeLessThanOrEqual(1 / 30);
+    const hovered = seen.findIndex(atHover);
+    expect(hovered).toBeGreaterThan(60);
+    const tHover = seen[hovered]!.t;
+    const cruising = seen.filter((s) => s.t >= t0 + 1.5 && s.t <= tHover - BRAKE_BEFORE_HOVER_S - 0.05);
+    expect(cruising.length).toBeGreaterThan(60);
+    for (const s of cruising) expect(s.fallBack).toBeGreaterThan(0.95);
+    expect(seen[hovered]!.fallBack).toBeLessThan(0.1);
+    const held = seen.filter((s) => s.t >= tHover + 0.5);
+    expect(held.length).toBeGreaterThan(30);
+    for (const s of held) expect(s.fallBack).toBeLessThan(0.01);
   });
 });

@@ -1108,7 +1108,7 @@ export const FlightStarsLayer: React.FC<{
       const svg = steerRings.current;
       if (svg) svg.innerHTML = flightRings(session, v, keepOutBoxes(), ringRadius).map((r) => `<circle data-finding-id="${r.findingId}" cx="${r.xPx}" cy="${r.yPx}" r="${ringRadius}" fill="none" stroke="${RING_STROKE}" stroke-width="1"></circle>`).join('');
       craftDraw.current?.(craftNow);
-      layerEl.current?.setAttribute('data-alive', `${a.bank.toFixed(3)} ${a.speed.toFixed(3)} ${a.brake.toFixed(3)} ${a.roll.toFixed(3)}`);
+      layerEl.current?.setAttribute('data-alive', `${a.bank.toFixed(3)} ${a.speed.toFixed(3)} ${a.brake.toFixed(3)} ${a.roll.toFixed(3)} ${a.fallBack.toFixed(3)}`);
       layerEl.current?.setAttribute('data-rise', rise.current.toFixed(5));
       layerEl.current?.setAttribute('data-from-earth-pc', Math.hypot(s.positionPc[0], s.positionPc[1], s.positionPc[2]).toFixed(4));
       tell(s);

@@ -40,15 +40,28 @@ export const ALIVE_TAU = { bank: 0.15, speed: 0.4, brake: 0.2, cameraRoll: 0.3 }
 /** How many doublings of the start speed make the full speed share (sixteen times the start speed). */
 const SPEED_DOUBLINGS = 4;
 
-/** The smoothed signals, each 0 at rest: bank -1 to 1 (a turn left to right), speed and brake 0 to 1, camera roll. */
+/**
+ * craft-alive-four (DECIDED-BY-LEAD 27 Nov 19:07, MOTION's ca3v2-measure.md and approach-curve-numbers.md item 3): the
+ * phone camera's distance from the craft follows the cruise weight, `atCruise` times its hover distance at cruise whole
+ * (the owner's reference: the figure a glow of a few percent of the frame's width with the camera about three times
+ * farther) and the hover distance at hover, on `tauS` behind the cruise weight, so with the speed's own smoothing ahead
+ * of it the figure's height halves 0.45 s after the cruise is asked, as the reference's camera falls back.
+ */
+export const PHONE_FALL_BACK = { atCruise: 3, tauS: 0.16 } as const;
+
+/**
+ * The smoothed signals, each 0 at rest: bank -1 to 1 (a turn left to right), speed and brake 0 to 1, camera roll, and
+ * the phone camera's fall-back 0 (its hover distance) to 1 (PHONE_FALL_BACK.atCruise times it).
+ */
 export interface AliveSignals {
   readonly bank: number;
   readonly speed: number;
   readonly brake: number;
   readonly roll: number;
+  readonly fallBack: number;
 }
 
-export const ALIVE_AT_REST: AliveSignals = { bank: 0, speed: 0, brake: 0, roll: 0 };
+export const ALIVE_AT_REST: AliveSignals = { bank: 0, speed: 0, brake: 0, roll: 0, fallBack: 0 };
 
 /** The speed's share of the way from the start speed to sixteen times it, 0 to 1, on doublings. */
 export function speedShare(speedPcPerS: number, startPcPerS: number): number {
@@ -61,7 +74,9 @@ export function speedShare(speedPcPerS: number, startPcPerS: number): number {
  * (held to -1 to 1), the speed, and whether the brake is held. While a finger is down (`dragHeld`) the bank is the
  * drag's share at once, since the hands already follow the drag's own speed on their short time constant
  * (craft-alive-drag-one); otherwise it follows on `ALIVE_TAU.bank`. Under Reduce Motion the bank, the brake and the roll
- * stay at rest.
+ * stay at rest. craft-alive-four: the phone camera's fall-back follows the cruise weight the poses show (poseWeights:
+ * the speed's share of what the brake leaves), never beyond the cruise asked (the pace's, or the speed's share with no
+ * brake held), on PHONE_FALL_BACK.tauS; under Reduce Motion it stays at rest.
  */
 export function stepAlive(
   prev: AliveSignals,
@@ -75,11 +90,17 @@ export function stepAlive(
   const brakeTo = ask.reduced ? 0 : ask.pace ? ask.pace.brake : ask.braking ? 1 : 0;
   const speedTo = ask.reduced ? 0 : ask.pace ? ask.pace.cruise : speedShare(ask.speedPcPerS, ask.startPcPerS);
   const bank = ask.dragHeld && dt > 0 ? bankTo : prev.bank + (bankTo - prev.bank) * k(ALIVE_TAU.bank);
+  const speed = prev.speed + (speedTo - prev.speed) * k(ALIVE_TAU.speed);
+  const brake = prev.brake + (brakeTo - prev.brake) * k(ALIVE_TAU.brake);
+  // craft-alive-four: no farther back than the cruise still asked, so once the brake is asked the camera closes on its own
+  // time constant, and at the floor it holds the hover distance while the speed signal settles behind the brake's
+  const cruise = Math.min(Math.max(0, Math.min(1, speed)) * (1 - Math.max(0, Math.min(1, brake))), speedTo * (1 - brakeTo));
   return {
     bank,
-    speed: prev.speed + (speedTo - prev.speed) * k(ALIVE_TAU.speed),
-    brake: prev.brake + (brakeTo - prev.brake) * k(ALIVE_TAU.brake),
+    speed,
+    brake,
     roll: ask.reduced ? 0 : prev.roll + (ALIVE.cameraRollShare * bank - prev.roll) * k(ALIVE_TAU.cameraRoll),
+    fallBack: ask.reduced ? 0 : prev.fallBack + (cruise - prev.fallBack) * k(PHONE_FALL_BACK.tauS),
   };
 }
 
@@ -191,13 +212,17 @@ export function rolledRows(rows: WcsCameraRows, alive: AliveSignals): WcsCameraR
 /**
  * The chase view's framing: the craft fills a third of the frame's height at the start speed (LEAD ANSWER 01:53:
  * every craft, whatever its true size), and the camera falls back with speed to 55 percent of it at sixteen times.
+ * craft-alive-four: on the phone (`over.phone`) the camera stands at its hover distance times 1 to
+ * PHONE_FALL_BACK.atCruise by the fall-back, so the craft is drawn that many times smaller; the speed's share sizes it
+ * on the laptop only.
  */
-export function aliveFraming(base: CraftFraming, alive: AliveSignals, over?: { viewportWidthPx: number; diameterPerHeight: number }): CraftFraming {
+export function aliveFraming(base: CraftFraming, alive: AliveSignals, over?: { viewportWidthPx: number; diameterPerHeight: number; phone?: boolean }): CraftFraming {
   const frame = base.frameHeightPx ?? base.diameterPx * 3;
   // craft-alive-shoulder-one: sized by its height (the framing's diameter per unit of the craft's height on screen) and
   // set at the chase's share of the width, the star ahead in the open side
   const perHeight = over?.diameterPerHeight ?? 1;
-  return { ...base, ...(over ? { xPx: ALIVE.chaseXShare * over.viewportWidthPx } : {}), diameterPx: (frame / 3) * perHeight * (1 - ALIVE.fallBackAtCruise * alive.speed) };
+  const back = over?.phone ? 1 / (1 + (PHONE_FALL_BACK.atCruise - 1) * Math.max(0, Math.min(1, alive.fallBack))) : 1 - ALIVE.fallBackAtCruise * alive.speed;
+  return { ...base, ...(over ? { xPx: ALIVE.chaseXShare * over.viewportWidthPx } : {}), diameterPx: (frame / 3) * perHeight * back };
 }
 
 /**

@@ -351,10 +351,12 @@ const PHONES = [
 
 const STEERED: readonly AliveSignals[] = [
   ALIVE_AT_REST,
-  { bank: 0, speed: 1, brake: 0, roll: 0 },
-  { bank: 0, speed: 0, brake: 1, roll: 0 },
-  { bank: 1, speed: 1, brake: 0, roll: 0.35 },
-  { bank: -1, speed: 0.5, brake: 0.5, roll: -0.35 },
+  { bank: 0, speed: 1, brake: 0, roll: 0, fallBack: 0 },
+  { bank: 0, speed: 0, brake: 1, roll: 0, fallBack: 0 },
+  { bank: 1, speed: 1, brake: 0, roll: 0.35, fallBack: 0 },
+  { bank: -1, speed: 0.5, brake: 0.5, roll: -0.35, fallBack: 0.25 },
+  // craft-alive-four: the phone camera three times farther at cruise whole
+  { bank: 1, speed: 1, brake: 0, roll: 0.35, fallBack: 1 },
 ];
 
 describe('every craft in the hangar on the phone', () => {
@@ -434,6 +436,45 @@ describe('every craft in the hangar on the phone', () => {
       expect(out).toEqual([]);
     }, 60_000);
   }
+
+  // craft-alive-four (DECIDED-BY-LEAD 27 Nov 19:07, MOTION's ca3v2-measure.md): steered on the phone, the camera's distance
+  // follows the fall-back: at cruise whole every craft is drawn at a third of the size it is framed at with the camera
+  // at its hover distance (wherever the band left that size as framed), the band kept at the hover; the laptop's chase
+  // does not read the fall-back
+  it('draws every craft of the hangar on the phone a third of its hover size with the camera three times farther, and the laptop as before', async () => {
+    const at = async (w: number, h: number, phone: boolean, id: string, alive: AliveSignals) => {
+      const camera = flightCameraOf(there(), w, h)!;
+      const rows: WcsCameraRows = steerStartOf(camera).rows;
+      const drawRef: { current: ((s: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows; alive?: AliveSignals }) => void) | null } = { current: null };
+      const framing = phone ? phoneCraftFraming(w, 448) : undefined;
+      await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS[id]!, load: boxModel(id), makeRenderer, framing, phone, drawRef })));
+      await act(async () => await new Promise((r) => setTimeout(r, 0)));
+      act(() => drawRef.current!({ positionPc: camera.observerPc, rows, craftRows: rows, alive }));
+      const el = container.querySelector('[data-testid="flight-craft"]')!;
+      const got = { d: Number(el.getAttribute('data-diameter')), box: boxOf() };
+      act(() => root.unmount());
+      root = createRoot(container);
+      return got;
+    };
+    const cruise: AliveSignals = { bank: 0, speed: 1, brake: 0, roll: 0, fallBack: 1 };
+    const hover: AliveSignals = { ...cruise, fallBack: 0 };
+    const band = { top: PHONE_SKY_TOP_PX + PHONE_BAND_CLEAR_PX + 1, foot: 448 - PHONE_BAND_CLEAR_PX - 1, left: PHONE_BAND_CLEAR_PX + 1, right: 390 - PHONE_BAND_CLEAR_PX - 1 };
+    const misses: string[] = [];
+    let framedAsIs = 0;
+    for (const id of ids) {
+      const near = await at(390, 844, true, id, hover);
+      const far = await at(390, 844, true, id, cruise);
+      // a hover box inside the band with room to spare was drawn at its framed size, so the camera's own distance shows
+      const [x0, y0, x1, y1] = near.box;
+      if (x0 > band.left && y0 > band.top && x1 < band.right && y1 < band.foot) {
+        framedAsIs++;
+        if (!(Math.abs(far.d * 3 - near.d) < 0.05)) misses.push(`${id}: ${far.d.toFixed(2)} at cruise against ${near.d.toFixed(2)} at hover`);
+      } else if (!(far.d < near.d)) misses.push(`${id}: ${far.d.toFixed(2)} at cruise, not under its fitted ${near.d.toFixed(2)} at hover`);
+    }
+    expect(misses).toEqual([]);
+    expect(framedAsIs).toBeGreaterThan(ids.length / 2);
+    for (const id of ['voyager', 'astronaut-emu']) expect((await at(1440, 900, false, id, cruise)).d, id).toBeCloseTo((await at(1440, 900, false, id, hover)).d, 6);
+  }, 60_000);
 
   // craft-phone-frame-two (DECIDED-BY-LEAD 28 Nov 05:37): the four craft whose boxes, made whole inside the sides at the
   // arrival's resting place on the 390 by 844 phone, reached over the star flown to: the sides first, then up above the
@@ -555,7 +596,7 @@ describe('every craft in the hangar on the phone', () => {
       await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS[id]!, load: boxModel(id), makeRenderer: recording, framing, phone: true, drawRef })));
       await act(async () => await new Promise((r) => setTimeout(r, 0)));
       compare(`${id} floor`);
-      act(() => drawRef.current!({ positionPc: camera.observerPc, rows, craftRows: rows, alive: { bank: 1, speed: 1, brake: 0, roll: 0.35 } }));
+      act(() => drawRef.current!({ positionPc: camera.observerPc, rows, craftRows: rows, alive: { bank: 1, speed: 1, brake: 0, roll: 0.35, fallBack: 0 } }));
       compare(`${id} steered`);
       act(() => root.unmount());
       root = createRoot(container);

@@ -26,13 +26,13 @@ describe('the poses\' weights from the alive signals', () => {
   it('never leaves the three outside 0 to 1, and they always sum to 1, whatever the signals (the bank does not pose)', () => {
     fc.assert(
       fc.property(fc.double({ min: -2, max: 3, noNaN: true }), fc.double({ min: -2, max: 3, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), (speed, brake, bank) => {
-        const w = poseWeights({ bank, speed, brake, roll: 0 });
+        const w = poseWeights({ bank, speed, brake, roll: 0, fallBack: 0 });
         for (const k of SUIT_POSES) {
           expect(w[k]).toBeGreaterThanOrEqual(0);
           expect(w[k]).toBeLessThanOrEqual(1);
         }
         expect(w.hover + w.cruise + w.brake).toBeCloseTo(1, 12);
-        expect(poseWeights({ bank: 0, speed, brake, roll: 0 })).toEqual(w);
+        expect(poseWeights({ bank: 0, speed, brake, roll: 0, fallBack: 0 })).toEqual(w);
       }),
       { seed, numRuns: 200 }
     );

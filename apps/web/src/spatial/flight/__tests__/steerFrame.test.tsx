@@ -176,7 +176,7 @@ describe('steering drawn by one frame loop (steer-frame-one)', () => {
     const cam = arrivedFlightCamera(camera, shiftPx);
     // The turn banks the craft and rolls the drawn camera with it: the layer reports the signals it drew with
     expect(Math.abs(alive.bank)).toBeGreaterThan(0.5);
-    expect(container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-alive')).toBe(`${alive.bank.toFixed(3)} ${alive.speed.toFixed(3)} ${alive.brake.toFixed(3)} ${alive.roll.toFixed(3)}`);
+    expect(container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-alive')).toBe(`${alive.bank.toFixed(3)} ${alive.speed.toFixed(3)} ${alive.brake.toFixed(3)} ${alive.roll.toFixed(3)} ${alive.fallBack.toFixed(3)}`);
     const wantRings = flightRings(session, starViewOfSteer(cam, { positionPc: want.positionPc, rows: rolledRows(want.chase, alive) }), [], RING_RADIUS_PX);
     expect(wantRings.length).toBeGreaterThan(0);
     const circles = [...container.querySelectorAll('[data-testid="flight-rings"] circle')];

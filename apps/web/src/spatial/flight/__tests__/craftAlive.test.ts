@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
-import { ALIVE, ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, aliveFraming, diameterPerHeight, screenBoxOf, capLead, maxLeadRad, aliveRotation, axisRotation, chaseAxes, rolledRows, rotatedAboutCentre, speedShare, stepAlive } from '../craftAlive.js';
+import { ALIVE, ALIVE_AT_REST, ALIVE_TAU, PHONE_FALL_BACK, aliveAsk, aliveFrame, aliveFraming, diameterPerHeight, screenBoxOf, capLead, maxLeadRad, aliveRotation, axisRotation, chaseAxes, rolledRows, rotatedAboutCentre, speedShare, stepAlive } from '../craftAlive.js';
 import { DRAG_FULL_BANK_PX_S, STEER_KEY_TURN_RAD_S, STEER_START_SPEED_PC_S, SteerHands } from '../steering.js';
 import { CRAFTS, HANGAR_CRAFTS } from '../crafts.js';
 import { dispatchAlbedianAction } from '@albedian/observation';
@@ -251,5 +251,85 @@ describe('the lead held within a quarter of the width (craft-alive-shoulder-one,
     // Within the bound the chase is left as it is
     const near: WcsCameraRows = { x: [Math.cos(0.1), 0, -Math.sin(0.1)], y: [0, 1, 0], z: [Math.sin(0.1), 0, Math.cos(0.1)] };
     expect(capLead(ROWS, near, max)).toBe(ROWS);
+  });
+});
+
+// craft-alive-four (DECIDED-BY-LEAD 27 Nov 19:07 on MOTION's ca3v2-measure.md and approach-curve-numbers.md item 3): the
+// phone camera's distance follows the cruise weight, about three times its hover distance at cruise whole and the hover
+// distance at hover, its rise eased as the owner's reference halves the figure's height in 0.45 s; under Reduce Motion
+// at rest. The laptop keeps its own rule (55 percent of the framed size at sixteen times the start speed).
+describe('the phone camera\'s fall-back (craft-alive-four)', () => {
+  const PACED = { ...ASK, speedPcPerS: 0, pace: { cruise: 1, brake: 0 } };
+  const height = (f: number) => 1 / (1 + (PHONE_FALL_BACK.atCruise - 1) * f);
+
+  it('is MOTION\'s: three times the hover distance at cruise whole, eased on 0.16 s behind the cruise weight', () => {
+    expect(PHONE_FALL_BACK).toEqual({ atCruise: 3, tauS: 0.16 });
+    expect(ALIVE_AT_REST.fallBack).toBe(0);
+  });
+
+  for (const fps of [60, 30]) {
+    it(`halves the figure's height 0.45 s after a paced approach asks the whole cruise, within one frame at ${fps} frames a second`, () => {
+      const dt = 1 / fps;
+      let s = ALIVE_AT_REST;
+      let halved = Infinity;
+      for (let i = 1; i <= 3 * fps; i++) {
+        s = stepAlive(s, PACED, dt);
+        if (halved === Infinity && height(s.fallBack) <= 0.5) halved = i * dt;
+      }
+      expect(Math.abs(halved - 0.45)).toBeLessThanOrEqual(dt + 1e-9);
+      // and stands three times farther once the cruise is whole
+      expect(s.fallBack).toBeGreaterThan(0.99);
+    });
+  }
+
+  it('follows the cruise weight, not the speed alone: the brake brings the camera back to its hover distance', () => {
+    let s = run(PACED, 4);
+    expect(s.fallBack).toBeGreaterThan(0.99);
+    // The brake asked 0.75 s before the hover (BRAKE_BEFORE_HOVER_S): back within 5 percent of the hover distance by then
+    const brake = { ...PACED, pace: { cruise: 0, brake: 1 } };
+    for (let t = 0; t < 0.75 - 1e-9; t += 1 / 60) s = stepAlive(s, brake, 1 / 60);
+    expect(1 / height(s.fallBack)).toBeLessThan(1.05);
+    // At the hover the brake lets go faster than the speed settles, so the poses' cruise weight comes back a little; the
+    // camera, asked no cruise, keeps closing and never backs off at the floor
+    const hover = { ...PACED, pace: { cruise: 0, brake: 0 } };
+    let rebound = 0;
+    for (let t = 0; t < 1.5; t += 1 / 60) {
+      const next = stepAlive(s, hover, 1 / 60);
+      rebound = Math.max(rebound, next.speed * (1 - next.brake));
+      expect(next.fallBack).toBeLessThanOrEqual(s.fallBack);
+      s = next;
+    }
+    expect(rebound).toBeGreaterThan(0.02);
+    expect(s.fallBack).toBeLessThan(1e-4);
+    // and on the free flight's own speed share, as the poses' cruise weight is
+    expect(run({ ...ASK, speedPcPerS: 16 }, 4).fallBack).toBeGreaterThan(0.99);
+    expect(run({ ...ASK, speedPcPerS: 16, braking: true }, 4).fallBack).toBeLessThan(0.01);
+    // S let go at speed: the body leaves the brake on the brake's own smoothing, and the camera falls back behind it,
+    // never ahead of the cruise the pose shows
+    let f = run({ ...ASK, speedPcPerS: 16, braking: true }, 4);
+    for (let t = 0; t < 1; t += 1 / 60) {
+      f = stepAlive(f, { ...ASK, speedPcPerS: 16 }, 1 / 60);
+      expect(f.fallBack).toBeLessThanOrEqual(f.speed * (1 - f.brake) + 1e-12);
+    }
+    expect(f.fallBack).toBeGreaterThan(0.9);
+  });
+
+  it('stays at rest under Reduce Motion', () => {
+    expect(run({ ...PACED, reduced: true }, 3).fallBack).toBe(0);
+    expect(stepAlive({ ...ALIVE_AT_REST, fallBack: 0.6 }, { ...PACED, reduced: true }, 1 / 60).fallBack).toBe(0);
+  });
+
+  it('frames the phone\'s craft three times farther at cruise whole and leaves the laptop\'s framing to its own rule', () => {
+    const phone = { xPx: 195, yPx: 400, diameterPx: 184, frameHeightPx: 480 };
+    const over = { viewportWidthPx: 390, diameterPerHeight: 1.5, phone: true };
+    expect(aliveFraming(phone, ALIVE_AT_REST, over).diameterPx).toBe(240);
+    expect(aliveFraming(phone, { ...ALIVE_AT_REST, fallBack: 1 }, over).diameterPx).toBeCloseTo(80, 9);
+    expect(aliveFraming(phone, { ...ALIVE_AT_REST, fallBack: 0.5 }, over).diameterPx).toBeCloseTo(120, 9);
+    // On the phone the speed's share no longer sizes it: the camera's distance is the fall-back's
+    expect(aliveFraming(phone, { ...ALIVE_AT_REST, speed: 1 }, over).diameterPx).toBe(240);
+    const laptop = { xPx: 720, yPx: 558, diameterPx: 320, frameHeightPx: 900 };
+    const wide = { viewportWidthPx: 1440, diameterPerHeight: 1.5 };
+    expect(aliveFraming(laptop, { ...ALIVE_AT_REST, fallBack: 1 }, wide).diameterPx).toBe(450);
+    expect(aliveFraming(laptop, { ...ALIVE_AT_REST, speed: 1, fallBack: 1 }, wide).diameterPx).toBeCloseTo(247.5, 9);
   });
 });
