@@ -550,7 +550,8 @@ describe('pixel crop (hud-5)', () => {
 });
 
 describe('Go there key (hud-5)', () => {
-  it('goes there on G when the star can be entered, never inside a field, with a modifier, or when Go there is off', () => {
+  // g-from-button-one: a focused button owns only its own Space and Enter, so G goes there from it (as keys-2 gave "/")
+  it('goes there on G when the star can be entered, from a focused button too, never inside a field, with a modifier, or when Go there is off', () => {
     const session = createSyntheticCalibratedSession();
     const onRunUtterance = vi.fn();
     renderCard({ session, selectedFinding: betelgeuseIn(session), onRunUtterance });
@@ -561,7 +562,13 @@ describe('Go there key (hud-5)', () => {
     press('G', { shiftKey: true });
     expect(onRunUtterance).toHaveBeenCalledTimes(2);
 
-    const owners = ['input', 'textarea', 'select', 'button'].map((tag) => document.createElement(tag));
+    const focused = document.createElement('button');
+    document.body.append(focused);
+    expect(press('g', {}, focused).defaultPrevented).toBe(true);
+    focused.remove();
+    expect(onRunUtterance).toHaveBeenCalledTimes(3);
+
+    const owners = ['input', 'textarea', 'select'].map((tag) => document.createElement(tag));
     const editable = document.createElement('div');
     editable.contentEditable = 'true';
     Object.defineProperty(editable, 'isContentEditable', { value: true });
@@ -572,16 +579,16 @@ describe('Go there key (hud-5)', () => {
     press('g', { ctrlKey: true });
     press('g', { altKey: true });
     press('g', { repeat: true });
-    expect(onRunUtterance).toHaveBeenCalledTimes(2);
+    expect(onRunUtterance).toHaveBeenCalledTimes(3);
 
     renderCard({ session, selectedFinding: null, onRunUtterance });
     press('g');
-    expect(onRunUtterance).toHaveBeenCalledTimes(2);
+    expect(onRunUtterance).toHaveBeenCalledTimes(3);
 
     const unconstrained = { ...betelgeuseIn(session), inferredDistancePc: undefined };
     renderCard({ session, selectedFinding: unconstrained, onRunUtterance });
     const ignored = press('g');
-    expect(onRunUtterance).toHaveBeenCalledTimes(2);
+    expect(onRunUtterance).toHaveBeenCalledTimes(3);
     // The key stays free for anything else when Go there is off
     expect(ignored.defaultPrevented).toBe(false);
   });

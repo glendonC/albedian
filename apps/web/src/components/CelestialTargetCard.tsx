@@ -306,7 +306,8 @@ export const CelestialTargetCard: React.FC<CelestialTargetCardProps> = ({
       if (event.key !== 'g' && event.key !== 'G') return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || target?.isContentEditable) return;
+      // g-from-button-one: fields own G; a focused button owns only its own Space and Enter, so G goes there from it
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
       event.preventDefault();
       goThere.current();
     };

@@ -64,8 +64,8 @@ export const StarCard: React.FC<StarCardProps> = ({ finding, originalPixels, onT
       }
       if (!canGoThere || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (event.key !== 'g' && event.key !== 'G') return;
-      // A focused button keeps its own keys
-      if ((event.target as HTMLElement | null)?.tagName?.toLowerCase() === 'button') return;
+      // g-from-button-one: a focused button owns only its own Space and Enter, so G goes there from it too (a keyboard
+      // person's focus is always on the mark that opened the card, or on the card's own buttons), as keys-2 gave "/"
       event.preventDefault();
       goThere.current();
     };

@@ -122,7 +122,10 @@ describe('StarCard: the approved card, word for word', () => {
     expect(q('.look-main')).toBeNull();
   });
 
-  it('goes there once per press, and with G, but not while typing, with a modifier, or from a focused button', () => {
+  // g-from-button-one (WEB-UX-walk-main-NOTE.md item 4): a keyboard person's focus always stands on a button (the
+  // star's mark that Enter opened the card from, or one of the card's own), so G is not kept from a focused button: a
+  // button owns only its own Space and Enter, as keys-2 gave "/" (AskBar.tsx ownedByControl). Fields still own G.
+  it('goes there once per press, and with G, from a focused button too, but not while typing or with a modifier', () => {
     const onGoThere = vi.fn();
     showCard(betelgeuse, { onGoThere });
     act(() => (q('.reveal-card__acts .look-main') as HTMLButtonElement).click());
@@ -134,12 +137,23 @@ describe('StarCard: the approved card, word for word', () => {
     key('g', window, { ctrlKey: true });
     key('g', window, { altKey: true });
     key('g', window, { repeat: true });
-    key('g', q('.reveal-card__acts .look-second')!);
     const input = document.createElement('input');
     container.appendChild(input);
     key('g', input);
+    const area = document.createElement('textarea');
+    container.appendChild(area);
+    key('g', area);
     key('h');
     expect(onGoThere).toHaveBeenCalledTimes(3);
+    // The card's own buttons and a focused mark (a button over the photo) leave G to the card
+    expect(key('g', q('.reveal-card__acts .look-second')!).defaultPrevented).toBe(true);
+    expect(onGoThere).toHaveBeenCalledTimes(4);
+    const mark = document.createElement('button');
+    mark.className = 'reveal-mark';
+    container.appendChild(mark);
+    mark.focus();
+    expect(key('g', mark).defaultPrevented).toBe(true);
+    expect(onGoThere).toHaveBeenCalledTimes(5);
   });
 
   it('does not go there with G for a star it cannot fly to', () => {
