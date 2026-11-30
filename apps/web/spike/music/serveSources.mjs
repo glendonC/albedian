@@ -130,5 +130,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const server = createSourcesServer({ sourcesDir, factsFile: path.resolve(args.facts), listed });
   const { port } = await listenOnLoopback(server, Number(args.port));
   const count = fs.existsSync(sourcesDir) ? 'present' : 'missing (fetch them first; see sources.json)';
-  console.log(`music sources on http://${LOOPBACK}:${port}/ (${path.relative(repoRoot, sourcesDir) || sourcesDir} ${count}, ${listed.size} files listed)`);
+  // music-line-count-one: no count here. The list's size is the spike's allow-list, not the files present nor the ones
+  // the app plays, and pnpm field's ready line counts those (the judges' path walk, 30 Nov: "216 files listed" printed
+  // just above "Music: 144 sample files")
+  console.log(`music sources on http://${LOOPBACK}:${port}/ (${path.relative(repoRoot, sourcesDir) || sourcesDir} ${count})`);
 }

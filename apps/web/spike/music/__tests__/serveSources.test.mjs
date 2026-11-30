@@ -192,6 +192,32 @@ describe('the development sources server', () => {
 });
 
 describe('the sources server as pnpm field starts it', () => {
+  // music-line-count-one: its first line, the first a person reads from pnpm field, names no count; the size of the
+  // allow-list it serves from is not the 144 files the app plays, which the ready line under it counts
+  it('says where it serves and whether the folder is there, and names no count', async () => {
+    const step = fieldPlan({ lan: false, env: { ...process.env }, musicPort: 0 }).music;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'albedian-field-music-'));
+    const repoRoot = new URL('../../../../../', import.meta.url).pathname;
+    const child = spawn(step.command, [...step.args, '--sources', dir, '--facts', path.join(dir, 'facts.json')], { cwd: repoRoot, env: step.env });
+    try {
+      const line = await new Promise((resolve, reject) => {
+        let out = '';
+        child.stdout.on('data', (chunk) => {
+          out += chunk;
+          if (out.includes('\n')) resolve(out.split('\n')[0]);
+        });
+        child.on('exit', (code) => reject(new Error(`serveSources.mjs exited (${code}) before its line: ${out}`)));
+      });
+      // The folder as the server names it, relative to the repository's root
+      const port = /http:\/\/127\.0\.0\.1:(\d+)\//.exec(line)?.[1];
+      expect(line).toBe(`music sources on http://127.0.0.1:${port}/ (${path.relative(repoRoot, dir) || dir} present)`);
+      expect(line).not.toMatch(/listed|\d+ files/);
+    } finally {
+      child.kill();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('reads the committed sources.json for its list: a listed file is served, an unlisted one refused', async () => {
     // The very command scripts/field.mjs runs, on a folder made for the test instead of .cache/music
     const step = fieldPlan({ lan: false, env: { ...process.env }, musicPort: 0 }).music;
