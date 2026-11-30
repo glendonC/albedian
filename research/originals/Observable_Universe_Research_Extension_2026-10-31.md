@@ -501,7 +501,7 @@ Notably, `evidenceClass` labels **the finding's grounding**, not whether every r
 
 **Hypothesis:** known observation time and approximate place suffice to compute a credible historical sky independently of image solving.
 
-**Assets:** at least three observations with known UTC time/location/pointing; one southern-hemisphere test case; ephemeris and stellar catalog subset; validated comparison using Stellarium or independent planetarium.
+**Assets:** at least three observations with known UTC time/location/pointing; one test case from a different latitude; ephemeris and stellar catalog subset; validated comparison using Stellarium or independent planetarium.
 
 **Procedure:** choose one clock/coordinate convention; query planet/Moon positions via Horizons or Skyfield; propagate bright-star positions as appropriate; transform RA/Dec to local Alt/Az using Astropy; independently compare object direction and Moon phase at documented times; vary timestamp by ±5 minutes and location by ±10 km to visualize sensitivity; keep expected objects separate from actual image detections.
 
