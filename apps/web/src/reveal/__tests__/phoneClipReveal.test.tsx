@@ -363,7 +363,7 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
       position: 'absolute',
       left: '24px',
       right: '24px',
-      top: 'calc(100cqh - 206px)',
+      top: 'calc(min(100cqh, 844px) - 206px)',
       transform: 'translateY(-100%)',
       'min-height': '0',
     });
@@ -373,7 +373,7 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
       position: 'absolute',
       left: '24px',
       right: '24px',
-      top: 'calc(100cqh - 206px)',
+      top: 'calc(min(100cqh, 844px) - 206px)',
       transform: 'translateY(-100%)',
       display: 'flex',
       'flex-direction': 'column',

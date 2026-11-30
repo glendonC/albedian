@@ -3200,7 +3200,8 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: calc(100cqh - 206px);
+  /* phone-foot-clip-tall-one (UIUX-phone-foot-safari-built-NOTE.md): on the clip slot's foot, which stays at 638 in a taller window */
+  top: calc(min(100cqh, 844px) - 206px);
   transform: translateY(-100%);
   min-height: 0;
 }
@@ -3222,7 +3223,8 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: calc(100cqh - 206px);
+  /* phone-foot-clip-tall-one (UIUX-phone-foot-safari-built-NOTE.md): on the clip slot's foot, which stays at 638 in a taller window */
+  top: calc(min(100cqh, 844px) - 206px);
   transform: translateY(-100%);
   display: flex;
   flex-direction: column;

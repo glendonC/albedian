@@ -31,7 +31,7 @@ function rule(selector: string): Record<string, string> {
 /** A length as it lays out in a window `h` px tall: 100% and 100cqh are the window's height (the box is the window). */
 function at(value: string, h: number): number {
   const expr = value
-    .replace(/min\(100%, 844px\)/g, String(Math.min(h, 844)))
+    .replace(/min\(100(?:%|cqh), 844px\)/g, String(Math.min(h, 844)))
     .replace(/100cqh|100%/g, String(h))
     .replace(/px/g, '')
     .replace(/^calc\((.*)\)$/, '$1');
@@ -50,14 +50,12 @@ const TOPS: ReadonlyArray<readonly [string, 'top' | 'padding-top' | 'bottom' | '
   // the no-match screen and a clip's no-match
   ['.reveal-status.is-unmatched.is-phone', 'padding-top', 654],
   ['.reveal-status.is-unmatched.is-phone.is-clip:not(.is-refused)', 'padding-top', 772],
-  ['.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead', 'top', 638],
   // the refused state after Solve from here
   ['.reveal-status.is-unmatched.is-phone.is-refused > .look-tag', 'top', 614],
   ['.reveal-status.is-unmatched.is-phone.is-refused > .reveal-status__lead', 'top', 654],
   ['.reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept', 'top', 712],
   ['.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-go', 'top', 772],
   ['.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-more', 'top', 832],
-  ['.align-refused__block', 'top', 638],
   // aligning
   ['.align-phone__tag', 'top', 614],
   ['.align-phone__lead', 'top', 654],
@@ -121,6 +119,19 @@ describe('the phone blocks stand from the window\'s foot (phone-foot-safari-one)
     }
     // The sideways column keeps its own padding
     expect(rule('.reveal-phone-scroll.is-column .reveal-status.is-unmatched.is-phone').padding).toBe('0 0 44px');
+  });
+
+  // phone-foot-clip-tall-one (UIUX-phone-foot-safari-built-NOTE.md, the lead's line of 08:49): on a clip the no-match
+  // lead and the refused block are drawn over the clip slot's foot with their 44 px fade, and that foot stays at 638 in
+  // a window taller than 844 (bottom: max(206px, calc(100% - 638px))), so they follow it, not the window's foot
+  it("keeps a clip's no-match lead and refused block on the clip slot's foot: rising with a shorter window, at 638 in a taller one", () => {
+    for (const selector of ['.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead', '.align-refused__block']) {
+      const top = rule(selector).top!;
+      expect(at(top, FRAME), selector).toBe(638);
+      expect(at(top, SAFARI), selector).toBe(538);
+      expect(at(top, TALL), selector).toBe(638);
+      expect(top, selector).toContain('100cqh');
+    }
   });
 
   it("keeps the working screen's photo fade on the photo slot's foot: rising with a shorter window, at 594 in a taller one", () => {
