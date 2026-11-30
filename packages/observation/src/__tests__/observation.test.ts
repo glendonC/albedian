@@ -242,12 +242,12 @@ describe('@albedian/observation: Golden Sessions & Core Property-Based Invariant
     expect(session.navigationHistory.anchorMomentCheckpoint.spatialView.observationEpochISO).toBeUndefined();
     expect(session.navigationHistory.anchorMomentCheckpoint.spatialView.simulationEpochISO).toBe(createdAtISO);
 
-    // A synthetic capture time; the place is the public Lake Tekapo dark-sky reserve
+    // A synthetic capture time and a made-up place: a point of open ocean with no site on it, chosen for its plain digits
     const located = createSessionForSourceAsset(
       {
         ...asset,
         capturedAtUTC: '2030-06-15T04:00:00Z',
-        observerLocation: { latDeg: -43.99, lonDeg: 170.46 },
+        observerLocation: { latDeg: -12.34, lonDeg: -123.45 },
         metadataSources: {
           capturedAtUTC: { container: 'synthetic', tags: ['test-fixture'] },
           observerLocation: { container: 'synthetic', tags: ['test-fixture'] },
@@ -256,7 +256,7 @@ describe('@albedian/observation: Golden Sessions & Core Property-Based Invariant
       'ready',
       createdAtISO
     );
-    expect(located.observationSolution?.observerLocation).toEqual({ latDeg: -43.99, lonDeg: 170.46, placeName: undefined });
+    expect(located.observationSolution?.observerLocation).toEqual({ latDeg: -12.34, lonDeg: -123.45, placeName: undefined });
     expect(located.observationSolution?.observedAtUTC).toBe('2030-06-15T04:00:00Z');
     expect(located.spatialView.observationEpochISO).toBe('2030-06-15T04:00:00Z');
     expect(located.spatialView.simulationEpochISO).toBe('2030-06-15T04:00:00Z');

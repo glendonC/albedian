@@ -550,7 +550,7 @@ Official [rules](https://kiroween.devpost.com/rules), [FAQ](https://kiroween.dev
 | Nov 4 to 9 | Build real import→decode→process→export vertical slice and deterministic end-to-end tests |
 | Nov 10 to 16 | Source-aligned synchronized compare, immutable attempts, real event stream, minimal visual polish |
 | Nov 17 to 23 | Constrained planner/text edit, basic metrics, audio sync, artifact provenance, scene-class demo |
-| Nov 24 to 28 | Voice only if stable, graph overlay, user experience/accessibility testing, New Zealand footage as optional validation |
+| Next | Voice only if stable, graph overlay, user experience/accessibility testing |
 | Nov 29 to Dec 3 | Freeze dependencies, deploy judge path, record <3 min truthful demo, public repo and Kiro writeup, submit early |
 
 No milestone requires location-specific footage; public or controlled clips are sufficient if lawful and representative.
