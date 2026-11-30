@@ -219,8 +219,8 @@ describe('at the floor a held arrow key goes round the star (floor-turn-key-one)
 });
 
 describe('the laptop\'s lines at the floor (F6, ruled 05:32 on 29 Nov)', () => {
-  it('join as "Drag or arrow keys: orbit {Name}" at the floor, in S3\'s words only', () => {
-    expect(steerLines('Rigel', true)).toEqual(['W and S: faster and slower', 'Drag or arrow keys: orbit Rigel', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
+  it('join as "Drag or arrow keys: orbit {Name}" at the floor, in S3\'s words only, with no W and S line there (F7)', () => {
+    expect(steerLines('Rigel', true)).toEqual(['Drag or arrow keys: orbit Rigel', 'Press the sky: autopilot again', 'Esc: Back to Moment']);
   });
 
   it('away from the floor S3\'s five lines stand; free flight keeps S4\'s whatever the floor', () => {

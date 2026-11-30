@@ -61,7 +61,9 @@ export const STEER_LINES = ['W and S: faster and slower', 'Drag or arrow keys: t
  */
 export function steerLines(starName: string | null, atFloor = false): readonly string[] {
   if (starName === null) return STEER_LINES;
-  if (atFloor) return ['W and S: faster and slower', `Drag or arrow keys: orbit ${starName}`, 'Press the sky: autopilot again', 'Esc: Back to Moment'];
+  // floor-keys-line-one (UIUX's F7, RULED 06:50 on 30 Nov): at the floor W held hovers (w-held-floor-one) and S has
+  // nothing to slow, so the line that says they go faster and slower leaves there, the lines below closing up
+  if (atFloor) return [`Drag or arrow keys: orbit ${starName}`, 'Press the sky: autopilot again', 'Esc: Back to Moment'];
   return ['W and S: faster and slower', `Drag: orbit ${starName}`, 'Arrow keys: turn', 'Press the sky: autopilot again', 'Esc: Back to Moment'];
 }
 
