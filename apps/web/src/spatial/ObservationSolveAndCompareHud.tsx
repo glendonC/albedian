@@ -14,8 +14,9 @@ export interface ObservationSolveAndCompareHudProps {
 /**
  * Moments 02 & 03:
  * - Moment 02 (Observation Solve Receipt & Calibration Status): Reports real
- *   observable counts (detected candidates, matched inliers, held-out pairs
- *   and inliers, and median pixel/angular residuals when held-out pairs exist)
+ *   observable counts (matched inliers, held-out pairs and inliers, and
+ *   median pixel/angular residuals when held-out pairs exist; the count of
+ *   detected points is not shown, hud-detected-count-one, 29 Nov)
  *   along with the appropriate EvidenceClass badge (`catalog_matched` when WCS
  *   passed independent verification, `predicted` when ephemeris-only, or
  *   unresolved/pending status). Never animates fake progress percentages and
@@ -158,8 +159,6 @@ export const ObservationSolveAndCompareHud: React.FC<
           <span>No solver ran</span>
         ) : (
           <>
-            <span>{quality.detectedCandidateCount} detected</span>
-            <span>·</span>
             <span>{quality.matchedInlierCount} matched inliers</span>
             <span>·</span>
             <span>

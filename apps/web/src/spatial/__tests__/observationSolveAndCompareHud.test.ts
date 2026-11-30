@@ -110,12 +110,13 @@ describe('ObservationSolveAndCompareHud (moments 02 & 03: solve receipt & A/B wi
     const metricsEl = container.querySelector<HTMLElement>(
       '[data-testid="solve-receipt-metrics"]'
     );
-    expect(metricsEl?.textContent).toContain(
-      `${q.detectedCandidateCount} detected`
-    );
-    expect(metricsEl?.textContent).toContain(
-      `${q.matchedInlierCount} matched inliers`
-    );
+    // hud-detected-count-one (DECIDED-BY-LEAD 29 Nov 19:08): no count of detected points stands anywhere a person can
+    // read; the line opens on the matched inliers
+    expect(q.detectedCandidateCount).toBeGreaterThan(0);
+    expect(metricsEl?.textContent).not.toMatch(/detected/i);
+    expect(metricsEl?.textContent).not.toContain(String(q.detectedCandidateCount) + ' ');
+    expect(metricsEl?.textContent?.startsWith(`${q.matchedInlierCount} matched inliers`)).toBe(true);
+    expect(hud?.textContent).not.toMatch(/detected/i);
     expect(metricsEl?.textContent).toContain(
       `${q.heldOutInliers}/${q.heldOutPairCount} held-out inliers`
     );
