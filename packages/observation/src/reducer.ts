@@ -14,7 +14,7 @@ import {
   getEpistemicBadgeDescriptor,
 } from '@albedian/evidence';
 import { EMPTY_MEDIA_VARIANT_ID } from './emptySession.js';
-import { arrivalDistanceText, flightEndOrigin } from './flight.js';
+import { arrivalDistanceText, flightEndOrigin, flightHasSource } from './flight.js';
 import { CATALOG_STAR_NAMES } from './generated/catalogStarNames.js';
 import {
   computeCartesianParsecICRS,
@@ -409,6 +409,12 @@ export function dispatchAlbedianAction(
       if (refused !== null || !finding.inferredDistancePc || !finding.skyPosition) {
         return rejectAction(session, action.requestId, 'no_distance_estimate', flightRefusalExplanation(finding, refused ?? 'no_catalog_distance'), ['Select a catalog-matched star with a verified distance interval']);
       }
+      // old-screens-unreachable-one (LEAD ANSWER 30 Nov 07:01): a star the rule allows, on a sky with no camera to fly
+      // from (flightHasSource: no verified solve, no pose estimate, no predicted sky's view on the request), is refused in
+      // the words above for a sky not worked out, so the screen stays as it was and never falls to the old screens
+      if (!flightHasSource(base.observationSolution, action.skyView)) {
+        return rejectAction(session, action.requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
+      }
       const distInfo = formatDistanceWithUncertainty(finding.inferredDistancePc);
       // go-there-predicted-2 (DECIDED-BY-LEAD 25 Nov 02:45): from a sky with no verified WCS and no pose estimate (the
       // predicted sky), the request's sky view is kept in the checkpoint the flight leaves from: the flight starts there
@@ -456,6 +462,10 @@ export function dispatchAlbedianAction(
       const refused = flightRefusal(finding);
       if (refused !== null || !finding.inferredDistancePc || !finding.skyPosition) {
         return rejectAction(session, action.requestId, 'no_distance_estimate', flightRefusalExplanation(finding, refused ?? 'no_catalog_distance'), ['Select a catalog-matched star with a verified distance estimate']);
+      }
+      // old-screens-unreachable-one: as space.enter, a sky with no camera to fly from is refused in its words
+      if (!base.observationSolution || !flightHasSource(base.observationSolution)) {
+        return rejectAction(session, action.requestId, 'unresolved_sky', `The sky in this ${mediaNoun(base)} has not been worked out, so nothing in it can be flown to.`, ['Calibrate sky first']);
       }
       const nextHistory = pushCheckpointIfDepartingSource(base, `Checkpoint before ${action.trajectory} viewpoint around ${finding.title}`);
       const baseCoords = finding.cartesianParsecICRS ?? computeCartesianParsecICRS(finding.skyPosition.raDeg, finding.skyPosition.decDeg, finding.inferredDistancePc.median);

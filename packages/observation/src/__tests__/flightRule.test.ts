@@ -1,7 +1,7 @@
-import { STAR_CATALOG_DISTANCE_METHODS, refusalSentence, type CelestialFinding, type ObservationSession } from '@albedian/contracts';
+import { STAR_CATALOG_DISTANCE_METHODS, refusalSentence, type CelestialFinding, type ObservationSession, type SkyView } from '@albedian/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { dispatchAlbedianAction } from '../index';
+import { dispatchAlbedianAction, flightHasSource } from '../index';
 import { createSyntheticCalibratedSession, createSyntheticUnresolvedSession } from '../testing/syntheticSessions';
 
 /**
@@ -54,10 +54,13 @@ function moon(session: ObservationSession): CelestialFinding {
   };
 }
 
-function enter(session: ObservationSession, findingId: string) {
+/** The predicted sky's view, as the request carries it from that screen (go-there-predicted-2). */
+const SKY_VIEW: SkyView = { cameraQuaternionIcrs: [0.5, -0.5, 0.5, 0.5], fovVerticalDeg: 45 };
+
+function enter(session: ObservationSession, findingId: string, skyView?: SkyView) {
   return dispatchAlbedianAction(session, {
     type: 'space.enter', requestId: `req_enter_${findingId}`, expectedViewRevision: session.viewRevision, findingId,
-    distancePolicy: 'measured_or_estimated',
+    distancePolicy: 'measured_or_estimated', ...(skyView ? { skyView } : {}),
   });
 }
 
@@ -71,11 +74,11 @@ function viewpoint(session: ObservationSession, targetFindingId: string) {
 const classes = (session: ObservationSession) => session.observationSolution!.findings.map((f) => [f.id, f.evidenceClass]);
 
 describe('@albedian/observation: the flight rule in space.enter and space.viewpoint', () => {
-  it('flies to a predicted star with a catalog distance on a sky that was not matched, and it stays predicted', () => {
+  it('flies to a predicted star with a catalog distance on a sky that was not matched, from the predicted sky\'s view the request carries, and it stays predicted', () => {
     const base = withFindings(createSyntheticUnresolvedSession(), []);
     const session = withFindings(base, [zosma(base)]);
     const before = structuredClone(session.observationSolution!.findings);
-    for (const result of [enter(session, ZOSMA_ID), viewpoint(session, ZOSMA_ID)]) {
+    for (const result of [enter(session, ZOSMA_ID, SKY_VIEW)]) {
       expect(result.outcome.status).toBe('completed');
       expect(result.session.machines.navigation).toBe('space');
       expect(result.session.spatialView.mode).toBe('catalog_3d');
@@ -84,6 +87,26 @@ describe('@albedian/observation: the flight rule in space.enter and space.viewpo
       const flown = result.session.observationSolution!.findings.find((f) => f.id === ZOSMA_ID)!;
       expect(flown.evidenceClass).toBe('predicted');
     }
+  });
+
+  it('refuses that flight with no camera to fly from (no verified solve, no pose estimate, no sky view), in the words for a sky not worked out, the session as it was (old-screens-unreachable-one)', () => {
+    const base = withFindings(createSyntheticUnresolvedSession(), []);
+    const session = withFindings(base, [zosma(base)]);
+    for (const result of [enter(session, ZOSMA_ID), viewpoint(session, ZOSMA_ID)]) {
+      const noun = session.sourceAsset?.mediaKind === 'video' ? 'clip' : 'photo';
+      expect(result.outcome).toMatchObject({ status: 'rejected', reason: 'unresolved_sky', explanation: `The sky in this ${noun} has not been worked out, so nothing in it can be flown to.` });
+      expect(result.session.spatialView.mode).toBe(session.spatialView.mode);
+      expect(result.session.machines.navigation).toBe(session.machines.navigation);
+    }
+    // a pose estimate with its WCS is a camera to fly from (go-there-predicted-1): both fly
+    const solution = session.observationSolution!;
+    const posed = { ...session, observationSolution: { ...solution, status: 'approximate', poseEstimate: {}, wcs: createSyntheticCalibratedSession().observationSolution!.wcs } } as unknown as ObservationSession;
+    for (const result of [enter(posed, ZOSMA_ID), viewpoint(posed, ZOSMA_ID)]) expect(result.outcome.status).toBe('completed');
+    // the one rule both read
+    expect(flightHasSource(solution)).toBe(false);
+    expect(flightHasSource(solution, SKY_VIEW)).toBe(true);
+    expect(flightHasSource(posed.observationSolution!)).toBe(true);
+    expect(flightHasSource(createSyntheticCalibratedSession().observationSolution!)).toBe(true);
   });
 
   it('still flies to a matched star with a catalog distance', () => {

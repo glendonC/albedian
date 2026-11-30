@@ -1,4 +1,18 @@
+import { hasVerifiedWcs, type ObservationSolution, type SkyView } from '@albedian/contracts';
 import { PARSEC_TO_LIGHT_YEAR } from '@albedian/evidence';
+
+/**
+ * old-screens-unreachable-one (AUDIT-C's verdict on sun-line-predicted-one, LEAD ANSWER 30 Nov 07:01): whether a flight
+ * has a camera to leave from, as the app draws one (apps/web flightFrame.ts flightSourceOf): a verified solve's WCS, a
+ * pose estimate with its WCS, or the predicted sky's view the request carries (kept in the checkpoint the flight leaves
+ * from, only where there is neither). With none the app has no view to fly from and would fall back to the old screens,
+ * so space.enter and space.viewpoint refuse it where it is asked and the screen stays as it was.
+ */
+export function flightHasSource(solution: ObservationSolution, skyView?: SkyView): boolean {
+  if (solution.status === 'calibrated' && hasVerifiedWcs(solution)) return true;
+  if (solution.status === 'approximate' && solution.poseEstimate !== undefined && solution.wcs !== undefined) return true;
+  return skyView !== undefined && !hasVerifiedWcs(solution) && solution.poseEstimate === undefined;
+}
 
 /**
  * Where Go There ends, the one rule the reducer's space.enter, its spoken reply and the app's flight
