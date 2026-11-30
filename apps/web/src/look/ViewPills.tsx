@@ -6,6 +6,13 @@ export interface LookView {
   /** The view's word, exactly as the screen's mockup has it ("Your photo", "Real sky", "3D"). */
   label: string;
   disabled?: boolean;
+  /**
+   * Dim as a disabled view is, but taking the press, so the screen can say why it cannot act yet (aria-disabled in
+   * place of disabled; pill-says-why-one, UIUX-judge-walk-NOTE.md C1).
+   */
+  dim?: boolean;
+  /** The view's spoken name where it differs from its word (C1: "3D, press a star first"). */
+  spoken?: string;
 }
 
 export interface ViewPillsProps {
@@ -60,6 +67,8 @@ export const ViewPills: React.FC<ViewPillsProps> = ({ label, views, current, onS
             className={isCurrent ? 'look-views__item is-current' : 'look-views__item'}
             aria-pressed={isCurrent}
             disabled={view.disabled}
+            aria-disabled={view.dim ? true : undefined}
+            aria-label={view.spoken}
             onClick={() => onSelect(view.id)}
             onKeyDown={onKeyDown}
           >

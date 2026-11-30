@@ -50,7 +50,7 @@
 .look-small-main:active:not(:disabled),
 .look-second:active:not(:disabled),
 .look-icon:active:not(:disabled),
-.look-views__item:active:not(:disabled) {
+.look-views__item:active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(var(--look-press-scale));
 }
 
@@ -67,7 +67,8 @@
 .look-small-main:disabled,
 .look-second:disabled,
 .look-icon:disabled,
-.look-views__item:disabled {
+.look-views__item:disabled,
+.look-views__item[aria-disabled='true'] {
   cursor: default;
   opacity: 0.44;
 }
@@ -205,7 +206,7 @@
 }
 
 /* The hover wash is not the current pill's: it keeps its ink fill and its words under the pointer */
-.look-views__item:hover:not(:disabled):not(.is-current) {
+.look-views__item:hover:not(:disabled):not([aria-disabled='true']):not(.is-current) {
   background: var(--look-wash);
 }
 

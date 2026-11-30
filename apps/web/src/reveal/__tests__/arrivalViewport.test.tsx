@@ -1087,6 +1087,83 @@ describe('the viewport shows the approved star card over the photo, above phone 
     expect(onRunUtterance).toHaveBeenCalledWith(`Take me to ${title}`, 'pointer');
   });
 
+  // pill-says-why-one (UIUX-judge-walk-NOTE.md C1, RULED 05:02 on 30 Nov): before any star is picked, once the reveal's
+  // press hint has a star to stand beside, 3D is dim but takes the press, says why in its spoken name, and a press
+  // stands the hint again with its 3D words; it flies nowhere. With a star picked it flies as before.
+  it('takes a press on the dim 3D pill before any star is picked and answers it with the press hint (pill-says-why-one)', () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem('albedian.hint.pressStar', 'used');
+    try {
+      const onRunUtterance = vi.fn();
+      const session = storedPhoto();
+      open(session, { onRunUtterance });
+      const three = () => [...q('.reveal-nav')!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === '3D')!;
+      // While the reveal arrives the hint cannot stand: 3D is not pressable, as before
+      expect(three().disabled).toBe(true);
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(three().disabled).toBe(false);
+      expect(three().getAttribute('aria-disabled')).toBe('true');
+      expect(three().getAttribute('aria-label')).toBe('3D, press a star first');
+      expect(three().getAttribute('aria-pressed')).toBe('false');
+      expect(q('[data-testid="reveal-hint"]')).toBeNull();
+      act(() => three().click());
+      expect(q('[data-testid="reveal-hint"]')!.textContent).toBe('Press a star to fly to it in 3D.');
+      expect(onRunUtterance).not.toHaveBeenCalled();
+      // The next press anywhere takes it away; the pill asks again on the next press of it
+      act(() => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      expect(q('[data-testid="reveal-hint"]')).toBeNull();
+      act(() => three().click());
+      expect(q('[data-testid="reveal-hint"]')!.textContent).toBe('Press a star to fly to it in 3D.');
+      // A star picked: 3D is a plain pill again and flies there
+      const picked = pickedSession();
+      const title = picked.observationSolution!.findings.find((f) => f.id === picked.selectedFindingId)!.title;
+      renderViewport(picked, { onRunUtterance, selectedFinding: picked.observationSolution!.findings.find((f) => f.id === picked.selectedFindingId) });
+      expect(three().disabled).toBe(false);
+      expect(three().getAttribute('aria-disabled')).toBeNull();
+      expect(three().getAttribute('aria-label')).toBeNull();
+      expect(q('[data-testid="reveal-hint"]')).toBeNull();
+      act(() => three().click());
+      expect(onRunUtterance).toHaveBeenCalledWith(`Take me to ${title}`, 'pointer');
+    } finally {
+      window.localStorage.clear();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does the same with the phone's top row 3D pill (pill-says-why-one)", () => {
+    (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
+    vi.useFakeTimers();
+    window.localStorage.setItem('albedian.hint.pressStar', 'used');
+    try {
+      open(storedPhoto());
+      act(() => vi.advanceTimersByTime(10_000));
+      const three = [...q('.reveal-phone-top')!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === '3D')!;
+      expect(three.disabled).toBe(false);
+      expect(three.getAttribute('aria-disabled')).toBe('true');
+      expect(three.getAttribute('aria-label')).toBe('3D, press a star first');
+      act(() => three.click());
+      expect(q('[data-testid="reveal-hint"]')!.textContent).toBe('Press a star to fly to it in 3D.');
+    } finally {
+      window.localStorage.clear();
+      vi.useRealTimers();
+      delete document.documentElement.dataset.phoneScroll;
+    }
+  });
+
+  it('keeps 3D not pressable on a no-match reveal, where the hint has no star to stand beside (pill-says-why-one)', () => {
+    vi.useFakeTimers();
+    try {
+      const base = storedPhoto();
+      open({ ...base, observationSolution: { ...PREDICTED_ONLY, poseEstimate: undefined }, selectedFindingId: null } as ObservationSession);
+      act(() => vi.advanceTimersByTime(10_000));
+      const three = [...q('.reveal-nav')!.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === '3D')!;
+      expect(three.disabled).toBe(true);
+      expect(three.getAttribute('aria-disabled')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the phone no-match reveal on a phone: the views with Real sky and 3D not pressable, no ask button, no old pieces (INTERIM)', () => {
     (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
     const base = storedPhoto();

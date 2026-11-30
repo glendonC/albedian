@@ -202,7 +202,8 @@ describe('look.css draws the parts from the tokens', () => {
     postcss.parse(lookCss).walkRules((rule) => {
       for (const one of rule.selectors) if (one.includes('.look-views__item') && one.includes(':hover')) hovers.push(one.replace(/\s+/g, ' '));
     });
-    expect(hovers).toEqual(['.look-views__item:hover:not(:disabled):not(.is-current)']);
+    // pill-says-why-one: a dim view (aria-disabled, taking the press) takes no wash either, as a disabled one
+    expect(hovers).toEqual([".look-views__item:hover:not(:disabled):not([aria-disabled='true']):not(.is-current)"]);
   });
 
   it('carries no em or en dash', () => {

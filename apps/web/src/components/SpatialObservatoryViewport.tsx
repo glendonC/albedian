@@ -734,7 +734,15 @@ export const SpatialObservatoryViewport: React.FC<
   const realSkyOpens = solution !== undefined && solution.status === 'calibrated' && hasVerifiedWcs(solution) && canDrawRealSky();
   const pickedFinding = solution?.findings.find((finding) => finding.id === session.selectedFindingId) ?? null;
   const threeDOpens = pickedFinding !== null && findingCanEnterSpace(pickedFinding, session.observationSolution, predictedSkyShown);
+  // pill-says-why-one (UIUX-judge-walk-NOTE.md C1, RULED 05:02 on 30 Nov): before any star is picked, while the reveal
+  // can stand its press hint beside a star (RevealPhoto says so), 3D stays dim but takes the press, and the press shows
+  // the hint again in its own place reading "Press a star to fly to it in 3D."; anywhere else 3D is not pressable as before
+  const [pressHintReady, setPressHintReady] = useState(false);
+  const [threeDAsk, setThreeDAsk] = useState(0);
+  const threeDDim = pickedFinding === null && pressHintReady;
+  const threeDView = { id: '3d', label: '3D', disabled: !threeDOpens && !threeDDim, dim: threeDDim, spoken: threeDDim ? '3D, press a star first' : undefined };
   const handleView = (view: string) => {
+    if (view === '3d' && threeDDim) setThreeDAsk((n) => n + 1);
     if (view === 'sky' && realSkyOpens && !realSkyShown) showSky('measured');
     // Back to the photo from the sky: the saved moment, restored exactly
     if (view === 'photo' && skyOver) backToMoment();
@@ -971,6 +979,8 @@ export const SpatialObservatoryViewport: React.FC<
               onPickVersion={(id) => setSession((cur) => withPickedVersion(cur, id))}
               onPhoneFootChange={setPhoneFoot}
               cancelAligningToken={cancelAligningToken}
+              threeDAsk={threeDAsk}
+              onPressHintReady={setPressHintReady}
               onSelectFinding={onSelectFinding}
               onHome={showHome}
               frameMismatch={photoFrameMismatch}
@@ -1212,7 +1222,7 @@ export const SpatialObservatoryViewport: React.FC<
             views={[
               { id: 'photo', label: firstViewLabel },
               { id: 'sky', label: 'Real sky', disabled: !realSkyOpens },
-              { id: '3d', label: '3D', disabled: !threeDOpens },
+              threeDView,
             ]}
             current={flightShown ? '3d' : realSkyShown ? 'sky' : 'photo'}
             onSelect={handleView}
@@ -1232,7 +1242,7 @@ export const SpatialObservatoryViewport: React.FC<
               views={[
                 { id: 'photo', label: firstViewLabel },
                 { id: 'sky', label: 'Real sky', disabled: !realSkyOpens },
-                { id: '3d', label: '3D', disabled: !threeDOpens },
+                threeDView,
               ]}
               current={flightShown ? '3d' : realSkyShown ? 'sky' : 'photo'}
               onSelect={handleView}

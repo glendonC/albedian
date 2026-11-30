@@ -266,6 +266,13 @@ export interface RevealPhotoProps {
   onPhoneFootChange?: (taken: boolean) => void;
   /** Changed to cancel an alignment from outside: the phone's close circle while aligning. */
   cancelAligningToken?: number;
+  /**
+   * Changed at each press of the dim 3D pill (pill-says-why-one, UIUX-judge-walk-NOTE.md C1): the press hint stands
+   * again in its own place reading "Press a star to fly to it in 3D.", whatever its used flag, until the next press.
+   */
+  threeDAsk?: number;
+  /** Told whether the press hint has a star to stand beside now, so the 3D pill takes a press only where it can answer. */
+  onPressHintReady?: (ready: boolean) => void;
   /** Solve from here (D24 step 2): the person's alignment, sent as the solve's body, the pose and where it started. */
   onSolveFromHere?: (alignment: PersonAlignment, pose: AlignPose, from: AlignStart) => void;
   /** The alignment a solve was last sent from for this upload (D24 steps 4 and 5): kept after a refusal, named on a match. */
@@ -445,6 +452,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   onPickVersion,
   onPhoneFootChange,
   cancelAligningToken = 0,
+  threeDAsk = 0,
+  onPressHintReady,
   onSolveFromHere,
   alignedFrom = null,
 }) => {
@@ -777,10 +786,37 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // go-there-through-one (F3): in a flight to a star the hint waits for the floor, where a drag only orbits, whether the
   // flight flies on its own or the steering was taken by a press on the laptop's sky; a flight to no star as before
   const dragHintShown = flightAtRest && !dragHintUsed && (steered === null || steered.atFloor !== false);
-  const pressHintMark =
-    pressHintUsed || arriving || there || skyShown || bareFrame || answer || picked !== null
-      ? null
-      : pressHintMarkOf(drawnMarks);
+  // pill-says-why-one (UIUX-judge-walk-NOTE.md C1, RULED 05:02 on 30 Nov): a press of the dim 3D pill stands the hint
+  // again, in its own place, type and motion, reading "Press a star to fly to it in 3D.", on each such press and whatever
+  // its used flag; it leaves on the next press anywhere, or when a star is picked
+  const hintMarkNow = arriving || there || skyShown || bareFrame || answer || picked !== null ? null : pressHintMarkOf(drawnMarks);
+  const [threeDAsked, setThreeDAsked] = useState(false);
+  const threeDAskSeen = useRef(threeDAsk);
+  useEffect(() => {
+    if (threeDAsk === threeDAskSeen.current) return;
+    threeDAskSeen.current = threeDAsk;
+    setThreeDAsked(true);
+  }, [threeDAsk]);
+  useEffect(() => {
+    if (!threeDAsked) return undefined;
+    if (picked !== null) {
+      setThreeDAsked(false);
+      return undefined;
+    }
+    const leave = () => setThreeDAsked(false);
+    window.addEventListener('pointerdown', leave, true);
+    window.addEventListener('keydown', leave, true);
+    return () => {
+      window.removeEventListener('pointerdown', leave, true);
+      window.removeEventListener('keydown', leave, true);
+    };
+  }, [threeDAsked, picked]);
+  const pressHintReady = hintMarkNow !== null;
+  useEffect(() => {
+    onPressHintReady?.(pressHintReady);
+  }, [pressHintReady, onPressHintReady]);
+  useEffect(() => () => onPressHintReady?.(false), [onPressHintReady]);
+  const pressHintMark = pressHintUsed && !threeDAsked ? null : hintMarkNow;
   // hint-place-one (UIUX-first-use-wow-READY.md, DECIDED-BY-LEAD 00:44 on 27 Nov): the hint stands at the first place,
   // in its record's order, clear of every other mark's glyph and name and inside the photo, else where it covers least
   // (markPress.ts hintPlace); its size and the names' boxes are read from their own layouts
@@ -1746,7 +1782,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           data-testid="reveal-hint"
           style={{ left: `${pressHintMark.xPx}px`, top: `${pressHintMark.yPx}px` }}
         >
-          Press a star to open it.
+          {threeDAsked ? 'Press a star to fly to it in 3D.' : 'Press a star to open it.'}
         </p>
       )}
 
