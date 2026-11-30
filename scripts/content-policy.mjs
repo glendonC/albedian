@@ -25,7 +25,7 @@ export const POLICY_HEADER = 'Content-Security-Policy-Report-Only';
 export const STYLE_HASHES = ["'sha256-cMUDd9wo16CsYUazHeM4DJSbU/tZMmYdiX3r9lrfRaA='"];
 
 /** The sha256 of each inline script element of the app's page (its first frame's script), as a policy source. */
-export const SCRIPT_HASHES = ["'sha256-rVGvnPiwwApFqQmMsQa9+StHMyWYrP7jDM5/EtSrGJQ='"];
+export const SCRIPT_HASHES = ["'sha256-gaB26sqEOdqbxdO9C4w8iNbgH9sMY56+l/CkFt+Ew8w='"];
 
 /** Each directive with its sources, in the order the header gives them. */
 export const DIRECTIVES = [
