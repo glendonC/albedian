@@ -24,10 +24,10 @@
     "catalogReferenceId": "hip-60718",
     "angularResidualArcsec": 56.5220779922687,
     "pixelResidualPx": 1.5263681734628256,
-    "distanceUncertaintyNote": "Distance interval [94.0, 103.9] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [94.0, 103.9] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
-     "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+     "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
     ],
     "verifiedByIndependentHoldout": true
    },

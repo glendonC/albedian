@@ -270,7 +270,7 @@ def test_a_slow_camera_clock_an_old_fix_hides_states_what_a_tagged_photo_states_
     assert derived["utcOffsetMinutes"] == tagged["utcOffsetMinutes"] == -180
     assert derived["source"]["basis"]["uncertaintySec"] == tagged["source"]["basis"]["uncertaintySec"] == 1
     sentence = time_zone_from_gps(derived["source"]["basis"]["uncertaintySec"])
-    assert "confirmed" not in sentence and "which agrees with its GPS time stamp" in sentence
+    assert "confirmed" not in sentence and "it agrees with the photo's GPS time" in sentence
     assert "an old GPS fix can hide a wrong camera clock" in sentence
 
 
@@ -758,8 +758,8 @@ def test_a_worked_out_time_zone_is_said_in_the_sky_and_widens_every_predicted_un
     # The zone agrees with the GPS time stamp; the instant is not said to be confirmed, since an old fix can hide a
     # wrong camera clock (ruling 2 of the third version)
     assert sentence == (
-        "The file names no time zone for its capture time: it was taken from the time zone at the photo's GPS position, "
-        "which agrees with its GPS time stamp. The capture time is taken to be within 13 s, a second plus how far the "
+        "The file gives no time zone, so the time zone at the photo's GPS position was used; it agrees with the photo's "
+        "GPS time. The capture time is taken to be within 13 s, a second plus how far the "
         "camera's clock and the GPS time stamp differ, which can move the predicted sky by up to 196 arcsec; an old GPS "
         "fix can hide a wrong camera clock."
     )

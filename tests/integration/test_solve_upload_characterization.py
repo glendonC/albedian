@@ -348,7 +348,7 @@ def _pose_spy(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     # it has findings, not how many: a clip's count rests on its decoded pixels)
     seen: list[Any] = []
 
-    def complete_sky(solution: Any, asset: Any, *, frames: Any, stack: Any = None) -> Any:
+    def complete_sky(solution: Any, asset: Any, *, frames: Any, stack: Any = None, zoneless_time: bool = False) -> Any:
         seen.append(f"the sky was tried on a solution {solution.status} "
                     f"{'with findings' if solution.findings else 'with no finding'}")
         seen.extend([time_s, list(frame.shape), str(frame.dtype), float(frame.mean())] for time_s, frame in frames())

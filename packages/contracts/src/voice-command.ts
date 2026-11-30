@@ -121,13 +121,20 @@ export const RefusalKindSchema = z.enum(Object.keys(REFUSAL_KINDS) as [RefusalKi
  * The predicted sky's own reasons for predicting nothing for a recording (NO_PLACE, NO_TIME and NO_TIME_OR_PLACE in
  * services/science/predicted_sky.py), which its solve carries among its warnings, each with the refusal said for a
  * body that sky would place (C38, UIUX-voiceyet2-READY.md, DECIDED-BY-LEAD 27 Nov 12:29). The no place and no time
- * refusals' reason clause is the solve's own, word for word; neither is said in C38n's shorter words (13:31), so the
- * sentence fits an answer's.
+ * refusals' reason clause was the solve's own, word for word, until the solve took UIUX's words of 30 Nov
+ * (UIUX-enginewords-READY.md section 2); neither is said in C38n's shorter words (13:31), so the sentence fits an
+ * answer's. Each reason is here in both wordings, the earlier kept for solves stored before. A camera time with no
+ * time zone and no place (NO_ZONE_OR_PLACE) takes the no place refusal, the one whose sentence stays true of such a
+ * file: the no time ones would say the file has no time (LEAD ANSWER 05:40, 30 Nov).
  */
 export const NO_PREDICTION_WARNINGS = {
   'The file has no recorded place, so no sky can be predicted for it.': 'no_place_to_predict',
   'The file has no recorded capture time, so no sky can be predicted for it.': 'no_time_to_predict',
   'The file has no recorded capture time and no recorded place, so no sky can be predicted for it.': 'no_time_or_place_to_predict',
+  'The file gives no place, so no sky can be predicted for it.': 'no_place_to_predict',
+  'The file gives no capture time, so no sky can be predicted for it.': 'no_time_to_predict',
+  'The file gives no capture time or place, so no sky can be predicted for it.': 'no_time_or_place_to_predict',
+  "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.": 'no_place_to_predict',
 } as const satisfies Record<string, RefusalKind>;
 /** [proposed] What a refusal quotes back: at most six words and 80 characters with " ..." (services/voice/names.py
  * MAX_QUOTED_*), so 80 astral characters and the cut mark fit. Counted in UTF-16 code units. */

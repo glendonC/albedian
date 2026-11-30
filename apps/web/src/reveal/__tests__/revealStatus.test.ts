@@ -173,6 +173,17 @@ describe('the missing time zone note on screen (C5)', () => {
     expect(onScreenWarning(other)).toBe(other);
     expect(onScreenWarning('The file names no time zone for its capture time.')).toBe('The file names no time zone for its capture time.');
   });
+
+  it("keeps the first sentence of the same note in UIUX's words of 30 Nov, and the earlier wording still", () => {
+    const now =
+      "The file gives no time zone, so the time zone at the photo's GPS position was used; it agrees with the photo's GPS time. The capture time is taken to be within 8 s, a second plus how far the camera's clock and the GPS time stamp differ.";
+    expect(onScreenWarning(now)).toBe(
+      "The file gives no time zone, so the time zone at the photo's GPS position was used; it agrees with the photo's GPS time."
+    );
+    expect(onScreenWarning(NOTE)).toBe(
+      "The file names no time zone for its capture time: it was taken from the time zone at the photo's GPS position, which agrees with its GPS time stamp."
+    );
+  });
 });
 
 describe("the iPhone record's warnings on screen (C13, UIUX-pointingwords-DECIDED-BY-LEAD.md)", () => {

@@ -31,8 +31,8 @@ const acrux: CelestialFinding = CelestialFindingSchema.parse({
     ...betelgeuse.evidence,
     catalogReferenceId: 'hip-60718',
     limitations: [
-      'Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.',
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
     ],
   },
 });
@@ -136,8 +136,8 @@ describe('starCardFacts: a catalog matched star', () => {
 
   it("puts the finding's own limitations at the foot, word for word and in order", () => {
     expect(facts.notes).toEqual([
-      'Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.',
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
     ]);
   });
 
@@ -323,8 +323,8 @@ describe("starCardFacts: a predicted star's place caution", () => {
   const ADDS =
     "Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it.";
   it('shows the first sentence only, the others whole and in order', () => {
-    const facts = starCardFacts({ ...acrux, evidence: { ...acrux.evidence, limitations: [`${PLACE} ${ADDS}`, "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."] } } as CelestialFinding);
-    expect(facts.notes.slice(0, 2)).toEqual([PLACE, "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."]);
+    const facts = starCardFacts({ ...acrux, evidence: { ...acrux.evidence, limitations: [`${PLACE} ${ADDS}`, "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."] } } as CelestialFinding);
+    expect(facts.notes.slice(0, 2)).toEqual([PLACE, "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."]);
     expect(facts.notes.join(' ')).not.toContain('UT1');
   });
 });

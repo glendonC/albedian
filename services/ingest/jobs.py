@@ -1352,6 +1352,16 @@ class SolveContext:
     record_unusable: bool = False
     # The person's alignment the job ran from (its record's request, align-2w); None for a plain solve
     alignment: Optional[Mapping[str, Any]] = None
+    # The upload gives the camera's own time with no time zone, which the predicted sky's reason names
+    # (zoneless_camera_time)
+    zoneless_time: bool = False
+
+
+def zoneless_camera_time(upload: Mapping[str, Any]) -> bool:
+    """Whether the stored upload's capture time hint is the camera's recorded time with no time zone: a local time
+    and no UTC instant (services/contracts/ingest.py CaptureTimeHint), so the asset holds no capturedAtUTC."""
+    hint = (upload.get("hints") or {}).get("captureTime") or {}
+    return hint.get("marks") == "recorded" and bool(hint.get("localDateTime")) and hint.get("utc") is None
 
 
 def solve_upload(ctx: SolveContext) -> ObservationSolution:
@@ -1637,7 +1647,7 @@ def _solve_after_detection(
         # A clip's detections were measured on the stack of its first frames, which a Sun pose reads for the Sun's
         # core in them (AUDIT's sun-core verdict, note a); a photo's were measured on the frame the pose reads
         stack = (lambda: solve_image) if frame_count > 1 else None
-        solution = complete_sky(solution, asset, frames=pose_frames, stack=stack,
+        solution = complete_sky(solution, asset, frames=pose_frames, stack=stack, zoneless_time=ctx.zoneless_time,
                                 **_sky_from_record(moment_hint, ctx.record_moment, pointing_hint, pose=alignment is None))
     except Exception:
         solution = replace(solution, warnings=[*solution.warnings, PREDICTED_SKY_FAILED])
@@ -1949,6 +1959,7 @@ def run_solve_kind(ctx: JobContext) -> KindResult:
         record_moment=record_moment,
         record_unusable=record_unusable,
         alignment=ctx.request,
+        zoneless_time=zoneless_camera_time(ctx.record),
     )
     try:
         solution = solve_upload(solve_ctx)

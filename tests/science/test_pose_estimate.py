@@ -2199,7 +2199,7 @@ def test_given_no_frames_complete_sky_is_layer_1_alone() -> None:
     solver = _solver_solution()
     out = complete_sky(solver, _asset())
     assert out.status == "predicted_only" and out.pose_estimate is None
-    assert out.warnings == [*solver.warnings, out.warnings[-1]] and "USNO" in out.warnings[-1]
+    assert out.warnings == [*solver.warnings, out.warnings[-1]] and "US Naval Observatory" in out.warnings[-1]
 
 
 def test_a_calibrated_solution_never_takes_the_pose_path() -> None:

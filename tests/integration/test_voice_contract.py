@@ -457,11 +457,20 @@ def test_a_body_with_no_place_to_predict_from_is_refused_in_the_solves_own_words
     """C38 (UIUX-voiceyet2-READY.md, DECIDED-BY-LEAD 27 Nov 12:29) and C38n (13:31): the solve's three reasons for
     predicting nothing are the predicted sky's own sentences, each with the refusal said for a body it would place; the
     no place and no time clauses follow the solve's word for word, and neither takes C38n's shorter words, which an
-    answer's spoken sentence has room for."""
-    from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE
+    answer's spoken sentence has room for. Since UIUX's words of 30 Nov the solve says them in new words; each map keeps
+    the earlier wording for solves stored before, and a camera time with no zone or place takes the no place refusal,
+    the one still true of such a file (LEAD ANSWER 05:40, 30 Nov)."""
+    from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE_OR_PLACE
 
+    earlier = {
+        "The file has no recorded place, so no sky can be predicted for it.": "no_place_to_predict",
+        "The file has no recorded capture time, so no sky can be predicted for it.": "no_time_to_predict",
+        "The file has no recorded capture time and no recorded place, so no sky can be predicted for it.":
+            "no_time_or_place_to_predict",
+    }
     assert voice.NO_PREDICTION_WARNINGS == {
-        NO_PLACE: "no_place_to_predict", NO_TIME: "no_time_to_predict", NO_TIME_OR_PLACE: "no_time_or_place_to_predict"}
+        **earlier, NO_PLACE: "no_place_to_predict", NO_TIME: "no_time_to_predict",
+        NO_TIME_OR_PLACE: "no_time_or_place_to_predict", NO_ZONE_OR_PLACE: "no_place_to_predict"}
     assert voice.build_voice_samples()["noPredictionWarnings"] == voice.NO_PREDICTION_WARNINGS
     for kind in NO_PREDICTION_KINDS:
         assert voice.REFUSAL_KINDS[kind] == {
@@ -486,7 +495,9 @@ def test_a_body_with_no_place_to_predict_from_is_refused_in_the_solves_own_words
             for name in ("the Sun", "the Moon", "Venus", "Mars", "Jupiter", "Saturn", "Uranus"):
                 sentence = voice.refusal_sentence({"kind": kind, "said": "x", "name": name}, media)
                 assert voice.utf16_length(sentence) <= voice.ANSWER_SENTENCE_MAX_UTF16, sentence
-    for warning, kind in voice.NO_PREDICTION_WARNINGS.items():
+    # The earlier wording's no place and no time clauses are the refusals', word for word; voice's own sentences were
+    # not reworded with the solve's (UIUX's note of 30 Nov does not cover them)
+    for warning, kind in earlier.items():
         if kind == "no_time_or_place_to_predict":
             continue
         assert warning.startswith("The file ") and warning.endswith(", so no sky can be predicted for it."), warning

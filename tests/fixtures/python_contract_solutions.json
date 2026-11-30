@@ -1180,7 +1180,7 @@
     ],
     "warnings": [
       "Lined up by taking the bright spot at (934, 122) px in the photo to be the Moon and the skyline at row 984 of the upright picture, within 14 px, to be level ground 0 to 3 degrees above the true horizon, with the field of view fitted from them (74 degrees across the diagonal): within about 3 degrees near the bright spot, more toward the edges; not checked against stars.",
-      "The Sun was about 51 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+      "The Sun was about 51 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
     ],
     "wcs": {
       "projection": "TAN",
@@ -1460,7 +1460,7 @@
     ],
     "warnings": [
       "The frame's bright spots were not confirmed as the Moon: the brightest spot peaks at 0 of 255, under 200.",
-      "The Sun was about 51 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+      "The Sun was about 51 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
     ]
   },
   "pending_unsolved": {

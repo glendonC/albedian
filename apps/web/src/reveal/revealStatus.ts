@@ -44,6 +44,9 @@ const grouped = (n: number) => n.toLocaleString('en-US');
  */
 const FIRST_SENTENCE_NOTES: readonly string[] = [
   'The file names no time zone for its capture time',
+  // The same note in UIUX's words of 30 Nov (UIUX-enginewords-READY.md section 4); the earlier start stays for solves
+  // stored before
+  'The file gives no time zone, so the time zone at ',
   "The photo's file has no ",
   // C22: the stars alone placed a photo whose moment the iPhone lent
   'The stars alone lined this photo up;',

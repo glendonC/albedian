@@ -148,13 +148,16 @@ CIVIL_TWILIGHT_ALT_DEG = -6.0
 NAUTICAL_TWILIGHT_ALT_DEG = -12.0
 ASTRONOMICAL_TWILIGHT_ALT_DEG = -18.0
 
-# The reasons there is no predicted sky. None holds the capture time, the place or the file name (REQ-SKY-2.4)
-NO_TIME = "The file has no recorded capture time, so no sky can be predicted for it."
-NO_PLACE = "The file has no recorded place, so no sky can be predicted for it."
-NO_TIME_OR_PLACE = "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+# The reasons there is no predicted sky. None holds the capture time, the place or the file name (REQ-SKY-2.4). UIUX's
+# words, ruled on 30 Nov (UIUX-enginewords-READY.md section 2); the screen shows the reason under its headline
+NO_TIME = "The file gives no capture time, so no sky can be predicted for it."
+NO_PLACE = "The file gives no place, so no sky can be predicted for it."
+NO_TIME_OR_PLACE = "The file gives no capture time or place, so no sky can be predicted for it."
+# A camera time with no time zone and no place: the time cannot be placed in UTC without one or the other
+NO_ZONE_OR_PLACE = "The file gives the camera's time but no time zone or place, so no sky can be predicted for it."
 OUT_OF_RANGE = (
-    "The recorded capture time lies outside 1800 to 2050, the years the ephemeris holds for, so no sky can be "
-    "predicted for it."
+    "The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be predicted "
+    "for it."
 )
 # Only a plate solver's outcomes are completed; a pose's (approximate) comes with its own predicted sky
 COMPLETED_STATUSES = ("calibrated", "ambiguous", "unresolved")
@@ -184,8 +187,8 @@ def time_zone_from_gps(uncertainty_sec: float) -> str:
     the stamp bounds only how far the fix's age and the camera clock's error differ, so an old fix can hide a wrong
     clock, as nothing checks a tagged photo's clock either."""
     return (
-        "The file names no time zone for its capture time: it was taken from the time zone at the photo's GPS "
-        "position, which agrees with its GPS time stamp. The capture time is taken to be within "
+        "The file gives no time zone, so the time zone at the photo's GPS position was used; it agrees with the "
+        "photo's GPS time. The capture time is taken to be within "
         f"{uncertainty_sec:g} s, a second plus how far the camera's clock and the GPS time stamp differ, which can "
         f"move the predicted sky by up to {SKY_TURN_ARCSEC_PER_SEC * uncertainty_sec:.0f} arcsec; an old GPS fix "
         "can hide a wrong camera clock."
@@ -346,32 +349,32 @@ def sky_phase(sun_alt_deg: float) -> SkyPhase:
         )
         return SkyPhase(
             "day",
-            f"The Sun was {where}: daytime, by the USNO definitions, so the stars listed were above the horizon but "
-            "outshone by daylight.",
+            f"The Sun was {where}: daytime, by the US Naval Observatory's definitions, so any stars above the horizon "
+            "were outshone by daylight.",
         )
     below = f"about {_degrees(whole)} below the horizon"
     if sun_alt_deg >= CIVIL_TWILIGHT_ALT_DEG:
         return SkyPhase(
             "civil_twilight",
-            f"The Sun was {below}: civil twilight, by the USNO definitions (its centre 50 arcminutes to 6 degrees "
-            "below), when sunlight scattered in the upper atmosphere still lights the sky.",
+            f"The Sun was {below}: civil twilight, by the US Naval Observatory's definitions (its centre 50 arcminutes "
+            "to 6 degrees below), when sunlight scattered in the upper atmosphere still lights the sky.",
         )
     if sun_alt_deg >= NAUTICAL_TWILIGHT_ALT_DEG:
         return SkyPhase(
             "nautical_twilight",
-            f"The Sun was {below}: nautical twilight, by the USNO definitions (6 to 12 degrees below), when the "
-            "horizon can still be seen.",
+            f"The Sun was {below}: nautical twilight, by the US Naval Observatory's definitions (6 to 12 degrees "
+            "below), when the horizon can still be seen.",
         )
     if sun_alt_deg >= ASTRONOMICAL_TWILIGHT_ALT_DEG:
         return SkyPhase(
             "astronomical_twilight",
-            f"The Sun was {below}: astronomical twilight, by the USNO definitions (12 to 18 degrees below), when "
-            "scattered sunlight is not yet fainter than starlight.",
+            f"The Sun was {below}: astronomical twilight, by the US Naval Observatory's definitions (12 to 18 degrees "
+            "below), when scattered sunlight is not yet fainter than starlight.",
         )
     return SkyPhase(
         "night",
-        f"The Sun was {below}: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight "
-        "is fainter than starlight.",
+        f"The Sun was {below}: night, by the US Naval Observatory's definitions (more than 18 degrees below), when "
+        "scattered sunlight is fainter than starlight.",
     )
 
 
@@ -1279,13 +1282,15 @@ def _stored_size(asset: Mapping[str, Any]) -> tuple[int, int] | None:
 def complete_sky(
     solution: ObservationSolution, asset: Mapping[str, Any], *, frames: FramesForPose | None = None,
     lent: LentMoment | None = None, attitude: RecordAttitude | None = None, hint: PointingHint | None = None,
-    stack: Callable[[], np.ndarray] | None = None,
+    stack: Callable[[], np.ndarray] | None = None, zoneless_time: bool = False,
 ) -> ObservationSolution:
     """A plate solver's outcome completed with the sky predicted for the recording's own capture time and place
     (`asset` is its SourceAsset): a new solution, the solver's left as it was.
 
     - No recorded `capturedAtUTC`, no `observerLocation`, or a frame moment outside 1800 to 2050: the solver's
-      solution with one more warning saying which. No other time or place stands in.
+      solution with one more warning saying which. No other time or place stands in. `zoneless_time` says the file
+      gives the camera's own time with no time zone (the upload's capture time hint), which, with no place either,
+      the warning names (NO_ZONE_OR_PLACE).
     - Calibrated: status, WCS, quality and every finding stay; the deep-sky objects inside the frame that its keep
       rules hold for are added through the verified WCS (`predict_deep_sky_findings`), then the predicted objects not
       already catalog_matched (same catalog id) or already present (same finding id).
@@ -1322,7 +1327,10 @@ def complete_sky(
     has_time = isinstance(captured, str) and captured != ""
     place = _place(asset)
     if not has_time or place is None:
-        reason = NO_TIME_OR_PLACE if not has_time and place is None else (NO_TIME if not has_time else NO_PLACE)
+        if not has_time and place is None:
+            reason = NO_ZONE_OR_PLACE if zoneless_time else NO_TIME_OR_PLACE
+        else:
+            reason = NO_TIME if not has_time else NO_PLACE
         return replace(solution, warnings=[*solution.warnings, reason])
     try:
         # The frame's own moment is judged (a recording that starts at 1799's last second has its frames in 1800); one

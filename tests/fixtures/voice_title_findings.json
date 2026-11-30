@@ -21,10 +21,10 @@
     "sourceAssetSha256": "2b38f0f6006832a38206946de87acf8d0c140f38d0a884b2985d16f62e35fa9d",
     "wcsSolutionId": "sol_2b38f0f6006832a3",
     "catalogReferenceId": "gaia-dr3-5129338021224785408",
-    "distanceUncertaintyNote": "Distance interval [14.2, 14.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+    "distanceUncertaintyNote": "Distance interval [14.2, 14.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
     "limitations": [
      "Predicted from its Gaia DR3 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time, its time zone taken from the GPS position and agreeing with the GPS time stamp, and place; not measured in the recording.",
-     "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
+     "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
      "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it."
     ],
     "verifiedByIndependentHoldout": false
@@ -89,10 +89,10 @@
     "catalogReferenceId": "hip-71860",
     "angularResidualArcsec": 32.88855325479639,
     "pixelResidualPx": 0.8881492461445771,
-    "distanceUncertaintyNote": "Distance interval [139.2, 146.0] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [139.2, 146.0] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
-     "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+     "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
     ],
     "verifiedByIndependentHoldout": true
    },
@@ -161,10 +161,10 @@
     "sourceAssetSha256": "2b38f0f6006832a38206946de87acf8d0c140f38d0a884b2985d16f62e35fa9d",
     "wcsSolutionId": "sol_2b38f0f6006832a3",
     "catalogReferenceId": "hip-39953",
-    "distanceUncertaintyNote": "Distance interval [310.0, 381.0] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [310.0, 381.0] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
      "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time, its time zone taken from the GPS position and agreeing with the GPS time stamp, and place; not measured in the recording.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
      "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it."
     ],
     "verifiedByIndependentHoldout": false

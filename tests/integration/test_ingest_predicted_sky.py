@@ -174,7 +174,7 @@ def test_a_photo_whose_stars_do_not_solve_shows_the_sky_for_its_time_and_place(c
     assert not any(f["id"] == "finding-predicted-sun" for f in predicted)
     assert len(solution["warnings"]) == 4 and solution["warnings"][1:2] == FEW_STARS_FLAGS
     assert solution["warnings"][2] == MOON_NOT_UP and "poseEstimate" not in solution
-    assert "night" in solution["warnings"][-1] and "USNO" in solution["warnings"][-1]
+    assert "night" in solution["warnings"][-1] and "US Naval Observatory" in solution["warnings"][-1]
     _assert_no_leak(solution, job)
 
 

@@ -5,7 +5,7 @@ Covers:
   refused without the moment in the message
 - P-SKY-4: the sky phase is a pure function of the Sun's altitude, its band changes exactly at the USNO edges
   (aa.usno.navy.mil/faq/RST_defs: the Sun's centre 50 arcminutes, 6, 12 and 18 degrees below the horizon), and
-  only the day sentence says the stars listed were outshone by daylight
+  only the day sentence says the stars above the horizon were outshone by daylight
 - P-SKY-1: every predicted finding is above the horizon at its moment, and every body above the horizon is there
   exactly once, with its stated uncertainty and a limitation that names its source and says it was not measured in
   the recording; the stars, from the catalog tiles, in tests/integration/test_predicted_sky_from_tiles.py
@@ -31,6 +31,9 @@ from hypothesis import example, given, settings, strategies as st
 import pytest
 
 from services.science.catalog import icrs_to_altaz
+# Imported at collection: the job module brings the bounded worker, whose import puts its filter on PYTHONWARNINGS once,
+# before the environment guards take their baseline (warnings-teardown-one)
+from services.ingest.jobs import zoneless_camera_time
 from services.science.deep_sky_catalog import _candidate_rows, finding_id
 from services.science.deep_sky_projection import predict_deep_sky_findings
 from services.science.deep_sky_selection import sky_reason
@@ -39,6 +42,7 @@ from services.science.predicted_sky import (
     NO_PLACE,
     NO_TIME,
     NO_TIME_OR_PLACE,
+    NO_ZONE_OR_PLACE,
     OUT_OF_RANGE,
     PREDICTED_BODIES,
     STAR_POSITION_LIMITATION,
@@ -194,7 +198,7 @@ def test_pbt_the_sky_phase_is_a_pure_function_of_the_suns_altitude_with_the_usno
     # No decimal number and no clock time: nothing in it can be read as a capture value
     assert not re.search(r"\d\s*[:.,]\s*\d", sentence), sentence
     assert ("outshone by daylight" in sentence) == (phase.band == "day")
-    assert "USNO" in sentence
+    assert "US Naval Observatory" in sentence
     if phase.band != "day":
         assert f"about {math.floor(abs(alt) + 0.5)} degree" in sentence and "below the horizon" in sentence
     named = {"civil_twilight": "civil twilight", "nautical_twilight": "nautical twilight",
@@ -596,10 +600,38 @@ def test_a_place_that_is_not_two_finite_numbers_is_no_place(location: Any) -> No
 
 
 def test_the_reasons_name_what_is_missing_in_plain_words() -> None:
-    assert NO_TIME == "The file has no recorded capture time, so no sky can be predicted for it."
-    assert NO_PLACE == "The file has no recorded place, so no sky can be predicted for it."
-    assert "recorded capture time" in NO_TIME_OR_PLACE and "recorded place" in NO_TIME_OR_PLACE
-    assert "1800" in OUT_OF_RANGE and "2050" in OUT_OF_RANGE and "recorded capture time" in OUT_OF_RANGE
+    # UIUX's words, ruled on 30 Nov (UIUX-enginewords-READY.md section 2)
+    assert NO_TIME == "The file gives no capture time, so no sky can be predicted for it."
+    assert NO_PLACE == "The file gives no place, so no sky can be predicted for it."
+    assert NO_TIME_OR_PLACE == "The file gives no capture time or place, so no sky can be predicted for it."
+    assert NO_ZONE_OR_PLACE == "The file gives the camera's time but no time zone or place, so no sky can be predicted for it."
+    assert OUT_OF_RANGE == (
+        "The capture time lies outside 1800 to 2050, the years its sky can be worked out for, so no sky can be "
+        "predicted for it.")
+
+
+@pytest.mark.parametrize(("zoneless", "place", "reason"), [
+    (True, None, "zone_or_place"), (False, None, "time_or_place"), (True, {"latDeg": 30.0, "lonDeg": -40.0}, "time")])
+def test_a_camera_time_with_no_zone_and_no_place_is_named_as_such(zoneless: bool, place: Any, reason: str) -> None:
+    """A file whose camera time has no time zone and that gives no place: its reason says the camera's time is there
+    but no zone or place; with a place, or with no camera time at all, the reasons stay as they were."""
+    solution = _build_unresolved_solution(
+        [], "sol_synthetic", ASSET_ID, SHA, 0.0, None, None, None, "No detections.", "Pixel position only.",
+        triangle_solver_identity(get_catalog_stars()),
+    )
+    asset = {"id": ASSET_ID, **({} if place is None else {"observerLocation": place})}
+    out = complete_sky(solution, asset, zoneless_time=zoneless)
+    assert out.warnings[-1] == {"zone_or_place": NO_ZONE_OR_PLACE, "time_or_place": NO_TIME_OR_PLACE, "time": NO_TIME}[reason]
+    assert not any(f.evidence_class == "predicted" for f in out.findings)
+
+
+def test_the_job_reads_a_camera_time_with_no_zone_from_the_uploads_hint() -> None:
+    zoneless = {"localDateTime": "2031-05-02T05:42:18", "utcOffsetMinutes": None, "utc": None, "marks": "recorded"}
+    assert zoneless_camera_time({"hints": {"captureTime": zoneless}})
+    assert not zoneless_camera_time({"hints": {"captureTime": {**zoneless, "utcOffsetMinutes": 120,
+                                                                "utc": "2031-05-02T03:42:18Z"}}})
+    assert not zoneless_camera_time({"hints": {"captureTime": {**zoneless, "marks": "file_written"}}})
+    assert not zoneless_camera_time({"hints": {}}) and not zoneless_camera_time({})
 
 
 @settings(max_examples=40, deadline=None)

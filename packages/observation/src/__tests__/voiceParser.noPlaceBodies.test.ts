@@ -44,7 +44,15 @@ describe('@albedian/observation voice parser: a body with no place to predict it
   const photo = asPhoto(clip);
 
   it('reads the three reasons the predicted sky gives', () => {
-    expect(Object.keys(NO_PREDICTION_WARNINGS).sort()).toEqual([NO_PLACE, NO_TIME, NO_TIME_OR_PLACE].sort());
+    // In UIUX's words of 30 Nov beside the earlier wording, which solves stored before still carry; a camera time with
+    // no zone or place reads as no place (LEAD ANSWER 05:40, 30 Nov)
+    const now = [
+      'The file gives no place, so no sky can be predicted for it.',
+      'The file gives no capture time, so no sky can be predicted for it.',
+      'The file gives no capture time or place, so no sky can be predicted for it.',
+      "The file gives the camera's time but no time zone or place, so no sky can be predicted for it.",
+    ];
+    expect(Object.keys(NO_PREDICTION_WARNINGS).sort()).toEqual([NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, ...now].sort());
   });
 
   it.each([

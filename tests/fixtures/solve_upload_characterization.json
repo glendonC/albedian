@@ -733,7 +733,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -1565,7 +1565,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -2397,7 +2397,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -3229,7 +3229,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -4061,7 +4061,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -4893,7 +4893,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -5725,7 +5725,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -6556,7 +6556,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -7504,7 +7504,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -27456,7 +27456,7 @@
      "warnings": [
       "A possible match was found, but the stars held back to check it did not land where it put them, so it was not kept.",
       "This clip's sky is so even that the smallest steps in its brightness can pass for points of light, so some of the points counted are those steps, not stars. The detector takes one brightness step as the sky's noise, so the count's false rate is not controlled.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -28755,7 +28755,7 @@
      "findings": [],
      "warnings": [
       "Too few points of light to match to stars.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -37345,7 +37345,7 @@
      ],
      "warnings": [
       "2 unmatched sensor detection(s): 2 inside the inlier gate but not named (2 as another catalog star could be it).",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ],
      "wcs": {
       "projection": "TAN",
@@ -38531,7 +38531,7 @@
      ],
      "warnings": [
       "2 unmatched sensor detection(s): 2 inside the inlier gate but not named (2 as another catalog star could be it).",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ],
      "wcs": {
       "projection": "TAN",
@@ -43781,7 +43781,7 @@
       "A possible match was found, but the stars held back to check it did not land where it put them, so it was not kept.",
       "This photo's sky is so close to black that its faintest noise is cut off, so some of the points counted may be that noise, not stars. On such a sky the detector finds more points on pure noise than its stated rate, so the count's false rate is not controlled.",
       "The sky is not lined up over the picture: the Moon was not more than 5 degrees above the horizon.",
-      "The Sun was about 78 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+      "The Sun was about 78 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
      ]
     }
    },
@@ -46943,7 +46943,7 @@
      "findings": [],
      "warnings": [
       "Too few points of light to match to stars.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -47548,7 +47548,7 @@
      "findings": [],
      "warnings": [
       "Too few points of light to match to stars.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -49653,7 +49653,7 @@
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
       "The sky is not lined up over the picture: the Moon was not more than 5 degrees above the horizon.",
-      "The Sun was about 78 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+      "The Sun was about 78 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
      ]
     }
    },
@@ -50548,7 +50548,7 @@
      ],
      "warnings": [
       "The search stopped at its 7.5 s limit before a verified calibration was found.",
-      "The file has no recorded capture time and no recorded place, so no sky can be predicted for it."
+      "The file gives no capture time or place, so no sky can be predicted for it."
      ]
     }
    },
@@ -51447,7 +51447,7 @@
      ],
      "warnings": [
       "The search stopped at its 180 s limit before a verified calibration was found.",
-      "The file has no recorded capture time, so no sky can be predicted for it."
+      "The file gives no capture time, so no sky can be predicted for it."
      ]
     }
    },

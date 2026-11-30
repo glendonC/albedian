@@ -121,11 +121,11 @@
      "catalogReferenceId": "star-tarazed",
      "angularResidualArcsec": 106.29880250327024,
      "pixelResidualPx": 1.6622029727882746,
-     "distanceUncertaintyNote": "Distance interval [118.6, 123.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [118.6, 123.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -197,11 +197,11 @@
      "catalogReferenceId": "star-altair",
      "angularResidualArcsec": 183.8883686395944,
      "pixelResidualPx": 2.8754772943422053,
-     "distanceUncertaintyNote": "Distance interval [5.1, 5.1] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [5.1, 5.1] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -273,11 +273,11 @@
      "catalogReferenceId": "gaia-dr3-4224225924761329792",
      "angularResidualArcsec": 205.3944226834826,
      "pixelResidualPx": 3.211769200957019,
-     "distanceUncertaintyNote": "Distance interval [67.9, 73.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [67.9, 73.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -350,11 +350,11 @@
      "catalogReferenceId": "star-alshain",
      "angularResidualArcsec": 123.7843702049656,
      "pixelResidualPx": 1.9356262092706846,
-     "distanceUncertaintyNote": "Distance interval [13.6, 13.6] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [13.6, 13.6] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -427,11 +427,11 @@
      "catalogReferenceId": "gaia-dr3-4314399312979641728",
      "angularResidualArcsec": 21.44812973499466,
      "pixelResidualPx": 0.33538613951140156,
-     "distanceUncertaintyNote": "Distance interval [25.9, 26.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [25.9, 26.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -504,11 +504,11 @@
      "catalogReferenceId": "gaia-dr3-4240272953377646592",
      "angularResidualArcsec": 83.38386109439885,
      "pixelResidualPx": 1.3038801804884899,
-     "distanceUncertaintyNote": "Distance interval [258.6, 285.0] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [258.6, 285.0] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -582,11 +582,11 @@
      "catalogReferenceId": "gaia-dr3-1824277055360974720",
      "angularResidualArcsec": 36.668762002605256,
      "pixelResidualPx": 0.5733923974103194,
-     "distanceUncertaintyNote": "Distance interval [129.2, 133.5] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [129.2, 133.5] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -660,11 +660,11 @@
      "catalogReferenceId": "gaia-dr3-4512265810537057664",
      "angularResidualArcsec": 49.05138403496782,
      "pixelResidualPx": 0.7670204597064438,
-     "distanceUncertaintyNote": "Distance interval [28.4, 28.7] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [28.4, 28.7] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -736,11 +736,11 @@
      "catalogReferenceId": "gaia-dr3-1823991938314881152",
      "angularResidualArcsec": 163.64781873080196,
      "pixelResidualPx": 2.5589741782489717,
-     "distanceUncertaintyNote": "Distance interval [133.4, 137.0] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [133.4, 137.0] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -814,11 +814,11 @@
      "catalogReferenceId": "gaia-dr3-4506929502678142336",
      "angularResidualArcsec": 53.710452649371064,
      "pixelResidualPx": 0.8398746924815249,
-     "distanceUncertaintyNote": "Distance interval [53.8, 55.7] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [53.8, 55.7] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -889,11 +889,11 @@
      "catalogReferenceId": "gaia-dr3-4295095221652796160",
      "angularResidualArcsec": 79.34800541270427,
      "pixelResidualPx": 1.2407711787511388,
-     "distanceUncertaintyNote": "Distance interval [33.8, 34.2] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [33.8, 34.2] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -967,11 +967,11 @@
      "catalogReferenceId": "gaia-dr3-4238245591376160768",
      "angularResidualArcsec": 113.29054229712338,
      "pixelResidualPx": 1.7715333734759706,
-     "distanceUncertaintyNote": "Distance interval [167.9, 180.1] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [167.9, 180.1] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1045,11 +1045,11 @@
      "catalogReferenceId": "hip-86032",
      "angularResidualArcsec": 115.54468494224726,
      "pixelResidualPx": 1.8067815843454997,
-     "distanceUncertaintyNote": "Distance interval [14.7, 15.1] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [14.7, 15.1] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1121,11 +1121,11 @@
      "catalogReferenceId": "hip-93864",
      "angularResidualArcsec": 72.14627057219074,
      "pixelResidualPx": 1.1281570685332352,
-     "distanceUncertaintyNote": "Distance interval [36.1, 38.5] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [36.1, 38.5] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1197,11 +1197,11 @@
      "catalogReferenceId": "gaia-dr3-4482432246132106496",
      "angularResidualArcsec": 25.462413360856207,
      "pixelResidualPx": 0.398157817266822,
-     "distanceUncertaintyNote": "Distance interval [26.1, 26.4] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [26.1, 26.4] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1274,11 +1274,11 @@
      "catalogReferenceId": "gaia-dr3-4254395871029677952",
      "angularResidualArcsec": 105.21768861175977,
      "pixelResidualPx": 1.6452975074201572,
-     "distanceUncertaintyNote": "Distance interval [38.5, 39.8] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [38.5, 39.8] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1351,11 +1351,11 @@
      "catalogReferenceId": "hip-89962",
      "angularResidualArcsec": 187.0550157971411,
      "pixelResidualPx": 2.9249944120809843,
-     "distanceUncertaintyNote": "Distance interval [18.5, 18.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [18.5, 18.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1427,11 +1427,11 @@
      "catalogReferenceId": "hip-92855",
      "angularResidualArcsec": 4.611732002575238,
      "pixelResidualPx": 0.0721140263470753,
-     "distanceUncertaintyNote": "Distance interval [68.4, 71.3] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [68.4, 71.3] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1503,11 +1503,11 @@
      "catalogReferenceId": "hip-86742",
      "angularResidualArcsec": 114.92513622571833,
      "pixelResidualPx": 1.7970936509525544,
-     "distanceUncertaintyNote": "Distance interval [25.0, 25.2] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [25.0, 25.2] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1579,11 +1579,11 @@
      "catalogReferenceId": "hip-94141",
      "angularResidualArcsec": 57.1028851958132,
      "pixelResidualPx": 0.8929224346092532,
-     "distanceUncertaintyNote": "Distance interval [146.4, 167.5] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [146.4, 167.5] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1655,11 +1655,11 @@
      "catalogReferenceId": "gaia-dr3-4084474835781915392",
      "angularResidualArcsec": 122.20614706188309,
      "pixelResidualPx": 1.9109474063267446,
-     "distanceUncertaintyNote": "Distance interval [39.7, 40.4] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [39.7, 40.4] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1732,10 +1732,10 @@
      "catalogReferenceId": "hip-83000",
      "angularResidualArcsec": 91.01101621506021,
      "pixelResidualPx": 1.4231466220374487,
-     "distanceUncertaintyNote": "Distance interval [27.9, 28.2] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [27.9, 28.2] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1807,10 +1807,10 @@
      "catalogReferenceId": "gaia-dr3-4164319171172759040",
      "angularResidualArcsec": 181.29078644736015,
      "pixelResidualPx": 2.83485869149519,
-     "distanceUncertaintyNote": "Distance interval [43.4, 44.0] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [43.4, 44.0] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -1883,11 +1883,11 @@
      "catalogReferenceId": "hip-90496",
      "angularResidualArcsec": 129.22076884367038,
      "pixelResidualPx": 2.0206356145105904,
-     "distanceUncertaintyNote": "Distance interval [23.9, 24.1] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [23.9, 24.1] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -1959,10 +1959,10 @@
      "catalogReferenceId": "gaia-dr3-4472097420946809600",
      "angularResidualArcsec": 228.43910518504012,
      "pixelResidualPx": 3.572120765217326,
-     "distanceUncertaintyNote": "Distance interval [29.5, 29.9] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [29.5, 29.9] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2036,11 +2036,11 @@
      "catalogReferenceId": "gaia-dr3-4081642115877635840",
      "angularResidualArcsec": 84.44910107779359,
      "pixelResidualPx": 1.3205374242714305,
-     "distanceUncertaintyNote": "Distance interval [41.6, 42.1] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [41.6, 42.1] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2113,10 +2113,10 @@
      "catalogReferenceId": "gaia-dr3-4084834822776246272",
      "angularResidualArcsec": 146.49172260800134,
      "pixelResidualPx": 2.290702915495252,
-     "distanceUncertaintyNote": "Distance interval [115.7, 121.0] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [115.7, 121.0] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2189,11 +2189,11 @@
      "catalogReferenceId": "hip-80763",
      "angularResidualArcsec": 196.67903166380214,
      "pixelResidualPx": 3.075485926632462,
-     "distanceUncertaintyNote": "Distance interval [145.6, 203.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [145.6, 203.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2265,11 +2265,11 @@
      "catalogReferenceId": "hip-90185",
      "angularResidualArcsec": 98.06403865949845,
      "pixelResidualPx": 1.533435304489229,
-     "distanceUncertaintyNote": "Distance interval [43.5, 44.4] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [43.5, 44.4] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2341,10 +2341,10 @@
      "catalogReferenceId": "gaia-dr3-4156500578347841408",
      "angularResidualArcsec": 81.97900093106267,
      "pixelResidualPx": 1.2819122684814153,
-     "distanceUncertaintyNote": "Distance interval [55.8, 57.2] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [55.8, 57.2] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2416,11 +2416,11 @@
      "catalogReferenceId": "hip-89931",
      "angularResidualArcsec": 38.057960833907515,
      "pixelResidualPx": 0.5951154119016028,
-     "distanceUncertaintyNote": "Distance interval [104.6, 108.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [104.6, 108.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2492,11 +2492,11 @@
      "catalogReferenceId": "hip-85696",
      "angularResidualArcsec": 62.42799369754947,
      "pixelResidualPx": 0.9761915869756108,
-     "distanceUncertaintyNote": "Distance interval [171.3, 182.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [171.3, 182.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2568,11 +2568,11 @@
      "catalogReferenceId": "hip-82396",
      "angularResidualArcsec": 76.44310431977408,
      "pixelResidualPx": 1.1953470053962612,
-     "distanceUncertaintyNote": "Distance interval [19.4, 19.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [19.4, 19.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2644,11 +2644,11 @@
      "catalogReferenceId": "hip-85927",
      "angularResidualArcsec": 54.607168042954086,
      "pixelResidualPx": 0.853896703622364,
-     "distanceUncertaintyNote": "Distance interval [155.3, 202.2] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [155.3, 202.2] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2720,11 +2720,11 @@
      "catalogReferenceId": "gaia-dr3-4254220979971917056",
      "angularResidualArcsec": 144.3944006520186,
      "pixelResidualPx": 2.2579069224263613,
-     "distanceUncertaintyNote": "Distance interval [45.7, 46.7] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [45.7, 46.7] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it partly by construction; the check itself stands, as it measured this star before the refinement against a fit it had no part in."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check still stands: it measured this star first, against a match made without it."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2795,11 +2795,11 @@
      "catalogReferenceId": "gaia-dr3-4184011836737423872",
      "angularResidualArcsec": 94.72334602732704,
      "pixelResidualPx": 1.4811966235859668,
-     "distanceUncertaintyNote": "Distance interval [442.6, 528.2] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [442.6, 528.2] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -2872,10 +2872,10 @@
      "catalogReferenceId": "hip-88635",
      "angularResidualArcsec": 119.00010902531342,
      "pixelResidualPx": 1.8608143302265279,
-     "distanceUncertaintyNote": "Distance interval [29.5, 29.9] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [29.5, 29.9] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -2947,10 +2947,10 @@
      "catalogReferenceId": "gaia-dr3-4469314179061640320",
      "angularResidualArcsec": 238.09572599710378,
      "pixelResidualPx": 3.7231221259373353,
-     "distanceUncertaintyNote": "Distance interval [667.2, 989.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [667.2, 989.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -3022,11 +3022,11 @@
      "catalogReferenceId": "gaia-dr3-4255143126653060352",
      "angularResidualArcsec": 132.42838643529814,
      "pixelResidualPx": 2.0707933902410143,
-     "distanceUncertaintyNote": "Distance interval [192.2, 220.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [192.2, 220.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -3099,10 +3099,10 @@
      "catalogReferenceId": "hip-80112",
      "angularResidualArcsec": 79.89488581967574,
      "pixelResidualPx": 1.249322791909713,
-     "distanceUncertaintyNote": "Distance interval [189.4, 244.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [189.4, 244.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -3174,11 +3174,11 @@
      "catalogReferenceId": "hip-81266",
      "angularResidualArcsec": 95.84305015878223,
      "pixelResidualPx": 1.4987055276574957,
-     "distanceUncertaintyNote": "Distance interval [134.9, 157.3] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [134.9, 157.3] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -3250,11 +3250,11 @@
      "catalogReferenceId": "gaia-dr3-5961830948155839360",
      "angularResidualArcsec": 27.788458169508694,
      "pixelResidualPx": 0.4345303680832994,
-     "distanceUncertaintyNote": "Distance interval [47.8, 48.8] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+     "distanceUncertaintyNote": "Distance interval [47.8, 48.8] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
      "limitations": [
-      "Distance is the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles, not measured from this image.",
-      "Its brightness is the catalog's own Gaia G magnitude, not the usual V.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range; not measured from this photo.",
+      "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -3326,10 +3326,10 @@
      "catalogReferenceId": "hip-79882",
      "angularResidualArcsec": 149.16959568550726,
      "pixelResidualPx": 2.3325770334096387,
-     "distanceUncertaintyNote": "Distance interval [32.4, 32.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [32.4, 32.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude."
      ],
      "verifiedByIndependentHoldout": true
     },
@@ -5090,8 +5090,8 @@
    }
   ],
   "warnings": [
-   "The file names no time zone for its capture time: it was taken from the time zone at the photo's GPS position, which agrees with its GPS time stamp. The capture time is taken to be within 33 s, a second plus how far the camera's clock and the GPS time stamp differ, which can move the predicted sky by up to 496 arcsec; an old GPS fix can hide a wrong camera clock.",
-   "The Sun was about 43 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+   "The file gives no time zone, so the time zone at the photo's GPS position was used; it agrees with the photo's GPS time. The capture time is taken to be within 33 s, a second plus how far the camera's clock and the GPS time stamp differ, which can move the predicted sky by up to 496 arcsec; an old GPS fix can hide a wrong camera clock.",
+   "The Sun was about 43 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
   ],
   "wcs": {
    "projection": "TAN",

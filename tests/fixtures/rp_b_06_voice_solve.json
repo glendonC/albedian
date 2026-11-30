@@ -72,10 +72,10 @@
     "sourceAssetSha256": "4f055db773c14698f7bcd7f5db5e1165b9fe9bc7c2e03e9efed2f75a489ddc19",
     "wcsSolutionId": "sol_4f055db773c14698",
     "catalogReferenceId": "star-vega",
-    "distanceUncertaintyNote": "Distance interval [7.7, 7.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [7.7, 7.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
      "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time and place; not measured in the recording.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
      "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it."
     ],
     "verifiedByIndependentHoldout": false
@@ -136,10 +136,10 @@
     "sourceAssetSha256": "4f055db773c14698f7bcd7f5db5e1165b9fe9bc7c2e03e9efed2f75a489ddc19",
     "wcsSolutionId": "sol_4f055db773c14698",
     "catalogReferenceId": "hip-69673",
-    "distanceUncertaintyNote": "Distance interval [11.2, 11.3] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [11.2, 11.3] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
      "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time and place; not measured in the recording.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
      "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it."
     ],
     "verifiedByIndependentHoldout": false
@@ -200,10 +200,10 @@
     "sourceAssetSha256": "4f055db773c14698f7bcd7f5db5e1165b9fe9bc7c2e03e9efed2f75a489ddc19",
     "wcsSolutionId": "sol_4f055db773c14698",
     "catalogReferenceId": "star-altair",
-    "distanceUncertaintyNote": "Distance interval [5.1, 5.1] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+    "distanceUncertaintyNote": "Distance interval [5.1, 5.1] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
     "limitations": [
      "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time and place; not measured in the recording.",
-     "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+     "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
      "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it."
     ],
     "verifiedByIndependentHoldout": false
@@ -249,6 +249,6 @@
   "A possible match was found, but the stars held back to check it did not land where it put them, so it was not kept.",
   "This photo's sky is so close to black that its faintest noise is cut off, so some of the points counted may be that noise, not stars. On such a sky the detector finds more points on pure noise than its stated rate, so the count's false rate is not controlled.",
   "The sky is not lined up over the picture: the Moon was not more than 5 degrees above the horizon.",
-  "The Sun was about 36 degrees below the horizon: night, by the USNO definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
+  "The Sun was about 36 degrees below the horizon: night, by the US Naval Observatory's definitions (more than 18 degrees below), when scattered sunlight is fainter than starlight."
  ]
 }
