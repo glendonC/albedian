@@ -322,6 +322,35 @@ describe('the home backdrop: the panorama the app ships, framed as the mockup fr
     expect(decls('.home-credit', '@media (max-width: 720px)')).toEqual({ left: '16px', right: 'auto', top: '26px', bottom: 'auto' });
   });
 
+  // home-credit-narrow-one (UIUX-home-credit-narrow-NOTE.md, RULED by the lead at 05:40 on 30 Nov): while Connect phone
+  // shows in the top row at phone width, the row's free span (16 to 80 px) is short of the credit's 144, so the credit
+  // keeps the leading side and steps down one line: left 16, top 60 (8 px under the top row's 52 px foot); without
+  // Connect phone it stays as built (top 26, opposite Credits); the laptop is unchanged
+  it('steps the credit down one line at phone width while Connect phone shows in the top row, and only then', async () => {
+    renderHome({ phoneAddress: 'http://192.0.2.10:5173/' });
+    expect(q('.home-top')!.textContent).toContain('Connect phone');
+    expect(q('a.home-credit')!.className).toBe('home-credit is-under-row');
+    renderHome({ phoneAddress: null });
+    expect(q('.home-top')!.textContent).not.toContain('Connect phone');
+    expect(q('a.home-credit')!.className).toBe('home-credit');
+    const postcss = (await import('postcss')).default;
+    const decls = (selector: string, media?: string) => {
+      const found: Record<string, string> = {};
+      postcss.parse(homeCss).walkRules((rule) => {
+        const parent = rule.parent as { type?: string; name?: string; params?: string };
+        const inMedia = parent?.type === 'atrule' ? `@${parent.name} ${parent.params}` : undefined;
+        if (inMedia !== media || !rule.selectors.includes(selector)) return;
+        rule.walkDecls((d) => void (found[d.prop] = d.value));
+      });
+      return found;
+    };
+    expect(decls('.home-credit.is-under-row', '@media (max-width: 720px)')).toEqual({ top: '60px' });
+    // The top row's foot: its top 16 and the 36 px pill, so 60 is 8 under it
+    expect(decls('.home-top', '@media (max-width: 720px)')).toMatchObject({ top: '16px' });
+    // Nothing at the laptop's width
+    expect(decls('.home-credit.is-under-row')).toEqual({});
+  });
+
   it("measures the credit's width onto the home, so a refused upload's message ends 22 px before it", () => {
     // refusal-credit-gap-one (UIUX-homecredit-READY.md, its last addition): the credit stays whole where it is and the
     // refusal's widest edge stands 22 px before it, the credit's width read from the credit itself

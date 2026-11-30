@@ -233,7 +233,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
       {/* ESO's credit carried with the Milky Way it draws (home-credit-one, UIUX-homecredit-READY.md): ESO's words
           unaltered after the picture's name, one link to ESO's page for the image, in the corner each width leaves free */}
-      <a ref={credit} className="home-credit" href={ESO_IMAGE_PAGE} target="_blank" rel="noopener noreferrer">
+      {/* home-credit-narrow-one (UIUX-home-credit-narrow-NOTE.md): with Connect phone in the top row, a line lower at phone width */}
+      <a ref={credit} className={offered ? 'home-credit is-under-row' : 'home-credit'} href={ESO_IMAGE_PAGE} target="_blank" rel="noopener noreferrer">
         {HOME_CREDIT}
       </a>
       <input

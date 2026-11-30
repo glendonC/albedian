@@ -438,6 +438,13 @@
     bottom: auto;
   }
 
+  /* home-credit-narrow-one (UIUX-home-credit-narrow-NOTE.md, RULED 05:40 on 30 Nov): with Connect phone in the top row
+     the row's free span is short of the credit, so it keeps the leading side and steps down one line, 8 px under the
+     top row's 52 px foot (the line the phone reveal's view pills take under its close button) */
+  .home-credit.is-under-row {
+    top: 60px;
+  }
+
   .home-hero {
     left: 16px;
     right: 16px;
