@@ -748,7 +748,7 @@ def test_a_child_of_discovery_that_fails_leaves_nothing_of_its_group_running(
         items = {item["filename"]: item for item in body["items"]}
         assert items["plain.mov"]["capturedAtUTC"] == "2030-06-01T12:00:01Z" and "decodeError" not in items["plain.mov"]
         if site == "the probe":
-            assert body["skipped"] == [{"filename": "hang.mov", "reason": "ffprobe could not read the file"}]
+            assert body["skipped"] == [{"filename": "hang.mov", "reason": "The file could not be read; it may be cut short or damaged."}]
         else:
             assert items["hang.mov"]["decodeError"]
         assert len(logged(calls, "met")) == (attempt if site == "the probe" else 1)

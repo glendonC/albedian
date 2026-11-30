@@ -552,7 +552,8 @@ def discover_uploaded_media_report(
             skipped.append({"filename": primary.name, "reason": str(missing)})
             continue
         if not probe:
-            skipped.append({"filename": primary.name, "reason": "ffprobe could not read the file"})
+            # UIUX-enginewords-READY.md section 7, as the upload refusal says it (probe-words-two)
+            skipped.append({"filename": primary.name, "reason": "The file could not be read; it may be cut short or damaged."})
             continue
         streams = probe.get("streams", [])
         fmt = probe.get("format", {})
@@ -568,7 +569,10 @@ def discover_uploaded_media_report(
         )
 
         if not video_stream.get("width") or not video_stream.get("height"):
-            skipped.append({"filename": primary.name, "reason": "ffprobe reported no picture size"})
+            # UIUX-enginewords-READY.md section 9 for sound and no picture, else section 7, as the upload says them
+            reason = ("The file holds only sound, so there is no sky to show." if not video_stream and audio_stream is not None
+                      else "The file could not be read; it may be cut short or damaged.")
+            skipped.append({"filename": primary.name, "reason": reason})
             continue
         width = int(video_stream["width"])
         height = int(video_stream["height"])

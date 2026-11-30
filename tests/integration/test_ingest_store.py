@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import io
 import os
 import subprocess
@@ -183,6 +184,39 @@ def test_a_clip_whose_sound_cannot_be_read_is_refused_without_the_tools_words(
     with pytest.raises(probe.ProbeError) as refused:
         probe._audio_stream(clip, stream)
     assert str(refused.value) == "The clip's sound could not be read; it may be cut short or damaged."
+
+
+@pytest.mark.parametrize("cover", [False, True], ids=["sound-only", "sound-with-cover-picture"])
+def test_a_file_that_holds_only_sound_is_refused_as_such(
+    client: TestClient, store: IngestStore, tmp_path: Path, cover: bool
+) -> None:
+    """A voice memo or a song saved as MP4: sound and no picture, a cover picture (attached_pic) being no picture to
+    solve, is refused in UIUX's section 9 sentence, not the tool's "ffprobe found no video stream" (AUDIT-D)."""
+    sound = tmp_path / "sound.mp4"
+    inputs = ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1"]
+    if cover:
+        inputs += ["-f", "lavfi", "-i", "color=c=gray:s=64x64:d=1", "-frames:v", "1"]
+    maps = ["-map", "0:a", "-c:a", "aac"] + (["-map", "1:v", "-c:v", "png", "-disposition:v:0", "attached_pic"] if cover else [])
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-v", "error", *inputs, *maps, str(sound)], check=True, timeout=60,
+                   stdin=subprocess.DEVNULL)
+    response = upload(client, sound.read_bytes(), "video/mp4")
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == "The file holds only sound, so there is no sky to show."
+    assert files_under(store.root) == []
+
+
+@pytest.mark.parametrize("report", [{"streams": []}, {"streams": [{"codec_type": "video", "codec_name": "h264"}]}],
+                         ids=["neither-sound-nor-picture", "a-picture-with-no-size"])
+def test_a_clip_with_no_picture_and_no_sound_or_no_picture_size_takes_the_unreadable_sentence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, report: dict
+) -> None:
+    def ffprobe_reports(command: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps({**report, "format": {}}), stderr="")
+
+    monkeypatch.setattr(probe, "_run", ffprobe_reports)
+    with pytest.raises(probe.ProbeError) as refused:
+        probe._probe_clip(tmp_path / "clip.mp4")
+    assert str(refused.value) == "The file could not be read; it may be cut short or damaged."
 
 
 def test_an_upload_over_the_cap_is_refused_before_it_is_kept(tmp_path: Path) -> None:

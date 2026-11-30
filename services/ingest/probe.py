@@ -32,9 +32,11 @@ RAW_TIFF_TAGS = (330, 50706)
 
 # Fixed reasons for a file a reader or a tool could not read: their own words can carry the stored file's path (and so
 # the server's folder names) or a tool's log line, so a refusal never repeats them. UIUX's sentences, ruled on 30 Nov
-# (UIUX-enginewords-READY.md 7 and 8): a still or a clip that cannot be read, and a clip whose sound cannot be
+# (UIUX-enginewords-READY.md 7, 8 and 9): a still or a clip that cannot be read, a clip whose sound cannot be read, and
+# a file that holds sound and no picture (a cover picture is no picture to solve)
 UNREADABLE_REFUSAL = "The file could not be read; it may be cut short or damaged."
 SOUND_REFUSAL = "The clip's sound could not be read; it may be cut short or damaged."
+SOUND_ONLY_REFUSAL = "The file holds only sound, so there is no sky to show."
 
 
 class ProbeError(Exception):
@@ -137,11 +139,14 @@ def _probe_clip(path: Path) -> MediaFacts:
     fmt = probe.get("format") or {}
     video = [s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")]
     if not video:
-        raise ProbeError("ffprobe found no video stream")
+        # Sound and no picture (section 9); neither, as a file with no picture whose sound is gone, section 7
+        if any(s.get("codec_type") == "audio" for s in streams):
+            raise ProbeError(SOUND_ONLY_REFUSAL)
+        raise ProbeError(UNREADABLE_REFUSAL)
     stream = video[0]
     width, height = stream.get("width"), stream.get("height")
     if not (isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0):
-        raise ProbeError("ffprobe reported no picture size")
+        raise ProbeError(UNREADABLE_REFUSAL)
     duration = _seconds(fmt.get("duration"), stream.get("duration"))
     if duration is None:
         raise ProbeError("ffprobe reported no duration")

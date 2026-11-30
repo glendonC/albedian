@@ -60,7 +60,7 @@ def test_a_file_ffprobe_cannot_read_is_skipped_with_its_reason(tmp_path: Path) -
     (tmp_path / "uploads" / "unreadable.mov").write_bytes(b"not a QuickTime file at all")
     body = _discover(tmp_path)
     assert (body["count"], body["items"]) == (0, [])
-    assert body["skipped"] == [{"filename": "unreadable.mov", "reason": "ffprobe could not read the file"}]
+    assert body["skipped"] == [{"filename": "unreadable.mov", "reason": "The file could not be read; it may be cut short or damaged."}]
 
 
 def test_a_file_without_a_picture_is_skipped_with_its_reason(tmp_path: Path) -> None:
@@ -72,7 +72,20 @@ def test_a_file_without_a_picture_is_skipped_with_its_reason(tmp_path: Path) -> 
     )
     body = _discover(tmp_path)
     assert body["items"] == []
-    assert body["skipped"] == [{"filename": "sound-only.mp4", "reason": "ffprobe reported no picture size"}]
+    assert body["skipped"] == [{"filename": "sound-only.mp4", "reason": "The file holds only sound, so there is no sky to show."}]
+
+
+@pytest.mark.parametrize("streams", [[], [{"codec_type": "video", "codec_name": "hevc"}]],
+                         ids=["neither-sound-nor-picture", "a-picture-with-no-size"])
+def test_a_file_with_no_picture_to_read_is_skipped_in_the_unreadable_sentence(tmp_path: Path, monkeypatch, streams) -> None:
+    """UIUX-enginewords-READY.md section 7, as the upload refusal says it, in place of "ffprobe reported no picture
+    size" (probe-words-two)."""
+    (tmp_path / "uploads").mkdir()
+    (tmp_path / "uploads" / "empty.mov").write_bytes(b"bytes behind a probe that gives no picture size")
+    monkeypatch.setattr(discovery, "_probe_media_metadata", lambda path: {"streams": streams, "format": {}})
+    body = _discover(tmp_path)
+    assert body["items"] == []
+    assert body["skipped"] == [{"filename": "empty.mov", "reason": "The file could not be read; it may be cut short or damaged."}]
 
 
 def test_a_video_without_a_probed_duration_or_rate_reports_neither(tmp_path: Path, monkeypatch) -> None:
