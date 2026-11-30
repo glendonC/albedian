@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { loadPanoramaRegistration, type PanoramaRegistration } from './skyRegistration.js';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { heldPanoramaRegistration, loadPanoramaRegistration, type PanoramaRegistration } from './skyRegistration.js';
 import { FLIGHT_MILKY_WAY_URL, createFlightDome, createFlightDomeOn, disposeFlightDome, drawFlightDome, type DomeCamera, type FlightDomeGpu } from './flightMilkyWay.js';
-import { keptSkyPicture, skyPictureSourceOf, type KeptSkyPicture } from './skyPicture.js';
+import { keptSkyPicture, keptSkyPictureNow, skyPictureSourceOf, type KeptSkyPicture } from './skyPicture.js';
 
 /**
  * milkyway-flight-one's steering dome in a canvas of its own (flight-stars-finish-one, 16:08): while the person steers,
@@ -108,6 +108,20 @@ export const FlightDomeLayer: React.FC<{
     return true;
   };
 
+  // dome-first-frame-one (LEAD ANSWER 30 Nov 05:22, LOOK's walk): the dome mounts in the same commit that takes Real
+  // sky's glow away, and its first paint waited for the effect below, after the browser had painted: a frame of Go
+  // there's hand-over went out with stars and no Milky Way. Where the kept glow and the registration are already up,
+  // the first frame is painted here, before the browser paints (DECIDED-BY-LEAD 19:45: no painted frame without a sky)
+  const paintedAtMount = useRef(false);
+  useLayoutEffect(() => {
+    const picture = keptSkyPictureNow(FLIGHT_MILKY_WAY_URL);
+    const registration = heldPanoramaRegistration();
+    if (!picture || !registration) return;
+    kept.current = { picture, registration };
+    paintedAtMount.current = true;
+    setState(draw(viewRef.current) ? 'drawn' : 'failed');
+  }, []);
+
   // The kept glow where the page keeps sky pictures; otherwise the glow and the registration, once a mount, into this
   // canvas's own context, as before
   useEffect(() => {
@@ -147,7 +161,8 @@ export const FlightDomeLayer: React.FC<{
     };
     void Promise.all([keptSkyPicture(FLIGHT_MILKY_WAY_URL), loadPanoramaRegistration()]).then(
       ([picture, registration]) => {
-        if (!current) return;
+        // Painted already, in the commit that mounted it
+        if (!current || kept.current) return;
         if (!picture) {
           fromOwn();
           return;
@@ -167,8 +182,13 @@ export const FlightDomeLayer: React.FC<{
     };
   }, []);
 
-  // A new camera or window from the page draws a frame; the frame loop draws the rest
+  // A new camera or window from the page draws a frame; the frame loop draws the rest. The mount's own frame, painted
+  // already in the commit (dome-first-frame-one), is not painted again
   useEffect(() => {
+    if (paintedAtMount.current) {
+      paintedAtMount.current = false;
+      return;
+    }
     draw(view);
   }, [view, viewportWidthPx, viewportHeightPx]);
 

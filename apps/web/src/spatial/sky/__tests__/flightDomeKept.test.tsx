@@ -10,6 +10,7 @@ import { FlightDomeLayer, type DomeView } from '../FlightDomeLayer.js';
 import { FLIGHT_DOME_FRAGMENT, FLIGHT_MILKY_WAY_URL } from '../flightMilkyWay.js';
 import { PHONE_QUERY } from '../../../components/phoneSheet.js';
 import { forgetKeptSkyPictures, prepareSkyPicture } from '../skyPicture.js';
+import { forgetPanoramaRegistration, panoramaRegistrationOnce } from '../skyRegistration.js';
 import { elementGl, installSkyFakes, named } from './skyPictureFakes.js';
 
 // realsky-upload-one (LEAD ANSWER 19:21): where the page keeps sky pictures, the steering dome is drawn from the kept glow
@@ -83,6 +84,25 @@ describe('the steering dome on the kept glow', () => {
     // The kept dome is the page's: nothing of it is freed as a steer ends
     expect(named(fakes.calls, 'deleteProgram')).toHaveLength(0);
     expect(named(fakes.calls, 'deleteTexture')).toHaveLength(0);
+  });
+
+  it('paints its first frame in the commit that mounts it when the kept glow and the registration are up (dome-first-frame-one)', async () => {
+    // LOOK's walk (30 Nov 05:22): the dome mounts in the commit that takes Real sky's glow away; a first paint that waits
+    // for a promise lands after the browser has painted, and that frame of Go there's hand-over shows no Milky Way
+    const fakes = installSkyFakes({ pictureUrl: FLIGHT_MILKY_WAY_URL, otherBody: registration, pictureRows: 300 });
+    prepareSkyPicture(FLIGHT_MILKY_WAY_URL);
+    await act(async () => await fakes.frame(5));
+    // The registration read once a page and held, as Real sky's preparation reads it on the reveal
+    await panoramaRegistrationOnce();
+    // One synchronous commit, checked before any promise of the layer's can run, as the browser paints after a commit
+    act(() => root.render(createElement(FlightDomeLayer, { view: view([0, 0, 1]), viewportWidthPx: 390, viewportHeightPx: 844 })));
+    expect(state()).toBe('drawn');
+    expect(transfers).toHaveLength(1);
+    // The load that follows finds it painted and paints nothing more
+    await act(async () => await new Promise((r) => setTimeout(r, 0)));
+    expect(state()).toBe('drawn');
+    expect(transfers).toHaveLength(1);
+    forgetPanoramaRegistration();
   });
 
   it('where pictures cannot be kept, reads the glow\'s half-side copy on a phone (sky-picture-phone-size-one)', async () => {
