@@ -2575,3 +2575,39 @@ describe('the second hint: drag to look around', () => {
     }
   });
 });
+
+// predicted-star-flight-tag-one (UIUX-predflight-READY.md item 2, ruled 24 Nov; UIUX's built checks of batch 258, point six;
+// the lead 30 Nov 11:39): a predicted star flew with only the Simulated tags, its Predicted tag gone, as if it were found
+// in the photo. Its card's Predicted tag now stands by its name in the readout column the whole way.
+describe('a predicted star flies with its Predicted tag by its name (predicted-star-flight-tag-one)', () => {
+  const flight = { name: 'Rigel', toStarLy: 1, fromEarthLy: 859.4 };
+  const flying = (predicted: boolean, phase: 'at_space' | 'phase_b_sky_to_space' = 'at_space') => {
+    const session = calibrated();
+    const findings = session.observationSolution!.findings.map((f) => (predicted && f.title === 'Rigel' ? { ...f, evidenceClass: 'predicted' as const } : f));
+    const rigel = findings.find((f) => f.title === 'Rigel')!;
+    return { ...session, observationSolution: { ...session.observationSolution!, findings }, selectedFindingId: rigel.id, spatialView: { ...session.spatialView, transitionPhase: phase } } as ObservationSession;
+  };
+  /** The tag by the name: the Predicted tag in the block just above the readout's name. */
+  const tagByName = () => {
+    const name = q('[data-testid="flight-readout"] h1');
+    const above = name?.previousElementSibling ?? null;
+    return above?.getAttribute('data-testid') === 'flight-predicted-tag' ? above.querySelector('[data-evidence-class]')?.getAttribute('data-evidence-class') ?? null : null;
+  };
+
+  for (const phone of [false, true])
+    it(`stands above the name while it travels there, at rest and in free flight${phone ? ', at phone width' : ''}, beside the Simulated tag`, () => {
+      show(flying(true, 'phase_b_sky_to_space'), { flight, phone });
+      expect(tagByName()).toBe('predicted');
+      expect(q('[data-testid="flight-readout"] [data-evidence-class="simulated"]')).not.toBeNull();
+      show(flying(true), { flight, phone });
+      expect(tagByName()).toBe('predicted');
+      show(flying(true), { flight, phone, freeFlight: true });
+      expect(tagByName()).toBe('predicted');
+    });
+
+  it('is not there for a star matched in the photo', () => {
+    show(flying(false), { flight });
+    expect(q('[data-testid="flight-predicted-tag"]')).toBeNull();
+    expect(q('[data-testid="flight-readout"] [data-evidence-class="predicted"]')).toBeNull();
+  });
+});

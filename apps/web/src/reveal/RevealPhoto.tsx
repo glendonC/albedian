@@ -1873,6 +1873,14 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           {/* Under an open answer the phone keeps only the tag row and the first sentence (tag place B) */}
           {!answer && (
             <>
+              {/* predicted-star-flight-tag-one (UIUX-predflight-READY.md item 2, ruled 24 Nov; the lead 30 Nov 11:39): a
+                  predicted star flies with its card's Predicted tag by its name the whole way, set above the name as the
+                  card sets it and at the card's spacing, so it never flies as if it were found in the photo */}
+              {flownTarget?.evidenceClass === 'predicted' && (
+                <div data-testid="flight-predicted-tag" style={{ margin: '22px 0 0' }}>
+                  <EvidenceTag evidenceClass="predicted" />
+                </div>
+              )}
               <h1>{shownFlight.name}</h1>
               {/* A number under a target's name is that target's or none (flight-readout-nodistance-one, ruled 20:09 on 24
                   Nov): with no distance, the recorded line in the numbers' place and the camera's own distance apart, in
