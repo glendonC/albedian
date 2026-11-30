@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { invertRadialDistortion, lensFoldRadiusRad } from '@albedian/camera-rig';
 import { panoramaUvOfIcrs } from '../../../reveal/realSkyGrid.js';
 import { CRAFT_SKY_URL } from '../../flight/craftLight.js';
 import { parsePanoramaRegistration } from '../skyRegistration.js';
@@ -12,7 +13,13 @@ import {
   FLIGHT_MILKY_WAY_URL,
   GLOW_SIZE_PX,
   PLANET_WINDOWS,
+  DOME_FOLD_STEPS,
+  DOME_LENS_ITERATIONS,
   domeDirectionAt,
+  domeLensFold,
+  domeTangentRadius,
+  drawFlightDome,
+  type FlightDomeGpu,
   glowUvOfIcrs,
   planetWindowAt,
   type DomeCamera,
@@ -157,5 +164,104 @@ describe('the Milky Way line stands whenever the Milky Way is on screen in fligh
     expect(flightMilkyWayLineShown({ steering: false, glowDrawn: false, domeDrawn: true })).toBe(false);
     expect(flightMilkyWayLineShown({ steering: true, glowDrawn: true, domeDrawn: false })).toBe(false);
     expect(flightMilkyWayLineShown({ steering: true, glowDrawn: false, domeDrawn: true })).toBe(true);
+  });
+});
+
+// dome-past-fold-one (LOOK's handover-shade-eases-one named the streaks; the lead 30 Nov 13:33; LOOK's line and SPATIAL's):
+// past the radius where the photo's lens folds a window pixel has no direction in the lens model, and the dome's three
+// fixed-point steps gave it a wrong one, smearing the glow into curved streaks in the window's top corners at Go there.
+describe('past the lens fold the dome carries its own sky on in order (dome-past-fold-one)', () => {
+  // the sample's lens at Go there, read from the dome's mount view (LOOK's report)
+  const k1 = 0.0246;
+  const k2 = -0.045;
+  const lens = (r: number) => r * (1 + k1 * r * r + k2 * r ** 4);
+  const fold = domeLensFold(k1, k2)!;
+  const t = (rd: number) => domeTangentRadius(rd, k1, k2, fold);
+
+  it('finds the fold and the reach LOOK read off the page, and none for a lens that does not fold', () => {
+    expect(fold.foldRad).toBeCloseTo(1.5096, 3);
+    expect(fold.reachRad).toBeCloseTo(1.2416, 3);
+    expect(domeLensFold(camera.k1, camera.k2)).toBeNull();
+    expect(domeLensFold(0, 0)).toBeNull();
+  });
+
+  it('solves the lens truly inside its reach, right up to the fold, where three fixed-point steps fell short', () => {
+    for (let i = 1; i <= 40; i++) {
+      const r = (fold.foldRad * i) / 40.04;
+      expect(Math.abs(t(lens(r)) - r)).toBeLessThan(1e-6);
+    }
+    // the steps alone, at the reach: 1.403 rad where the true radius is the fold, 1.5096
+    let old = fold.reachRad;
+    for (let i = 0; i < DOME_LENS_ITERATIONS; i++) old = fold.reachRad / (1 + k1 * old * old + k2 * old ** 4);
+    expect(fold.foldRad - old).toBeGreaterThan(0.1);
+  });
+
+  it('meets the solved lens at the reach and carries the radius on in order past it, so nothing jumps or folds', () => {
+    expect(Math.abs(t(fold.reachRad * (1 - 1e-7)) - t(fold.reachRad * (1 + 1e-7)))).toBeLessThan(2e-3);
+    expect(t(fold.reachRad)).toBeCloseTo(fold.foldRad, 9);
+    let was = t(fold.reachRad);
+    for (let i = 1; i <= 40; i++) {
+      const now = t(fold.reachRad * (1 + i / 20));
+      expect(now).toBeGreaterThan(was);
+      was = now;
+    }
+  });
+
+  it('turns every window pixel to a direction in order along a ray out through the corner, the reach crossed without a jump', () => {
+    const folded: DomeCamera = { ...camera, k1, k2 };
+    let prev: V3 | null = null;
+    let worst = 0;
+    for (let i = 0; i <= 400; i++) {
+      const d = domeDirectionAt(folded, 720 + 720 * (i / 400) * 3, 450 - 450 * (i / 400) * 3) as V3;
+      expect(d.every(Number.isFinite)).toBe(true);
+      if (prev) worst = Math.max(worst, Math.acos(Math.min(1, dot(prev, d))));
+      prev = d;
+    }
+    // the step between neighbouring samples stays small: no tear at the reach (three fixed-point steps tore 0.106 rad)
+    expect(worst).toBeLessThan(0.03);
+  });
+
+  it('runs the same lens in the shader: the fold and reach as a uniform, the same halvings and the same carrying on', () => {
+    expect(FLIGHT_DOME_FRAGMENT).toContain('uniform vec2 uFold;');
+    expect(FLIGHT_DOME_FRAGMENT).toContain(`for (int i = 0; i < ${DOME_FOLD_STEPS}; i++)`);
+    expect(FLIGHT_DOME_FRAGMENT).toContain('float t = rd * uFold.x / uFold.y;');
+    expect(FLIGHT_DOME_FRAGMENT).toContain('if (rd < uFold.y)');
+  });
+
+  it('leaves a lens that does not fold as it was: the three fixed-point steps', () => {
+    for (const rd of [0.05, 0.3, 0.6]) {
+      let r = rd;
+      for (let i = 0; i < DOME_LENS_ITERATIONS; i++) r = rd / (1 + camera.k1 * r * r + camera.k2 * r ** 4);
+      expect(domeTangentRadius(rd, camera.k1, camera.k2, null)).toBe(r);
+    }
+  });
+
+  // The lead's ruling (13:38): a test that holds the dome's inverse (the shader's, mirrored here) to the camera rig's own
+  // on the sample's lens and on a lens with no fold
+  it('inverts as the camera rig does: on the sample\'s lens up to its fold, and on a lens with no fold', () => {
+    for (let i = 1; i < 200; i++) {
+      const rd = (fold.reachRad * i) / 200;
+      expect(Math.abs(t(rd) - invertRadialDistortion(rd, k1, k2, lensFoldRadiusRad(k1, k2)))).toBeLessThan(1e-6);
+    }
+    // the rig clamps past the reach to the fold, where the dome carries its sky on: they meet at the reach itself
+    expect(Math.abs(t(fold.reachRad) - invertRadialDistortion(fold.reachRad, k1, k2, fold.foldRad))).toBeLessThan(1e-6);
+    const none = lensFoldRadiusRad(camera.k1, camera.k2);
+    expect(none).toBe(Number.POSITIVE_INFINITY);
+    for (let i = 1; i <= 60; i++) {
+      const rd = (0.6 * i) / 60;
+      expect(Math.abs(domeTangentRadius(rd, camera.k1, camera.k2, domeLensFold(camera.k1, camera.k2)) - invertRadialDistortion(rd, camera.k1, camera.k2, none))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('hands the shader the lens\'s fold and reach, or none for a lens that does not fold', () => {
+    const set: Record<string, number[]> = {};
+    const gl = new Proxy({}, { get: (_t, key) => (key === 'uniform2f' ? (at: string, a: number, b: number) => { set[at] = [a, b]; } : () => {}) }) as unknown as WebGL2RenderingContext;
+    const at = new Proxy({}, { get: (_t, key) => String(key) }) as FlightDomeGpu['at'];
+    const dome = { program: {}, vao: {}, glow: {}, offsets: {}, icrsToPanorama: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], registration, at } as unknown as FlightDomeGpu;
+    drawFlightDome(gl, dome, { ...camera, k1, k2 }, 1440, 900, 1);
+    expect(set.uFold![0]).toBeCloseTo(fold.foldRad, 9);
+    expect(set.uFold![1]).toBeCloseTo(fold.reachRad, 9);
+    drawFlightDome(gl, dome, camera, 1440, 900, 1);
+    expect(set.uFold![0]).toBe(-1);
   });
 });

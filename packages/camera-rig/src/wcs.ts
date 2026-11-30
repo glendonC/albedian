@@ -18,8 +18,13 @@ export interface WCSProjectionResult {
  * star would fold back into the frame, so it is not drawn.
  */
 export function distortionFoldRadiusRad(wcs: WCSCalibrationModel): number {
-  const a = 5 * wcs.radialDistortionK2;
-  const b = 3 * wcs.radialDistortionK1;
+  return lensFoldRadiusRad(wcs.radialDistortionK1, wcs.radialDistortionK2);
+}
+
+/** distortionFoldRadiusRad for the lens's two coefficients alone (a camera that carries k1 and k2, not a WCS). */
+export function lensFoldRadiusRad(k1: number, k2: number): number {
+  const a = 5 * k2;
+  const b = 3 * k1;
   // Smallest positive root x = r^2 > 0 of 1 + b x + a x^2 = 0 via cancellation-free Citardauq form
   if (a >= 0 && b >= 0) return Number.POSITIVE_INFINITY;
   if (a === 0) return 1 / Math.sqrt(-b);
@@ -40,7 +45,7 @@ export function distortionFoldRadiusRad(wcs: WCSCalibrationModel): number {
  * never cross the fold into a second root (as happens when k1 > 0, k2 < 0 makes rDist > foldRad while r < foldRad)
  * and pixels past g(foldRad) clamp cleanly to foldRad.
  */
-function invertRadialDistortion(rDist: number, k1: number, k2: number, foldRad: number): number {
+export function invertRadialDistortion(rDist: number, k1: number, k2: number, foldRad: number): number {
   if (!Number.isFinite(rDist) || !(rDist > 0) || (k1 === 0 && k2 === 0)) return rDist;
   const evalDist = (r: number) => {
     const r2 = r * r;

@@ -1,3 +1,4 @@
+import { lensFoldRadiusRad } from '@albedian/camera-rig';
 import type { Vec3 } from '../catalogStars/healpix.js';
 import {
   applyRows,
@@ -84,6 +85,53 @@ export interface DomeCamera {
 /** The lens iterations the dome runs to undo the solve's radial distortion, on the CPU and in the shader. */
 export const DOME_LENS_ITERATIONS = 3;
 
+/** dome-past-fold-one: the halvings by which the dome solves a lens that folds, on [0, its fold], on the CPU and in the shader. */
+export const DOME_FOLD_STEPS = 24;
+
+/**
+ * dome-past-fold-one (LOOK's handover-shade-eases-one, the streaks named; the lead 30 Nov 13:33; LOOK's line and SPATIAL's,
+ * inbox LOOK-dome-past-fold-one-NOTE.md and SPATIAL-to-LOOK-dome-past-fold-one-NOTE.md): a lens r (1 + k1 r^2 + k2 r^4)
+ * that folds reaches its largest tangent radius `reachRad` at `foldRad`. Its fold and reach, or none for a lens that does
+ * not fold.
+ */
+export function domeLensFold(k1: number, k2: number): { foldRad: number; reachRad: number } | null {
+  const foldRad = lensFoldRadiusRad(k1, k2);
+  if (!Number.isFinite(foldRad)) return null;
+  const f2 = foldRad * foldRad;
+  return { foldRad, reachRad: foldRad * (1 + k1 * f2 + k2 * f2 * f2) };
+}
+
+/**
+ * The tangent radius a window pixel at lens radius `rd` looks along. A lens that does not fold is undone by
+ * DOME_LENS_ITERATIONS fixed-point steps, as before. A lens that folds:
+ * - inside its reach, is solved truly on [0, fold], where it rises steadily, by DOME_FOLD_STEPS halvings (three
+ *   fixed-point steps fell 0.106 rad short at the reach on the sample's lens);
+ * - past its reach, where no direction of the photo's lens model lands, the dome's own sky is carried on in order at the
+ *   fold's own ratio, r = rd times fold over reach, which meets the solved lens exactly at the reach.
+ * The stars past the fold stay hidden (flightStarShader.ts); the dome is the starless glow, a simulated layer.
+ */
+export function domeTangentRadius(rd: number, k1: number, k2: number, fold: { foldRad: number; reachRad: number } | null): number {
+  if (!(rd > 0)) return 0;
+  if (!fold) {
+    let r = rd;
+    for (let i = 0; i < DOME_LENS_ITERATIONS; i++) {
+      const r2 = r * r;
+      r = rd / (1 + k1 * r2 + k2 * r2 * r2);
+    }
+    return r;
+  }
+  if (rd >= fold.reachRad) return (rd * fold.foldRad) / fold.reachRad;
+  let lo = 0;
+  let hi = fold.foldRad;
+  for (let i = 0; i < DOME_FOLD_STEPS; i++) {
+    const m = 0.5 * (lo + hi);
+    const m2 = m * m;
+    if (m * (1 + k1 * m2 + k2 * m2 * m2) < rd) lo = m;
+    else hi = m;
+  }
+  return 0.5 * (lo + hi);
+}
+
 /** The window's inverse affine (CSS pixel to stored photo pixel), as two rows. */
 export function screenToStoredRows(m: DomeCamera['storedToScreen']): [Vec3, Vec3] {
   const det = m[0] * m[4] - m[1] * m[3];
@@ -95,7 +143,7 @@ export function screenToStoredRows(m: DomeCamera['storedToScreen']): [Vec3, Vec3
 
 /**
  * The ICRS direction a window pixel looks along: the flight's projection (flightStarShader.ts) undone: the window's
- * affine, the tangent plane, the lens by DOME_LENS_ITERATIONS fixed-point steps, then the camera's rows.
+ * affine, the tangent plane, the lens undone (domeTangentRadius, its fold included), then the camera's rows.
  */
 export function domeDirectionAt(camera: DomeCamera, xPx: number, yPx: number): Vec3 {
   const [rx, ry] = screenToStoredRows(camera.storedToScreen);
@@ -103,14 +151,11 @@ export function domeDirectionAt(camera: DomeCamera, xPx: number, yPx: number): V
   const w = ry[0] * xPx + ry[1] * yPx + ry[2];
   const xd = (u - camera.crpixX) * camera.scaleRadPerPx;
   const yd = (camera.crpixY - w) * camera.scaleRadPerPx;
-  let xr = xd;
-  let yr = yd;
-  for (let i = 0; i < DOME_LENS_ITERATIONS; i++) {
-    const r2 = xr * xr + yr * yr;
-    const k = 1 + camera.k1 * r2 + camera.k2 * r2 * r2;
-    xr = xd / k;
-    yr = yd / k;
-  }
+  // the lens undone (domeTangentRadius): the pixel's own radius out, the same way round
+  const rd = Math.hypot(xd, yd);
+  const share = rd > 0 ? domeTangentRadius(rd, camera.k1, camera.k2, domeLensFold(camera.k1, camera.k2)) / rd : 1;
+  const xr = xd * share;
+  const yr = yd * share;
   const { x, y, z } = camera.rows;
   const d: Vec3 = [x[0] * xr + y[0] * yr + z[0], x[1] * xr + y[1] * yr + z[1], x[2] * xr + y[2] * yr + z[2]];
   const n = Math.hypot(d[0], d[1], d[2]);
@@ -175,6 +220,7 @@ uniform vec3 uRowY;
 uniform vec3 uRowZ;
 uniform vec3 uPix;
 uniform vec2 uLens;
+uniform vec2 uFold;
 uniform vec3 uInvAffX;
 uniform vec3 uInvAffY;
 uniform vec2 uView;
@@ -190,9 +236,27 @@ void main() {
   float w = dot(uInvAffY, vec3(s, 1.0));
   vec2 d = vec2((u - uPix.x) * uPix.z, (uPix.y - w) * uPix.z);
   vec2 r = d;
-  for (int i = 0; i < ${DOME_LENS_ITERATIONS}; i++) {
-    float r2 = dot(r, r);
-    r = d / (1.0 + uLens.x * r2 + uLens.y * r2 * r2);
+  // dome-past-fold-one (domeTangentRadius): a lens that folds (uFold: its fold and its reach) solved truly inside its
+  // reach and carried on in order past it; one that does not, by the fixed-point steps as before
+  float rd = length(d);
+  if (uFold.x > 0.0 && rd > 0.0) {
+    float t = rd * uFold.x / uFold.y;
+    if (rd < uFold.y) {
+      float lo = 0.0;
+      float hi = uFold.x;
+      for (int i = 0; i < ${DOME_FOLD_STEPS}; i++) {
+        float m = 0.5 * (lo + hi);
+        float m2 = m * m;
+        if (m * (1.0 + uLens.x * m2 + uLens.y * m2 * m2) < rd) lo = m; else hi = m;
+      }
+      t = 0.5 * (lo + hi);
+    }
+    r = d * (t / rd);
+  } else {
+    for (int i = 0; i < ${DOME_LENS_ITERATIONS}; i++) {
+      float r2 = dot(r, r);
+      r = d / (1.0 + uLens.x * r2 + uLens.y * r2 * r2);
+    }
   }
   vec3 dir = normalize(uRowX * r.x + uRowY * r.y + uRowZ);
   vec3 p = normalize(uIcrsToPanorama * dir);
@@ -207,7 +271,7 @@ void main() {
   outColor = vec4(fillPlanets(uGlow, uv, textureGrad(uGlow, uv, gx, gy).rgb), 1.0);
 }`;
 
-const UNIFORMS = ['uGlow', 'uOffsets', 'uOffsetDecode', 'uGeometry', 'uIcrsToPanorama', 'uRowX', 'uRowY', 'uRowZ', 'uPix', 'uLens', 'uInvAffX', 'uInvAffY', 'uView', 'uPixelRatio'] as const;
+const UNIFORMS = ['uGlow', 'uOffsets', 'uOffsetDecode', 'uGeometry', 'uIcrsToPanorama', 'uRowX', 'uRowY', 'uRowZ', 'uPix', 'uLens', 'uFold', 'uInvAffX', 'uInvAffY', 'uView', 'uPixelRatio'] as const;
 
 export interface FlightDomeGpu {
   readonly program: WebGLProgram;
@@ -296,6 +360,9 @@ export function drawFlightDome(gl: WebGL2RenderingContext, dome: FlightDomeGpu, 
   gl.uniform3fv(at.uRowZ, camera.rows.z as unknown as Float32List);
   gl.uniform3f(at.uPix, camera.crpixX, camera.crpixY, camera.scaleRadPerPx);
   gl.uniform2f(at.uLens, camera.k1, camera.k2);
+  // dome-past-fold-one: the lens's fold and reach, or none (a fold of -1) for a lens that does not fold
+  const fold = domeLensFold(camera.k1, camera.k2);
+  gl.uniform2f(at.uFold, fold ? fold.foldRad : -1, fold ? fold.reachRad : 1);
   const [ix, iy] = screenToStoredRows(camera.storedToScreen);
   gl.uniform3fv(at.uInvAffX, ix as unknown as Float32List);
   gl.uniform3fv(at.uInvAffY, iy as unknown as Float32List);
