@@ -1485,7 +1485,8 @@ def test_a_still_restored_at_restore_revision_twenty_three_reads_the_band_beside
     job = finished(client, client.post(f"/api/media/{sha}/restore", json={"kind": "restoration"}).json())
     assert job["state"] == "succeeded", job
     record = client.get(f"/api/media/{sha}/variants/{job['variantId']}").json()
-    assert record["graph"]["pipelineVersion"] == "1.23.0"
+    # The version the still was restored under, 23 or a later revision's (playback-copy-shown-one raised it to 24)
+    assert record["graph"]["pipelineVersion"] == variants.PIPELINE_VERSION
 
 
 def test_a_restored_still_records_the_share_of_its_own_grain_it_keeps_at_restore_revision_fifteen(client) -> None:

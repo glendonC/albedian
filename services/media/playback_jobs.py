@@ -32,7 +32,9 @@ INTERNAL_ERROR = PLAYBACK_FAILURE_SENTENCES[2]
 NOT_STORED = PLAYBACK_FAILURE_SENTENCES[3]
 CHANGED = PLAYBACK_FAILURE_SENTENCES[4]
 PLAYBACK_PRODUCER_FILES = ("services/media/playback_jobs.py", "services/media/clip_io.py", "services/media/variants.py")
-PLAYBACK_PRODUCER = Producer("albedian.playback", 1, PLAYBACK_PRODUCER_FILES)
+# Revisions: 1, the copy and its gate (playback-firstneed); 2, the copy keeps every frame time of the stored clip and
+# its gate refuses one that does not, so a refusal stored under 1 is tried again (playback-copy-shown-one)
+PLAYBACK_PRODUCER = Producer("albedian.playback", 2, PLAYBACK_PRODUCER_FILES)
 # The whole job's bound [proposed]: a base, and half a second for each megapixel of every frame, which leaves the
 # public clip's copy (328 frames at 1920x1080, its encode and gate about ten seconds at load 9 on this laptop) more
 # than ten times its time

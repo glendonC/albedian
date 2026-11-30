@@ -1230,13 +1230,19 @@ def _encode_playback(stored: Path, encoded: Path, out: Path, probe: ClipProbe, o
     video_bases = [base for kind, base in bases if kind == "video"]
     if len(video_bases) != 1:
         raise ClipError("internal")
+    video_base = video_bases[0]
     claim = _Claim(encoded)
     try:
+        # The encoder counts in the stored stream's own time base, as the restore's encoder does: left to itself it
+        # counts in one over the frame rate ffmpeg guesses (359/12 or 120 a second for two phone clips of uneven gaps
+        # in 1/600 s), so a frame time that base cannot hold moved by a tick, the gate paired frames that were never
+        # each other's and refused or miscounted them at every quality (playback-copy-shown-one)
         command = ["ffmpeg", "-y", "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-noautorotate", "-copyts",
                    "-i", _file_url(stored), "-map", "0:v:0", "-map", "0:a?", *_playback_video(crf, keyframe_interval(probe),
                                                                                     ten_bit),
-                   "-fps_mode", "passthrough", "-threads", str(max(1, threads)), "-c:a",
-                   "copy", "-map_metadata", "-1", "-video_track_timescale", str(video_bases[0].denominator),
+                   "-fps_mode", "passthrough", "-enc_time_base", f"{video_base.numerator}:{video_base.denominator}",
+                   "-threads", str(max(1, threads)), "-c:a",
+                   "copy", "-map_metadata", "-1", "-video_track_timescale", str(video_base.denominator),
                    "-movie_timescale", str(movie_timescale([b for _, b in bases])), "-movflags", "+faststart", "-f", "mp4",
                    _file_url(encoded)]
         if tool_answer(_run_quietly(command, timeout=timeout_sec).end) != 0:
@@ -1266,20 +1272,27 @@ def make_playback_copy(stored: Path, encoded: Path, out: Path, probe: ClipProbe,
                        *, threads: int, min_psnr_db: float, timeout_sec: float = FFPROBE_TIMEOUT_SEC) -> Optional[PlaybackCopy]:
     """The playback copy of the restored clip at `stored` (8-bit H.264 or 10-bit HEVC, as `playback_copy_supported`
     says), written to `out` through `encoded`: its pixels as stored (no display matrix applied), the same display
-    orientation, its frame times and audio as stored, no metadata, the index first. Its gate: every frame's PSNR
-    against `stored` at least `min_psnr_db`, measured in the stored file's own pixel format, tried at each of
-    PLAYBACK_CRFS in turn, and a 10-bit copy's stream HEVC Main 10 at a level a decoder names; when no quality passes,
-    the stream is not that, or the stored format is not one the gate measures in as it is, nothing is kept and None is
-    returned. Neither `encoded` nor `out` may exist."""
+    orientation, its frame times and audio as stored, no metadata, the index first. Its gate: the copy's frame times
+    exactly the stored ones, every frame's PSNR against `stored` at least `min_psnr_db`, measured in the stored file's
+    own pixel format, tried at each of PLAYBACK_CRFS in turn, and a 10-bit copy's stream HEVC Main 10 at a level a
+    decoder names; when no quality passes, the times or the stream are not that, or the stored format is not one the
+    gate measures in as it is, nothing is kept and None is returned. Neither `encoded` nor `out` may exist."""
     for path in (stored, encoded, out):
         _file_url(path)
     pixel_format = stored_pixel_format(stored)
     if pixel_format not in PLAYBACK_GATE_FORMATS:
         return None
     ten_bit = pixel_format.endswith("10le")
+    stored_base, stored_times = packet_times(stored, "v:0", written_here=True)
     for crf in PLAYBACK_CRFS:
         _encode_playback(stored, encoded, out, probe, orientation, crf, threads, timeout_sec, ten_bit)
         try:
+            # A copy that shows any frame at another time is not this clip, and its PSNR, which ffmpeg pairs by time,
+            # would compare frames that are not each other's: the gate's refusal, since a lower CRF moves no time
+            copy_base, copy_times = packet_times(out, "v:0", written_here=True)
+            if [t * copy_base for t in copy_times] != [t * stored_base for t in stored_times]:
+                _remove(out)
+                return None
             values = _psnr_frames(out, stored, pixel_format, timeout_sec)
             if len(values) != probe.frame_count:
                 raise ClipError("internal")

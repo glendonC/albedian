@@ -1,15 +1,15 @@
 {
  "albedian.playback": {
-  "revision": 1,
+  "revision": 2,
   "files": [
    "services/media/playback_jobs.py",
    "services/media/clip_io.py",
    "services/media/variants.py"
   ],
-  "digest": "1e8256674d046d06dbe235f991ed81f626679d67e7c859d0daf869e2baa05fb6"
+  "digest": "c55f5cfc0c88f0cac07826ec8d527e2d7003b8484d93846433f43c187a5f7859"
  },
  "albedian.restore": {
-  "revision": 23,
+  "revision": 24,
   "files": [
    "services/media/jobs.py",
    "services/media/photo.py",
@@ -31,7 +31,7 @@
    "services/media/frame_pool.py",
    "services/media/temporal.py"
   ],
-  "digest": "e5ed5dd478bcd146a197f41dbe08c6eb914124a4f3540f193357e801210e67cd"
+  "digest": "0995176a5f32d9a3e033a92b9dfcdd8c7f4dbcdbc945a737fee021fd1b1a6236"
  },
  "albedian.solve_chain": {
   "revision": 41,

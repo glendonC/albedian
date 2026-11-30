@@ -92,8 +92,11 @@ MEDIA_PRODUCER_FILES = (
 # each kept region as a core over the samples it reaches, so it is stored as the original lifted with no rim blended
 # toward the sky around it (clip-unchanged-rims-one); 23, a still's gate and passes read the band beside every kept
 # region by its own rule, against the original's own free sky, and take the original back where it finds made light
-# there (band-rule-one)
-MEDIA_PRODUCER = Producer("albedian.restore", 23, MEDIA_PRODUCER_FILES)
+# there (band-rule-one); 24, a restored clip's playback copy keeps every frame time of
+# the stored clip, its encoder counting in the stored stream's own time base, and the copy's gate refuses one
+# that does not, so a clip of uneven frame gaps gets the copy its gate had refused as unlike, or failed on a count,
+# at every quality (playback-copy-shown-one)
+MEDIA_PRODUCER = Producer("albedian.restore", 24, MEDIA_PRODUCER_FILES)
 # The whole job's bound: a base, and for every frame seconds per megapixel that grow with its megapixels (platform-9:
 # public stills restored on this laptop at load 10 to 19 took 5 s per megapixel at 2.4, 46 at 24.2 and 147 at 50.1,
 # so 4 s x megapixels squared leaves an iPhone's 24 megapixel photo twice the slowest measured one of its size and a

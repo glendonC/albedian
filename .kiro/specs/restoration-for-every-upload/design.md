@@ -811,7 +811,13 @@ measure's process holds about 12.5 GB, so the job wants about 16 GB there: under
 over its half, and on 8 GiB it does not fit [tested; open].
 The playback copy's bytes follow the encoder's thread count (`frame_pool.encoder_threads`) and so the workers limit
 in the environment, never the pool's size or the memory bound, and nothing pins them across machines [tested:
-clip-workers-one, the public clip's copy another SHA-256 at 6, 9 and 16 threads]. The pool is bounded:
+clip-workers-one, the public clip's copy another SHA-256 at 6, 9 and 16 threads]. The copy keeps every frame time
+of the lossless file: its encoder counts in the stored stream's own time base, and its gate refuses a copy whose
+frame times differ before any PSNR is read, since ffmpeg's psnr filter pairs frames by time. Left to itself the
+encoder counts in one over the frame rate ffmpeg guesses (359/12 and 120 a second for two real clips of uneven gaps
+in 1/600 s); it moved up to 782 of a clip's 816 frame times by a tick, the gate compared frames that were not each
+other's, and one clip was refused at every quality while the other failed on a count, so neither was ever shown
+[tested: playback-copy-shown-one, restore revision 24]. The pool is bounded:
 no more runs are handed out than there are workers, so memory does not grow with the clip. The pool is in the job
 child's process group, so a cancel or the bound stops it (the upload jobs spec, design 3.3). The result must not
 depend on the pool's size: a test runs one clip with one worker and with two and compares the stored files'

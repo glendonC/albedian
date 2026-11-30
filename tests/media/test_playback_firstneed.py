@@ -26,6 +26,9 @@ from services.media import clip_io, playback_jobs
 POLL_S = 0.1
 JOB_BOUND_S = 240.0
 SKY = "color=c=0x181818:s=96x64:r=30:d=0.5,noise=alls=14:allf=t"
+# This revision of the copy's producer, and another one, so no test here moves when the revision is raised
+HERE = playback_jobs.PLAYBACK_PRODUCER.as_record()
+ANOTHER = {**HERE, "revision": HERE["revision"] + 1}
 
 
 def finished(client: TestClient, job: dict) -> dict:
@@ -95,7 +98,7 @@ def test_a_restored_clip_stored_without_a_copy_gets_one_at_first_need_and_its_ow
     assert (job["kind"], job["request"], "graphId" in job) == ("playback_copy", {"kind": "playback_copy", "variantId": vid}, False)
     ended = finished(client, job)
     assert ended["state"] == "succeeded" and ended["variantId"] == vid, ended
-    assert ended["producer"] == {"name": "albedian.playback", "revision": 1}
+    assert ended["producer"] == playback_jobs.PLAYBACK_PRODUCER.as_record()
     copy = client.get(f"/api/media/{sha}/variants/{vid}").json()["variant"]["playbackCopy"]
     served = client.get(copy["uri"])
     assert served.status_code == 200 and hashlib.sha256(served.content).hexdigest() == copy["sha256"]
@@ -117,14 +120,14 @@ def test_a_stored_gate_refusal_is_the_answer_under_its_own_revision_and_tried_ag
     refusal = {"id": f"job_{sha[:16]}" + "a" * 16, "sourceAssetSha256": sha, "kind": "playback_copy", "state": "failed",
                "createdAtUTC": "2031-05-02T19:20:00Z", "startedAtUTC": "2031-05-02T19:20:01Z",
                "finishedAtUTC": "2031-05-02T19:20:02Z", "stages": [], "error": job_contract.PLAYBACK_GATE_REFUSED,
-               "producer": {"name": "albedian.playback", "revision": 1}, "request": {"kind": "playback_copy", "variantId": vid}}
+               "producer": HERE, "request": {"kind": "playback_copy", "variantId": vid}}
     jobs.write_record(refusal)
     answer = client.post(f"/api/media/{sha}/variants/{vid}/playback")
     assert answer.status_code == 200 and answer.json()["id"] == refusal["id"], answer.text
     # Another revision's refusal is no answer: a new job runs, and copies the clip
     jobs.write_record({**refusal, "id": f"job_{sha[:16]}" + "b" * 16, "createdAtUTC": "2031-05-02T19:21:00Z",
                        "startedAtUTC": "2031-05-02T19:21:01Z", "finishedAtUTC": "2031-05-02T19:21:02Z",
-                       "producer": {"name": "albedian.playback", "revision": 2}})
+                       "producer": ANOTHER})
     newer = client.post(f"/api/media/{sha}/variants/{vid}/playback")
     assert newer.status_code == 202, newer.text
     assert finished(client, newer.json())["state"] == "succeeded"
@@ -221,9 +224,9 @@ def test_a_lossless_file_changed_under_the_copy_ends_it_with_the_changed_sentenc
 
 
 def test_only_this_revisions_gate_refusal_answers(stored) -> None:
-    base = {"error": job_contract.PLAYBACK_GATE_REFUSED, "producer": {"name": "albedian.playback", "revision": 1}}
+    base = {"error": job_contract.PLAYBACK_GATE_REFUSED, "producer": HERE}
     assert playback_jobs.gate_refused_here(base)
-    assert not playback_jobs.gate_refused_here({**base, "producer": {"name": "albedian.playback", "revision": 2}})
+    assert not playback_jobs.gate_refused_here({**base, "producer": ANOTHER})
     assert not playback_jobs.gate_refused_here({**base, "error": "The playback copy stopped at its time limit."})
     assert not playback_jobs.gate_refused_here({**base, "producer": {"name": "albedian.restore", "revision": 1}})
     assert clip_io.PLAYBACK_GATE_FORMATS
