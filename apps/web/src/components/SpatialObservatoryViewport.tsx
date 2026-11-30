@@ -46,6 +46,7 @@ import { ObservationSolveAndCompareHud } from '../spatial/ObservationSolveAndCom
 import { VoiceCommandHud } from './VoiceCommandHud.js';
 import { SourcePhotoStage } from './SourcePhotoStage.js';
 import { HomeScreen } from './HomeScreen.js';
+import { homeBackdropDecoded } from './homeBackdrop.js';
 import type { HomeRefusal } from './homeRefusal.js';
 import { isSourcePhotoShown, sessionPhotoRect, useViewportSize } from './sourcePhotoRect.js';
 import { WorkingScreen } from '../reveal/WorkingScreen.js';
@@ -395,10 +396,20 @@ export const SpatialObservatoryViewport: React.FC<
     };
   }, [uploadedMediaUrl]);
 
-  // A refused upload stored nothing, so the home comes back with the refusal beside Upload
+  // A refused upload stored nothing, so the home comes back with the refusal beside Upload (at once: the working screen
+  // has already gone with the refusal, so nothing would stand while the home's Milky Way is decoded)
   useEffect(() => {
     if (uploadRefusal) setEntryStageActive(true);
   }, [uploadRefusal]);
+
+  // home-return-no-black-one (LEAD ANSWER 30 Nov 05:02, on MOTION's walk): a press back to the home waits for the
+  // home's Milky Way to be decoded, so the home's first frame draws it whole; the screen left stays until then (on the
+  // laptop one near-black frame stood between the reveal and the home). Where there is nothing to wait for, at once
+  const showHome = useCallback(() => {
+    const decoded = homeBackdropDecoded();
+    if (decoded === null) setEntryStageActive(true);
+    else void decoded.then(() => setEntryStageActive(true));
+  }, []);
 
   const dragStateRef = useRef<{
     dragging: boolean;
@@ -911,7 +922,7 @@ export const SpatialObservatoryViewport: React.FC<
             onTryAgain={() => onTryAgain?.()}
             onCancel={onCancelJob}
             onUploadAnother={(file) => onFileChosen?.(file)}
-            onHome={() => setEntryStageActive(true)}
+            onHome={showHome}
             early={earlyPoseOf(arrival.early, session.sourceAsset)}
             aligned={arrival.aligned ? { marks: arrival.aligned } : null}
           />
@@ -961,7 +972,7 @@ export const SpatialObservatoryViewport: React.FC<
               onPhoneFootChange={setPhoneFoot}
               cancelAligningToken={cancelAligningToken}
               onSelectFinding={onSelectFinding}
-              onHome={() => setEntryStageActive(true)}
+              onHome={showHome}
               frameMismatch={photoFrameMismatch}
               originalPixels={originalPixels}
               onToggleOriginalPixels={() => setOriginalPixels((on) => !on)}
@@ -992,7 +1003,7 @@ export const SpatialObservatoryViewport: React.FC<
           {predictedSkyShown && <PredictedSkyScreen
               session={session}
               starless={skyPictureShown === 'starless'}
-              onHome={() => setEntryStageActive(true)}
+              onHome={showHome}
               skyPose={readSkyPose}
               phone={phone}
               onSelect={(findingId) => onSelectFinding(findingId)}
@@ -1093,7 +1104,7 @@ export const SpatialObservatoryViewport: React.FC<
               type="button"
               className="alb-lusion-brand-btn"
               onClick={() => {
-                setEntryStageActive(true);
+                showHome();
               }}
             >
               <span className="alb-brand-wordmark">albedian</span>
@@ -1194,7 +1205,7 @@ export const SpatialObservatoryViewport: React.FC<
       {/* The phone reveal's top row (reveal, approved, iPhone 1): a 44 pt close circle, home as the laptop's logo, and the views */}
       {phoneReveal && pastPhoto && (
         <div className="reveal-phone-top" data-hud-interactive="true">
-          <IconButton label="Close" icon="x" size="phone" onClick={() => (phoneAligning ? setCancelAligningToken((n) => n + 1) : setEntryStageActive(true))} />
+          <IconButton label="Close" icon="x" size="phone" onClick={() => (phoneAligning ? setCancelAligningToken((n) => n + 1) : showHome())} />
           <ViewPills
             label="View"
             size="phone"

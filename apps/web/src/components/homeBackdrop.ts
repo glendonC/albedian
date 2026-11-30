@@ -62,6 +62,18 @@ export function homeBackdropChanges(
   );
 }
 
+/**
+ * home-return-no-black-one: the panorama decoded, so the home's first frame on the way back draws it whole; null where
+ * there is nothing to wait for (no Image, or a browser with no decode). Never rejects.
+ */
+export function homeBackdropDecoded(backdrop: Readonly<HomeBackdrop> = HOME_BACKDROP): Promise<void> | null {
+  if (typeof Image === 'undefined') return null;
+  const image = new Image();
+  if (typeof image.decode !== 'function') return null;
+  image.src = backdrop.url;
+  return image.decode().catch(() => undefined);
+}
+
 /** The panorama's own width over its height (plate carree, 360 by 180 degrees). */
 const PANORAMA_ASPECT = 2;
 
