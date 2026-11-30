@@ -769,14 +769,15 @@ export function saveFromServer(url: string): void {
  * stored session with the reason instead of throwing.
  */
 export async function uploadAndSolveMedia(file: Blob, filename: string, options?: SolveOptions): Promise<ObservationSession> {
-  const bytes = await file.arrayBuffer();
   const ingestRes = await fetchAnswer('/api/ingest', {
     method: 'POST',
     headers: {
       'content-type': file.type || 'application/octet-stream',
       'x-albedian-filename': encodeURIComponent(filename),
     },
-    body: bytes,
+    // The file itself, which the browser sends from disk: a copy read into the page first held a large still twice in
+    // its memory and stopped the tab before the service's answer could show (walk-ingest-one, 30 Nov)
+    body: file,
   });
   if (!ingestRes.ok) {
     throw new UploadRefusedError(ingestRes.status, await serverDetail(ingestRes));

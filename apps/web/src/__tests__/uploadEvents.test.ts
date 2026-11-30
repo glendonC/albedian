@@ -166,6 +166,20 @@ describe('uploadAndSolveMedia tells its listener what happened, as it happens', 
     await expect(uploadAndSolveMedia(file(), 'night.png', { onEvent: (event) => events.push(event) })).rejects.toBeInstanceOf(UploadRefusedError);
     expect(events).toEqual([]);
   });
+
+  // A copy read into the page first held a large still twice in its memory and stopped the tab, a legal 200 MiB still
+  // and one over the limit alike, before the service's reason could show (walk-ingest-one, 30 Nov)
+  it('posts the chosen file itself as the body, never a copy read into the page, with the same two headers', async () => {
+    server({});
+    const chosen = file();
+    const read = vi.spyOn(chosen, 'arrayBuffer');
+    await uploadAndSolveMedia(chosen, 'night.png');
+    const [url, init] = vi.mocked(globalThis.fetch).mock.calls[0]!;
+    expect(url).toBe('/api/ingest');
+    expect(init?.body).toBe(chosen);
+    expect(init?.headers).toEqual({ 'content-type': 'image/png', 'x-albedian-filename': 'night.png' });
+    expect(read).not.toHaveBeenCalled();
+  });
 });
 
 describe('solveStoredUpload starts the solve of a stored file again', () => {
