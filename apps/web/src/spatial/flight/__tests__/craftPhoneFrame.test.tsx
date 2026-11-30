@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { drawSettled } from './craftSettled.js';
 import * as THREE from 'three';
 import type { ObservationSession } from '@albedian/contracts';
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
@@ -361,7 +362,7 @@ describe('every craft in the hangar on the phone', () => {
         await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft, load, makeRenderer, framing: rest, phone: true, drawRef })));
         await act(async () => await new Promise((r) => setTimeout(r, 0)));
         for (const [i, alive] of STEERED.entries()) {
-          act(() => drawRef.current!({ positionPc: at, rows, craftRows: rows, alive }));
+          drawSettled(drawRef.current!, { positionPc: at, rows, craftRows: rows, alive });
           check(id, `steered ${i}`);
         }
         // floor-alive-one: at the floor on its own, the suit at the top of its rise (twice the half reach)
@@ -387,7 +388,7 @@ describe('every craft in the hangar on the phone', () => {
       const framing = phone ? phoneCraftFraming(w, 448) : undefined;
       await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS[id]!, load: boxModel(id), makeRenderer, framing, phone, drawRef })));
       await act(async () => await new Promise((r) => setTimeout(r, 0)));
-      act(() => drawRef.current!({ positionPc: camera.observerPc, rows, craftRows: rows, alive }));
+      drawSettled(drawRef.current!, { positionPc: camera.observerPc, rows, craftRows: rows, alive });
       const el = container.querySelector('[data-testid="flight-craft"]')!;
       const got = { d: Number(el.getAttribute('data-diameter')), box: boxOf() };
       act(() => root.unmount());
@@ -534,7 +535,7 @@ describe('every craft in the hangar on the phone', () => {
       await act(async () => root.render(createElement(FlightCraftLayer, { camera, craft: CRAFTS[id]!, load: boxModel(id), makeRenderer: recording, framing, phone: true, drawRef })));
       await act(async () => await new Promise((r) => setTimeout(r, 0)));
       compare(`${id} floor`);
-      act(() => drawRef.current!({ positionPc: camera.observerPc, rows, craftRows: rows, alive: { bank: 1, speed: 1, brake: 0, roll: 0.35, fallBack: 0 } }));
+      drawSettled(drawRef.current!, { positionPc: camera.observerPc, rows, craftRows: rows, alive: { bank: 1, speed: 1, brake: 0, roll: 0.35, fallBack: 0 } });
       compare(`${id} steered`);
       act(() => root.unmount());
       root = createRoot(container);

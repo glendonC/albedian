@@ -7,11 +7,12 @@ import dracoWasmUrl from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
 import type { FlightCamera } from './flightFrame.js';
 import { craftModelUrl, type Craft } from './crafts.js';
-import { NO_LIFT, craftFrameRadiusM, craftSceneOf, easeClearLift, fitFramingClearOf, fitFramingToBand, laptopCraftFraming, liftOf, lifted, phoneBandOf, type CraftFraming, type DrawnLift, type ScreenBox } from './craftScene.js';
+import { NO_LIFT, craftFrameRadiusM, craftHeadingOf, craftSceneOf, easeClearLift, fitFramingClearOf, fitFramingToBand, laptopCraftFraming, liftOf, lifted, phoneBandOf, type CraftFraming, type DrawnLift, type ScreenBox } from './craftScene.js';
 import { addEdgeLight, craftFrameLighting, createEdgeLightUniforms, type EdgeLightUniforms } from './craftEdgeLight.js';
 import { markFillOcclusion } from './craftFillOcclusion.js';
 import { poseWeights, posesOf, posesReport, sceneWithClips, setPoses, type CraftPoses } from './craftPoses.js';
-import { aliveFraming, aliveRotation, chaseAxes, diameterPerHeight, rotatedAboutCentre, screenBoxOfParts, type AliveSignals, type CraftPart } from './craftAlive.js';
+import { ALIVE_TAU, aliveFraming, aliveRotation, chaseAxes, diameterPerHeight, rotatedAboutCentre, screenBoxOfParts, type AliveSignals, type CraftPart } from './craftAlive.js';
+import { rowsBetween } from './backFromFlight.js';
 import { brightestSkyDirection, CRAFT_SKY_SIZE, CRAFT_SKY_URL, environmentRotationRows, keyLight, skyIntegralOfPixels, type CraftSkyLight, type LightCandidate, type SkyRim } from './craftLight.js';
 import { loadPanoramaRegistration } from '../sky/skyRegistration.js';
 import { arrivedFlightCamera } from './arrival.js';
@@ -188,6 +189,81 @@ interface Shown {
   readonly frameRadius: number;
   /** craft-star-clear-steer-one version two: the clearance's lift as drawn last, and when (performance.now, ms). */
   clearLift?: DrawnLift;
+  /** craft-handover-ease-one: the framing, axes and heading the craft was last drawn with, and whether steered. */
+  lastDrawn?: HandedPose & { steered: boolean };
+  /** craft-handover-ease-one: where the craft stood when its framing changed hands, eased out from `atMs`. */
+  handover?: HandedPose & { atMs: number };
+}
+
+/** craft-handover-ease-one: what the craft is drawn from: its framing, its model's forward and up, and the way it flies. */
+interface HandedPose {
+  framing: CraftFraming;
+  forward: Vec3;
+  up: Vec3;
+  heading: Vec3;
+}
+
+/**
+ * craft-handover-ease-one (SPATIAL's walk of the flight, 30 Nov, break eight): where the flight is handed to the steering
+ * frame the craft changes hands, from the page's framing seen at rest to the chase's framing seen from behind, and back;
+ * on main it went in one frame (167 px and two thirds larger on the laptop, 66 px on the phone). The place, the size, the
+ * way it faces and the way it flies now go over from where it was drawn, on a smoothstep over HANDOVER_EASE_S, so it never
+ * hops; at once under Reduce Motion, as the clearance's lift.
+ *
+ * How long: the speed's own settling, three of its time constants (ALIVE_TAU.speed), so the craft settles in behind as
+ * the flight comes up to its speed and the chase falls back with it. Three of the brake's (0.6 s) left the box of a craft
+ * turning from side on to behind moving 4.7 px beyond its neighbours in one frame on the laptop (AUDIT-D's hop is 3 px);
+ * at 1.2 s the most is 2.2 px.
+ */
+export const HANDOVER_EASE_S = 3 * ALIVE_TAU.speed;
+
+/** A craft's forward and up as a square set of axes (z forward, y up made square to it, x across), for one turn between two. */
+function axesRows(forward: Vec3, up: Vec3): WcsCameraRows {
+  const fn = Math.hypot(...forward) || 1;
+  const z: Vec3 = [forward[0] / fn, forward[1] / fn, forward[2] / fn];
+  const along = up[0] * z[0] + up[1] * z[1] + up[2] * z[2];
+  const yRaw: Vec3 = [up[0] - z[0] * along, up[1] - z[1] * along, up[2] - z[2] * along];
+  const yn = Math.hypot(...yRaw) || 1;
+  const y: Vec3 = [yRaw[0] / yn, yRaw[1] / yn, yRaw[2] / yn];
+  return { x: [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]], y, z };
+}
+
+/** The unit direction `share` of the way from `a` to `b`, along their plane; `b` where they stand opposite. */
+function towardUnit(a: Vec3, b: Vec3, share: number): Vec3 {
+  const v: Vec3 = [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
+  const n = Math.hypot(v[0], v[1], v[2]);
+  return n > 1e-9 ? [v[0] / n, v[1] / n, v[2] / n] : b;
+}
+
+/**
+ * The pose the craft is drawn from this frame: the one asked for, or, for HANDOVER_EASE_S after it changed hands (the
+ * steering frame taking it or giving it back), eased there from the pose it was last drawn with.
+ */
+function handedOver(shown: Shown, steered: boolean, asked: HandedPose | null, reduced: boolean, nowMs: number): HandedPose | null {
+  const last = shown.lastDrawn;
+  if (asked && last && last.steered !== steered && !reduced) shown.handover = { framing: last.framing, forward: last.forward, up: last.up, heading: last.heading, atMs: nowMs };
+  const h = shown.handover;
+  if (!h || !asked || reduced) {
+    if (reduced) shown.handover = undefined;
+    return asked;
+  }
+  // smoothstep over HANDOVER_EASE_S: it leaves where the craft was drawn at rest and arrives at rest, so no frame leaps
+  const t = Math.min(1, Math.max(0, nowMs - h.atMs) / 1000 / HANDOVER_EASE_S);
+  if (t >= 1) {
+    shown.handover = undefined;
+    return asked;
+  }
+  const left = 1 - t * t * (3 - 2 * t);
+  const lift = liftOf(asked.framing, h.framing);
+  // the way it faces turned as one frame along the shortest rotation (forward and up together), never each alone; the
+  // way it flies (toward the star at rest, along the chase's look while steered) turned with it
+  const turned = rowsBetween(axesRows(h.forward, h.up), axesRows(asked.forward, asked.up), 1 - left);
+  return {
+    framing: lifted(asked.framing, { dx: lift.dx * left, dy: lift.dy * left, scale: Math.pow(lift.scale, left) }),
+    forward: turned.z,
+    up: turned.y,
+    heading: towardUnit(h.heading, asked.heading, 1 - left),
+  };
 }
 
 /**
@@ -329,14 +405,22 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   // craft-alive-shoulder-one (DECIDED-BY-LEAD 25 Nov 06:40): over the shoulder, sized by its height to a third of the
   // frame at rest and set at the chase's share of the width, the star ahead in the open side
   const axes = alive ? chaseAxes(shown.craft.flightForward, shown.craft.flightUp) : null;
-  const seen = axes ? { ...shown.craft, modelForward: axes.forward, modelUp: axes.up } : shown.craft;
   const framed = alive && axes ? aliveFraming(framing ?? laptopCraftFraming(camera), alive, { viewportWidthPx: camera.viewportWidthPx, diameterPerHeight: diameterPerHeight(shown.frameRadius, shown.cached.size, axes.up), phone }) : framing;
   // floor-alive-one: at the floor the suit rises and settles above its framing point, before the phone's band fits it
-  let frameNow = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
+  const risenFraming = framed && steer?.riseShare ? { ...framed, yPx: framed.yPx - steer.riseShare * camera.viewportHeightPx } : framed;
+  // craft-handover-ease-one: the change of hands eased from where the craft was drawn (handedOver)
+  const steered = alive !== null;
+  const forwardAsked = axes ? axes.forward : shown.craft.modelForward;
+  const upAsked = axes ? axes.up : shown.craft.modelUp;
+  const headingAsked = craftHeadingOf(camera, steer);
+  const handed = handedOver(shown, steered, risenFraming && headingAsked ? { framing: risenFraming, forward: forwardAsked, up: upAsked, heading: headingAsked } : null, steer?.reduced === true, performance.now());
+  const seen = { ...shown.craft, modelForward: handed ? handed.forward : forwardAsked, modelUp: handed ? handed.up : upAsked };
+  const heading = handed ? handed.heading : headingAsked ?? undefined;
+  let frameNow = handed ? handed.framing : risenFraming;
   const rotation = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;
   const fitParts = fitPartsOf(shown);
   const place = (f: CraftFraming | undefined) => {
-    const s = craftSceneOf(camera, seen, shown.cached.centre, shown.cached.radius, steer, f, shown.frameRadius);
+    const s = craftSceneOf(camera, seen, shown.cached.centre, shown.cached.radius, steer, f, shown.frameRadius, heading);
     if (!s) return null;
     const m = rotation ? rotatedAboutCentre(s.modelMatrix, shown.cached.centre, rotation) : s.modelMatrix;
     return { scene: s, modelMatrix: m, box: screenBoxOfParts(m, s.clipMatrix, fitParts, camera.viewportWidthPx, camera.viewportHeightPx) };
@@ -392,6 +476,8 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
     gpu.holder.add(shown.cached.model);
   }
   gpu.holder.matrix.fromArray(modelMatrix);
+  // craft-handover-ease-one: where it was drawn, for a change of hands on a later frame to ease from
+  if (drawnFraming && heading) shown.lastDrawn = { framing: drawnFraming, forward: seen.modelForward, up: seen.modelUp, heading, steered };
   gpu.lastBox = placed.box;
   gpu.lastDiameterPx = drawnFraming?.diameterPx ?? null;
   gpu.holder.matrixWorldNeedsUpdate = true;

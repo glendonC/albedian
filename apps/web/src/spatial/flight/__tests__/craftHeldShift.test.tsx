@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { drawSettled } from './craftSettled.js';
 import * as THREE from 'three';
 import type { ObservationSession } from '@albedian/contracts';
 import type { Vec3, WcsCameraRows } from '@albedian/camera-rig';
@@ -78,7 +79,7 @@ describe('the craft through the steering frame\'s shift', () => {
       const [x0, y0, x1, y1] = layer.getAttribute('data-box')!.split(',').map(Number);
       return [(x0! + x1!) / 2, (y0! + y1!) / 2];
     };
-    act(() => drawRef.current!({ positionPc: at, rows, craftRows: rows, alive: ALIVE_AT_REST }));
+    drawSettled(drawRef.current!, { positionPc: at, rows, craftRows: rows, alive: ALIVE_AT_REST });
     const plain = drawn.at(-1)!;
     const plainAt = centre();
     act(() => drawRef.current!({ positionPc: at, rows, craftRows: rows, alive: ALIVE_AT_REST, shiftPx: [60, -90] }));

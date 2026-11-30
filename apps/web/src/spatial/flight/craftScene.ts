@@ -344,6 +344,20 @@ export interface CraftScene {
 }
 
 /**
+ * The way the craft flies: while steered its own axes' look (the chase camera's where it has none); at rest toward the
+ * star the camera frames. None where the camera stands on that star.
+ */
+export function craftHeadingOf(camera: FlightCamera, steer?: { positionPc: Vec3; rows: WcsCameraRows; craftRows?: WcsCameraRows }): Vec3 | null {
+  if (steer) return (steer.craftRows ?? steer.rows).z;
+  const o = camera.observerPc;
+  const t = camera.referencePc;
+  const along: Vec3 = [t[0] - o[0], t[1] - o[1], t[2] - o[2]];
+  const toTarget = Math.hypot(along[0], along[1], along[2]);
+  if (!(toTarget > 0)) return null;
+  return [along[0] / toTarget, along[1] / toTarget, along[2] / toTarget];
+}
+
+/**
  * The craft's scene for a model whose bounding sphere has `modelCentre` and `modelRadius` in its own units, or none
  * when the camera has no star to fly to (the reference is the Sun).
  */
@@ -360,19 +374,13 @@ export function craftSceneOf(
   /** Where the screen frames the craft; the laptop's by default. */
   framing: CraftFraming = laptopCraftFraming(camera),
   /** Half of how wide the craft looks from behind (`restExtentM` / 2), framed at the screen's size; the sphere's by default. */
-  frameRadiusM: number = modelRadius
+  frameRadiusM: number = modelRadius,
+  /** The way it flies, where it is eased over from another (craft-handover-ease-one); craftHeadingOf's by default. */
+  headingAsked?: Vec3
 ): CraftScene | null {
   const o = steer ? steer.positionPc : camera.observerPc;
-  let heading: Vec3;
-  if (steer) {
-    heading = (steer.craftRows ?? steer.rows).z;
-  } else {
-    const t = camera.referencePc;
-    const along: Vec3 = [t[0] - o[0], t[1] - o[1], t[2] - o[2]];
-    const toTarget = Math.hypot(along[0], along[1], along[2]);
-    if (!(toTarget > 0)) return null;
-    heading = [along[0] / toTarget, along[1] / toTarget, along[2] / toTarget];
-  }
+  const heading = headingAsked ?? craftHeadingOf(camera, steer);
+  if (!heading) return null;
   const pin = steer ? { ...photoPinholeOf(camera), rows: steer.rows } : photoPinholeOf(camera);
   // The craft's place behind which the camera stands at once: framed from the craft's own axes (at rest they are the
   // camera's), then seen through the camera's, so in a turn the craft leads off the centre
