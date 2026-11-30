@@ -560,14 +560,23 @@ export const FlightStarsLayer: React.FC<{
   const floorClock = useRef(0);
   const rise = useRef(0);
   const settle = useRef(0);
+  // cone-keep-place-one (SPATIAL's walk, break four): where the flight stood, and the speed it was set to, when the photo's
+  // view opened; closing the view flies on from there, not from the hand-over place a light year out
+  const coneLeft = useRef<{ positionPc: Vec3; rows: WcsCameraRows; setPcPerS: number } | null>(null);
   useEffect(() => {
     if (!flying || !cameraRef.current) {
+      const was = steerNow.current;
+      coneLeft.current = coneRef.current && was ? { positionPc: was.positionPc, rows: was.rows, setPcPerS: setSpeed.current } : null;
       setSteer(null);
       return undefined;
     }
+    const resume = coneLeft.current;
+    coneLeft.current = null;
     hands.current = new SteerHands(() => reducedRef.current);
     alive.current = ALIVE_AT_REST;
-    setSpeed.current = STEER_START_SPEED_PC_S;
+    // free flight keeps the speed the person set; a flight to a star starts its pace again from where it stands, as the
+    // steering given back does
+    setSpeed.current = resume && freeRef.current ? resume.setPcPerS : STEER_START_SPEED_PC_S;
     // near-star-flight-one (DECIDED-BY-LEAD 25 Nov 07:28): the hand-over heads at the star flown to (nearStar.ts)
     // The star is chosen once, at the hand-over: its own catalog row (found during the flight there), else the place
     // flown to; the aim, the pacing and the readout all go by it, so the flight never aims at one and is paced by another
@@ -583,7 +592,9 @@ export const FlightStarsLayer: React.FC<{
     // flown: here when the star is known as the flight begins, so its first frame stands there; else in the loop below,
     // the view it leaves dissolving out over the record's dissolve
     const placeOnItsOwn = (takenNow: boolean) => reducedRef.current && autopilotRef.current && !steeringRef.current && !takenNow;
-    let start = steerStartOf(cameraRef.current);
+    // cone-keep-place-one: back from the photo's view, from where the flight stood (the hand-over below turns it to head
+    // at the star from there); else from the flight camera as it stands
+    let start = resume ? { positionPc: resume.positionPc, rows: resume.rows } : steerStartOf(cameraRef.current);
     const placedAtStart = pacedStar.current !== null && paceTaken && placeOnItsOwn(false);
     if (placedAtStart && pacedStar.current) start = { ...start, positionPc: onTheFloor(start.positionPc, pacedStar.current.positionPc, nearStarFloorPc(pacedStar.current)) };
     let placeDue = !paceTaken;
