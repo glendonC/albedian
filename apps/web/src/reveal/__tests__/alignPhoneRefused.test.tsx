@@ -20,6 +20,11 @@ import type { Restoration } from '../restoration.js';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+/** A place as it stands in the 844 px design frame: a length from the window's foot (phone-foot-safari-one) read there. */
+const at844 = (value: string): number => {
+  const foot = /^calc\(100(?:%|cqh) - (\d+(?:\.\d+)?)px\)$/.exec(value);
+  return foot ? 844 - Number(foot[1]) : parseFloat(value);
+};
 const css = fs.readFileSync(path.resolve(here, '../../styles/reveal.css'), 'utf8');
 const base = sample('horizon_predicted_only');
 const template = base.findings.find((f) => f.evidenceClass === 'predicted')!;
@@ -99,12 +104,12 @@ describe('D24 refused at phone width', () => {
   });
 
   it('places each piece where alp-refused draws it, the whole screen scrolling with the photo and the rings', () => {
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused')).toEqual({ height: '970px', padding: '0' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .look-tag')).toEqual({ position: 'absolute', left: '24px', top: '614px', margin: '0' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-status__lead')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: '654px' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: '712px', margin: '0' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-go')).toEqual({ position: 'absolute', left: '0', right: '0', top: '772px' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-more')).toEqual({ position: 'absolute', left: '0', right: '0', top: '832px', display: 'flex', 'flex-direction': 'column', 'align-items': 'center', gap: '10px' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused')).toEqual({ height: 'calc(100cqh + 126px)', padding: '0' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .look-tag')).toEqual({ position: 'absolute', left: '24px', top: 'calc(100cqh - 230px)', margin: '0' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-status__lead')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: 'calc(100cqh - 190px)' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: 'calc(100cqh - 132px)', margin: '0' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-go')).toEqual({ position: 'absolute', left: '0', right: '0', top: 'calc(100cqh - 72px)' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-more')).toEqual({ position: 'absolute', left: '0', right: '0', top: 'calc(100cqh - 12px)', display: 'flex', 'flex-direction': 'column', 'align-items': 'center', gap: '10px' });
     expect(declarationsOf(':root[data-phone-scroll] .align-layer.is-still')).toEqual({ translate: '0 calc(-1 * var(--phone-scroll, 0px))' });
   });
 
@@ -112,12 +117,12 @@ describe('D24 refused at phone width', () => {
   // Solve from here's wait to the refused end, the sweep's 12 px kept under it, the kept line where the sentence leaves
   // it, Line it up again where it was
   it("stands its Predicted tag where the aligning screen and the wait stand theirs, the lines moved with it", () => {
-    const tagTop = parseFloat(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .look-tag').top!);
-    expect(tagTop).toBe(parseFloat(declarationsOf('.align-phone__tag').top!));
-    expect(tagTop).toBe(parseFloat(declarationsOf('.work-phone-early__tag').top!));
+    const tagTop = at844(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .look-tag').top!);
+    expect(tagTop).toBe(at844(declarationsOf('.align-phone__tag').top!));
+    expect(tagTop).toBe(at844(declarationsOf('.work-phone-early__tag').top!));
     // The tag's 28 px row, then the sweep's 12 px to the sentence; the kept line 58 px under the sentence, as drawn
-    expect(parseFloat(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-status__lead').top!) - tagTop).toBe(40);
-    expect(parseFloat(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept').top!) - tagTop).toBe(98);
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-go').top).toBe('772px');
+    expect(at844(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-status__lead').top!) - tagTop).toBe(40);
+    expect(at844(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept').top!) - tagTop).toBe(98);
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-go').top).toBe('calc(100cqh - 72px)');
   });
 });

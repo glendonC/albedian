@@ -515,8 +515,8 @@ describe("the phone reveal's rules are the approved page's", () => {
   });
 
   it('sets the no-match screen as #ump-photo does, its warnings under the button, the photo moving with it', () => {
-    expect(declarationsOf('.reveal-phone-scroll')).toEqual({ position: 'fixed', inset: '0', 'overflow-y': 'auto', 'overscroll-behavior': 'contain', 'pointer-events': 'auto' });
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone')).toEqual({ position: 'relative', left: 'auto', right: 'auto', top: 'auto', bottom: 'auto', width: 'auto', padding: '654px 24px 40px' });
+    expect(declarationsOf('.reveal-phone-scroll')).toEqual({ position: 'fixed', inset: '0', 'container-type': 'size', 'overflow-y': 'auto', 'overscroll-behavior': 'contain', 'pointer-events': 'auto' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone')).toEqual({ position: 'relative', left: 'auto', right: 'auto', top: 'auto', bottom: 'auto', width: 'auto', padding: 'calc(100cqh - 190px) 24px 40px' });
     expect(declarationsOf('.reveal-phone-lead')).toEqual({ 'min-height': '118px' });
     expect(declarationsOf('.reveal-status.is-phone .reveal-status__lead')).toEqual({ margin: '0', font: '300 22px / 1.2 var(--look-font-sans)' });
     expect(declarationsOf('.reveal-phone-go')).toEqual({ display: 'flex', 'justify-content': 'center' });

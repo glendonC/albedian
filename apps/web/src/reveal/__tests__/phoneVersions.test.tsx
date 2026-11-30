@@ -166,7 +166,7 @@ describe('the list under Download at phone width (D36 item 5)', () => {
   });
 
   it('sets the list under Download with the phone gutters and 44 px rows', () => {
-    expect(declarationsOf('.restore-phone-versions')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: '828px', 'padding-bottom': '40px' });
+    expect(declarationsOf('.restore-phone-versions')).toEqual({ position: 'absolute', left: '24px', right: '24px', top: 'calc(100% - 16px)', 'padding-bottom': '40px' });
     expect(declarationsOf('.restore-phone-versions .restore-versions')).toEqual({ margin: '0' });
     expect(declarationsOf('.restore-phone-versions .restore-versions__row')).toEqual({ 'min-height': '44px' });
   });

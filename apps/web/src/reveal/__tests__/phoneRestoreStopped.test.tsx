@@ -141,7 +141,7 @@ describe('a stopped restoration at phone width (D38 item 5)', () => {
   });
 
   it("sets the block as D37's, its two lines 10 px apart as the laptop's refusal", () => {
-    expect(declarationsOf('.restore-phone-why')).toEqual({ position: 'absolute', left: '24px', right: '24px', bottom: 'calc(100% - 654px)', display: 'grid', gap: '10px' });
+    expect(declarationsOf('.restore-phone-why')).toEqual({ position: 'absolute', left: '24px', right: '24px', bottom: '190px', display: 'grid', gap: '10px' });
     expect(declarationsOf('.restore-phone-why__s')).toEqual({
       margin: '0',
       font: '300 22px / 1.2 var(--look-font-sans)',

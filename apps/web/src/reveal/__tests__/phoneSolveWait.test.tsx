@@ -28,6 +28,11 @@ vi.mock('../RealSkyLayer.js', async (importOriginal) => {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const here = path.dirname(fileURLToPath(import.meta.url));
+/** A place as it stands in the 844 px design frame: a length from the window's foot (phone-foot-safari-one) read there. */
+const at844 = (value: string): number => {
+  const foot = /^calc\(100(?:%|cqh) - (\d+(?:\.\d+)?)px\)$/.exec(value);
+  return foot ? 844 - Number(foot[1]) : parseFloat(value);
+};
 const revealCss = fs.readFileSync(path.resolve(here, '../../styles/reveal.css'), 'utf8');
 const motionCss = fs.readFileSync(path.resolve(here, '../../styles/motion.css'), 'utf8');
 
@@ -272,16 +277,16 @@ describe("the phone wait's rules", () => {
 
   it("puts the tag in the aligning tag's place and the source line 14 px under the step row's line, in D31's type", () => {
     expect(declarationsOf(revealCss, '.work-phone-early__tag')).toEqual(declarationsOf(revealCss, '.align-phone__tag'));
-    expect(declarationsOf(revealCss, '.work-phone-early__tag')).toEqual({ position: 'absolute', left: '24px', top: '614px', display: 'flex' });
+    expect(declarationsOf(revealCss, '.work-phone-early__tag')).toEqual({ position: 'absolute', left: '24px', top: 'calc(100% - 230px)', display: 'flex' });
     expect(declarationsOf(revealCss, '.work-phone-early')).toEqual({ position: 'absolute', inset: '0', 'pointer-events': 'none' });
     const from = declarationsOf(revealCss, '.work-phone-early__from');
-    expect(from).toEqual({ position: 'absolute', left: '24px', right: '24px', top: '724px', margin: '0', 'font-size': '12px', 'line-height': '1.4', color: 'var(--look-ink-3)' });
+    expect(from).toEqual({ position: 'absolute', left: '24px', right: '24px', top: 'calc(100% - 120px)', margin: '0', 'font-size': '12px', 'line-height': '1.4', color: 'var(--look-ink-3)' });
     // The step row's line (its bar): the row's top, its word's 28 px line, the 12 px row gap, the 2 px bar; then 14 px
     const row = declarationsOf(revealCss, '.work-phone-row');
     const word = declarationsOf(revealCss, '.work-phone-row > b');
     const bar = declarationsOf(revealCss, '.work-phone-row__bar');
-    const barFoot = parseFloat(row.top!) + parseFloat(/(\d+)px \/ 1 /.exec(word.font!)![1]!) + parseFloat(row['row-gap']!) + parseFloat(bar.height!);
-    expect(parseFloat(from.top!) - barFoot).toBe(14);
+    const barFoot = at844(row.top!) + parseFloat(/(\d+)px \/ 1 /.exec(word.font!)![1]!) + parseFloat(row['row-gap']!) + parseFloat(bar.height!);
+    expect(at844(from.top!) - barFoot).toBe(14);
   });
 
   it('stands the lock-on source block over the whole screen on the phone, so its tag and line keep their wait places', () => {

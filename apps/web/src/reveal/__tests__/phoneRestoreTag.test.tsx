@@ -142,7 +142,7 @@ describe('the Predicted tag through the phone restoration (the tag rule)', () =>
       position: 'absolute',
       left: '24px',
       right: '24px',
-      bottom: 'calc(100% - 654px)',
+      bottom: '190px',
       display: 'flex',
       'flex-direction': 'column',
       'align-items': 'flex-start',

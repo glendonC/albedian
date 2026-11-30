@@ -527,8 +527,8 @@ describe('D34 and D38 phone clip restoration wait, compare, and stopped states',
       'object-fit': 'fill',
       'max-width': 'none',
     });
-    expect(declarationsOf('.restore-phone-wait.is-clip .work-phone-row')).toEqual({ top: '590px' });
-    expect(declarationsOf('.restore-phone-lead.is-clip')).toEqual({ bottom: 'calc(100% - 576px)' });
+    expect(declarationsOf('.restore-phone-wait.is-clip .work-phone-row')).toEqual({ top: 'calc(100% - 254px)' });
+    expect(declarationsOf('.restore-phone-lead.is-clip')).toEqual({ bottom: '268px' });
     expect(declarationsOf('.restore-compare.is-clip.is-phone .restore-compare__label')).toEqual({
       top: '10px',
       '--look-h': '24px',
@@ -539,7 +539,7 @@ describe('D34 and D38 phone clip restoration wait, compare, and stopped states',
     expect(declarationsOf('.restore-compare.is-clip.is-phone .restore-compare__label.is-right')).toEqual({ right: '10px' });
     expect(declarationsOf('.restore-phone-note.is-clip')).toEqual({ top: 'auto', bottom: '198px' });
     expect(declarationsOf('.restore-phone-note.is-clip::before')).toEqual(d19);
-    expect(declarationsOf('.restore-phone-stopped.is-clip .work-phone-row.is-stopped')).toEqual({ top: '590px' });
-    expect(declarationsOf('.restore-phone-stopped.is-clip .restore-phone-why')).toEqual({ bottom: 'calc(100% - 576px)' });
+    expect(declarationsOf('.restore-phone-stopped.is-clip .work-phone-row.is-stopped')).toEqual({ top: 'calc(100% - 254px)' });
+    expect(declarationsOf('.restore-phone-stopped.is-clip .restore-phone-why')).toEqual({ bottom: '268px' });
   });
 });

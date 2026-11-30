@@ -200,7 +200,7 @@ describe("the phone compare's rules are rsp-cmp's", () => {
       position: 'absolute',
       left: '24px',
       right: '24px',
-      top: '662px',
+      top: 'calc(100% - 182px)',
       margin: '0',
       display: 'flex',
       gap: '7px',
@@ -208,6 +208,6 @@ describe("the phone compare's rules are rsp-cmp's", () => {
       color: 'var(--look-ink-2)',
     });
     expect(declarationsOf('.restore-phone-note .look-i')).toEqual({ flex: 'none', 'margin-top': '3px' });
-    expect(declarationsOf('.restore-phone-go')).toEqual({ position: 'absolute', left: '0', right: '0', top: '772px', display: 'flex', 'justify-content': 'center' });
+    expect(declarationsOf('.restore-phone-go')).toEqual({ position: 'absolute', left: '0', right: '0', top: 'calc(100% - 72px)', display: 'flex', 'justify-content': 'center' });
   });
 });

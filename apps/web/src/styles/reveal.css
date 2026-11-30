@@ -2027,6 +2027,7 @@
 .reveal-phone-scroll {
   position: fixed;
   inset: 0;
+  container-type: size;
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
@@ -2038,7 +2039,7 @@
   top: auto;
   bottom: auto;
   width: auto;
-  padding: 654px 24px 40px;
+  padding: calc(100cqh - 190px) 24px 40px;
 }
 .reveal-phone-lead {
   min-height: 118px;
@@ -2326,7 +2327,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 662px;
+  top: calc(100% - 182px);
   margin: 0;
   display: flex;
   gap: 7px;
@@ -2341,7 +2342,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 772px;
+  top: calc(100% - 72px);
   display: flex;
   justify-content: center;
 }
@@ -2387,7 +2388,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: calc(100% - 654px);
+  bottom: 190px;
   display: grid;
   gap: 10px;
 }
@@ -2412,7 +2413,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: calc(100% - 654px);
+  bottom: 190px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2444,7 +2445,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 828px;
+  top: calc(100% - 16px);
   padding-bottom: 40px;
 }
 .restore-phone-versions .restore-versions {
@@ -2467,7 +2468,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 668px;
+  top: calc(100% - 176px);
   display: grid;
   grid-template-columns: 1fr auto auto;
   row-gap: 12px;
@@ -2510,7 +2511,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 772px;
+  top: calc(100% - 72px);
   display: flex;
   justify-content: center;
   gap: 10px;
@@ -2528,7 +2529,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: calc(100% - 654px);
+  bottom: 190px;
   margin: 0;
   font: 300 22px / 1.2 var(--look-font-sans);
   letter-spacing: -0.03em;
@@ -2565,14 +2566,14 @@
 .work-phone-early__tag {
   position: absolute;
   left: 24px;
-  top: 614px;
+  top: calc(100% - 230px);
   display: flex;
 }
 .work-phone-early__from {
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 724px;
+  top: calc(100% - 120px);
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
@@ -2583,7 +2584,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 594px;
+  top: calc(min(100%, 844px) - 250px);
   height: 44px;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.82));
   pointer-events: none;
@@ -2671,7 +2672,7 @@
 .align-phone__tag {
   position: absolute;
   left: 24px;
-  top: 614px;
+  top: calc(100% - 230px);
   display: flex;
 }
 
@@ -2679,7 +2680,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 654px;
+  top: calc(100% - 190px);
   margin: 0;
   font: 300 22px / 1.2 var(--look-font-sans);
   letter-spacing: -0.03em;
@@ -2691,7 +2692,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 700px;
+  top: calc(100% - 144px);
   margin: 0;
   font-size: 13px;
   line-height: 1.45;
@@ -3056,7 +3057,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 772px;
+  top: calc(100% - 72px);
   display: flex;
   justify-content: center;
   pointer-events: auto;
@@ -3086,14 +3087,14 @@
    than drawn so the tag holds still from aligning through Solve from here's wait (phone-refused-tag-one, ruled 24 Nov
    17:26) */
 .reveal-status.is-unmatched.is-phone.is-refused {
-  height: 970px;
+  height: calc(100cqh + 126px);
   padding: 0;
 }
 
 .reveal-status.is-unmatched.is-phone.is-refused > .look-tag {
   position: absolute;
   left: 24px;
-  top: 614px;
+  top: calc(100cqh - 230px);
   margin: 0;
 }
 
@@ -3101,14 +3102,14 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 654px;
+  top: calc(100cqh - 190px);
 }
 
 .reveal-status.is-unmatched.is-phone.is-refused > .align-refused__kept {
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 712px;
+  top: calc(100cqh - 132px);
   margin: 0;
 }
 
@@ -3116,14 +3117,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 772px;
+  top: calc(100cqh - 72px);
 }
 
 .reveal-status.is-unmatched.is-phone.is-refused > .reveal-phone-more {
   position: absolute;
   left: 0;
   right: 0;
-  top: 832px;
+  top: calc(100cqh - 12px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3193,13 +3194,13 @@
   }
 }
 .reveal-status.is-unmatched.is-phone.is-clip:not(.is-refused) {
-  padding: 772px 24px 40px;
+  padding: calc(100cqh - 72px) 24px 40px;
 }
 .reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead {
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 638px;
+  top: calc(100cqh - 206px);
   transform: translateY(-100%);
   min-height: 0;
 }
@@ -3221,7 +3222,7 @@
   position: absolute;
   left: 24px;
   right: 24px;
-  top: 638px;
+  top: calc(100cqh - 206px);
   transform: translateY(-100%);
   display: flex;
   flex-direction: column;
@@ -3252,10 +3253,10 @@
    at top 590 px above D16's player (with any Predicted lead 14 px above at y 576), the compare's 24 px labels 10 px
    inside the clip's top corners, and the disclosure sentence at top 604 px with D19's 44 px 82 percent black fade */
 .restore-phone-wait.is-clip .work-phone-row {
-  top: 590px;
+  top: calc(100% - 254px);
 }
 .restore-phone-lead.is-clip {
-  bottom: calc(100% - 576px);
+  bottom: 268px;
 }
 .restore-compare.is-clip.is-phone .restore-compare__label {
   top: 10px;
@@ -3303,10 +3304,10 @@
   min-height: 44px;
 }
 .restore-phone-stopped.is-clip .work-phone-row.is-stopped {
-  top: 590px;
+  top: calc(100% - 254px);
 }
 .restore-phone-stopped.is-clip .restore-phone-why {
-  bottom: calc(100% - 576px);
+  bottom: 268px;
 }
 
 /* first-use-hints-one, item two (UIUX-first-use-wow-READY.md, RULED at the lead's line stamped 03:22): "Press a star to

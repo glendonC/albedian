@@ -306,8 +306,8 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
       matched.sort((a, b) => a.spec - b.spec || a.order - b.order);
       return Object.fromEntries(matched.map((m) => [m.prop, m.val]));
     };
-    expect(cascaded(refused)).toMatchObject({ height: '970px', padding: '0' });
-    expect(cascaded(noMatchStatus)).toMatchObject({ padding: '772px 24px 40px' });
+    expect(cascaded(refused)).toMatchObject({ height: 'calc(100cqh + 126px)', padding: '0' });
+    expect(cascaded(noMatchStatus)).toMatchObject({ padding: 'calc(100cqh - 72px) 24px 40px' });
   });
 
   it('voice answer on a phone clip: anchors at y 638 without a tag row, or 16 px above .reveal-phone-estimate while keeping its tag in view (item B)', () => {
@@ -358,12 +358,12 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
     const d19 = declarationsOf('.reveal-answer.is-phone::before');
     expect(declarationsOf('.reveal-phone-estimate.is-clip')).toEqual({ bottom: 'max(206px, calc(100% - 638px))' });
     expect(declarationsOf('.reveal-phone-estimate.is-clip::before')).toEqual(d19);
-    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-clip:not(.is-refused)')).toEqual({ padding: '772px 24px 40px' });
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-clip:not(.is-refused)')).toEqual({ padding: 'calc(100cqh - 72px) 24px 40px' });
     expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead')).toEqual({
       position: 'absolute',
       left: '24px',
       right: '24px',
-      top: '638px',
+      top: 'calc(100cqh - 206px)',
       transform: 'translateY(-100%)',
       'min-height': '0',
     });
@@ -373,7 +373,7 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
       position: 'absolute',
       left: '24px',
       right: '24px',
-      top: '638px',
+      top: 'calc(100cqh - 206px)',
       transform: 'translateY(-100%)',
       display: 'flex',
       'flex-direction': 'column',
