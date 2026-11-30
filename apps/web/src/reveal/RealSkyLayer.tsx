@@ -86,6 +86,50 @@ export function phoneThereScrim(viewportHeightPx: number, readoutTopPx: number):
   return `linear-gradient(to bottom, ${black(s.top)} 0px, ${black(s.aboveSlot)} ${top - 6}px, ${black(0)} ${top + 32}px, ${black(0)} ${readoutTopPx - 70}px, ${black(0.62)} ${readoutTopPx + 10}px, ${black(0.86)} ${viewportHeightPx}px)`;
 }
 
+/** Real sky's shade as its layer draws it: the side columns on the laptop; on the phone the bands, or There's scrim. */
+export function realSkyShadeImage({
+  rect,
+  viewportWidthPx,
+  viewportHeightPx,
+  phone = false,
+  there = false,
+  readoutTopPx = null,
+}: {
+  rect: PhotoRect;
+  viewportWidthPx: number;
+  viewportHeightPx: number;
+  phone?: boolean;
+  there?: boolean;
+  readoutTopPx?: number | null;
+}): string {
+  if (!phone) return realSkyShade(rect, viewportWidthPx);
+  return there && readoutTopPx !== null ? phoneThereScrim(viewportHeightPx, readoutTopPx) : phoneRealSkyShade(viewportHeightPx, { there });
+}
+
+/**
+ * handover-shade-eases-one (LEAD ANSWER 30 Nov 12:09): the same shade as a mask for the flight's dome, so the shade the
+ * person saw over Real sky leaves over the flight's opening instead of in one frame. Where the shade is black at a, the
+ * dome shows at 1 - a times the share of it still left, --real-sky-shade-left (1 at the hand-over, 0 once it has gone).
+ */
+export function realSkyShadeMask(shadeImage: string): string {
+  return shadeImage.replace(/rgba\(0, 0, 0, ([0-9.]+)\)/g, (_, a: string) => `rgba(0, 0, 0, calc(1 - ${a} * var(--real-sky-shade-left, 0)))`);
+}
+
+/**
+ * --real-sky-shade-left registered as a number, once, where the browser can: the leave's keyframes (reveal.css,
+ * real-sky-shade-leaves) then ease it from 1 to 0 rather than flip it halfway. Registered here, not by an @property
+ * rule, as the stylesheets' class guard reads none.
+ */
+export function registerRealSkyShadeLeft(): void {
+  if (typeof CSS === 'undefined' || typeof CSS.registerProperty !== 'function') return;
+  try {
+    CSS.registerProperty({ name: '--real-sky-shade-left', syntax: '<number>', inherits: false, initialValue: '0' });
+  } catch {
+    // Already registered: this module evaluated a second time, as in a hot reload
+  }
+}
+registerRealSkyShadeLeft();
+
 /**
  * The Credits page's line for what Real sky does to ESO's panorama (CC BY 4.0 asks that changes be indicated), in C29's
  * words (UIUX-webuxpieces-READY.md item 5: a change noted and briefly described, as Creative Commons' recommended
@@ -428,7 +472,7 @@ export const RealSkyLayer: React.FC<{
           makeFinish={makeStarFinish}
         />
       )}
-      {rect && <div className="real-sky__shade" style={{ backgroundImage: phone ? (there && readoutTopPx !== null ? phoneThereScrim(viewportHeightPx, readoutTopPx) : phoneRealSkyShade(viewportHeightPx, { there })) : realSkyShade(rect, viewportWidthPx) }} />}
+      {rect && <div className="real-sky__shade" style={{ backgroundImage: realSkyShadeImage({ rect, viewportWidthPx, viewportHeightPx, phone, there, readoutTopPx }) }} />}
     </div>
   );
 };

@@ -1470,6 +1470,34 @@
   display: block;
 }
 
+/* handover-shade-eases-one (LEAD ANSWER 30 Nov 12:09): when the flight takes the sky, Real sky's shade is held over the
+   flight's dome as a mask (RealSkyLayer.tsx realSkyShadeMask) and leaves over the view's own dissolve, Real sky's own
+   timing, instead of in one frame. The dome shows through the mask onto black, as Real sky's glow did through its
+   shade; the flight's stars stay over it unshaded, as they were over Real sky. The black stands only once the dome has
+   drawn, so the photo is never covered by a black box. --real-sky-shade-left is registered as a number in
+   RealSkyLayer.tsx, so these keyframes ease it rather than flip it. */
+@keyframes real-sky-shade-leaves {
+  from {
+    --real-sky-shade-left: 1;
+  }
+  to {
+    --real-sky-shade-left: 0;
+  }
+}
+
+.flight-layers.is-shade-leaving {
+  animation: real-sky-shade-leaves var(--look-mo-dur-view) var(--look-mo-ease-std) both;
+}
+
+.flight-layers.is-shade-leaving:has(> [data-testid='flight-dome'][data-state='drawn']) {
+  background: #000;
+}
+
+.flight-layers.is-shade-leaving > [data-testid='flight-dome'][data-state='drawn'] {
+  -webkit-mask-image: var(--real-sky-shade-mask);
+  mask-image: var(--real-sky-shade-mask);
+}
+
 /* There, after Go there (fly, approved 2026-11-12; #l-there in .cache/uiux/fly/index.html): the readout in the card's
    place, its words arriving at the flight's halfway point (the motion record; was from 0.45 s over 0.9 s): it mounts
    as the second half begins, its words 20 ms after the Simulated disclosure's */

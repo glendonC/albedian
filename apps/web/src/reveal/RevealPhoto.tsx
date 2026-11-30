@@ -22,7 +22,7 @@ import { leaderPath, markArrivalRanks, revealMarks, type RevealMark } from './re
 import { revealMarksName, useMarkGroup } from './markKeys.js';
 import { StarCard } from './StarCard.js';
 import { AnswerPanel, type ShownAnswer } from './AnswerPanel.js';
-import { RealSkyLayer, prepareRealSky } from './RealSkyLayer.js';
+import { RealSkyLayer, prepareRealSky, realSkyShadeImage, realSkyShadeMask } from './RealSkyLayer.js';
 import { FlightStarsLayer } from '../spatial/flight/FlightStarsLayer.js';
 import { arrivalShiftOf } from '../spatial/flight/arrival.js';
 import { prepareFlight } from '../spatial/flight/prepareFlight.js';
@@ -622,6 +622,24 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
     if (!flightLayersOn) setFlightSkyIn(false);
     else if (flightSkyReady) setFlightSkyIn(true);
   }, [flightLayersOn, flightSkyReady]);
+  // handover-shade-eases-one (LEAD ANSWER 30 Nov 12:09, LOOK's film-size frames): when the flight takes the sky from
+  // Real sky (flying on its own or steered), Real sky leaves with its shade in the commit that mounts the dome, so the
+  // window's sides stepped brighter in one frame. The shade Real sky last showed now goes on over the flight's dome,
+  // under its stars as it was, and leaves over the view's own dissolve (the motion record's view timing, Real sky's own).
+  // Held from the render before the hand-over, so no frame is without it
+  const shadeShown = skyLayerOn && skyOnScreen && frame ? realSkyShadeImage({ rect: frame, viewportWidthPx: viewW, viewportHeightPx: viewH, phone, there, readoutTopPx: phone && there ? readoutTopPx : null }) : null;
+  const flightTookSky = there && !cone && (steering || approaching);
+  const [shadeHand, setShadeHand] = useState<{ seen: string | null; took: boolean; leaving: string | null }>({ seen: null, took: false, leaving: null });
+  let shadeNext = shadeHand;
+  if (!flightTookSky && shadeShown !== shadeNext.seen) shadeNext = { ...shadeNext, seen: shadeShown };
+  if (flightTookSky !== shadeNext.took) shadeNext = { ...shadeNext, took: flightTookSky, leaving: flightTookSky ? shadeNext.seen : null };
+  if (shadeNext !== shadeHand) setShadeHand(shadeNext);
+  const shadeLeaving = shadeNext.leaving;
+  useEffect(() => {
+    if (!shadeLeaving) return undefined;
+    const timer = setTimeout(() => setShadeHand((hand) => (hand.leaving ? { ...hand, leaving: null } : hand)), REAL_SKY_FADE_MS + 100);
+    return () => clearTimeout(timer);
+  }, [shadeLeaving]);
   // An answer lights the first star it is about, as a picked star, in the picked star's place; none for a refusal
   const lit = answer ? (answer.answer ? (answerFindings(answer.answer)[0] ?? null) : null) : undefined;
   const marked = lit === undefined ? framed : { ...framed, selectedFindingId: lit };
@@ -1560,8 +1578,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {flightLayersOn && (
         <div
           data-testid="flight-layers"
+          className={shadeLeaving ? 'flight-layers is-shade-leaving' : 'flight-layers'}
           data-sky-in={flightSkyIn ? 'true' : 'false'}
-          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : flightSkyIn ? {} : { opacity: 0 }) }}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : flightSkyIn ? {} : { opacity: 0 }), ...(shadeLeaving ? ({ '--real-sky-shade-mask': realSkyShadeMask(shadeLeaving) } as React.CSSProperties) : {}) }}
         >
           <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />
         </div>
