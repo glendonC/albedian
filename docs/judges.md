@@ -2,8 +2,9 @@
 
 Albedian runs on your own laptop: a Python service and a web app, with no account and no sign-in. These are the
 README's Quick Start steps in the same order, with what to try once it is running. It was built and walked on
-macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu
-24.04, never the app).
+macOS 26 on an Apple silicon Mac. On Linux it was walked once: README's install in an Ubuntu 24.04.5 x86-64
+container on that Mac, to the sample night, with the browser on the Mac; a Linux desktop browser, arm64 Linux and
+Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app).
 
 ## 1. What you need
 
@@ -88,5 +89,7 @@ pnpm test
 pnpm test:python
 pnpm typecheck
 ```
+
+`pnpm test:python` takes about three quarters of an hour on the build Mac, with only dots on screen as it goes.
 
 How Kiro was used to build Albedian is in [`docs/KIRO.md`](KIRO.md).

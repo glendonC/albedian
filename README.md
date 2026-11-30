@@ -91,7 +91,7 @@ The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md); how Kiro was used is [`docs
 ## Quick Start
 
 ### 1. What You Need
-Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`; without pnpm, `npm install -g pnpm@10.7.1` installs it), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2: the app was tested in Chrome and in Safari on the iPhone simulator; desktop Safari was not tested. Built and walked on macOS 26 on an Apple silicon Mac; Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26, and has been tested only in the iOS Simulator, not on an iPhone ([`apps/ios/README.md`](apps/ios/README.md)).
+Node 22 or later, pnpm 10.7.1 (the `packageManager` in `package.json`; without pnpm, `npm install -g pnpm@10.7.1` installs it), [uv](https://docs.astral.sh/uv/), and ffmpeg with ffprobe on the `PATH` (an ffmpeg older than 7.1 refuses iPhone HEIC photos; JPEG works with any). A browser with WebGL 2: the app was tested in Chrome and in Safari on the iPhone simulator; desktop Safari was not tested. Built and walked on macOS 26 on an Apple silicon Mac. On Linux it was walked once: README's install in an Ubuntu 24.04.5 x86-64 container on that Mac, to the sample night, with the browser on the Mac; a Linux desktop browser, arm64 Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app). The iPhone companion was built with Xcode 26.6 and needs iOS 26, and has been tested only in the iOS Simulator, not on an iPhone ([`apps/ios/README.md`](apps/ios/README.md)).
 
 ### 2. Install and Start
 ```bash
@@ -119,7 +119,8 @@ About the start:
 # TypeScript unit + fast-check property-based tests (camera projection, DAG, evidence, navigation, voice, sync)
 pnpm test
 
-# Python scientific & media runtime tests + Hypothesis property-based tests
+# Python scientific & media runtime tests + Hypothesis property-based tests (about three quarters of an hour,
+# with only dots on screen)
 pnpm test:python
 
 # Typecheck all packages and web application
