@@ -3,6 +3,7 @@ import { resolveMotionTokens } from '@albedian/design-system';
 import { IconButton } from '../look/index.js';
 import { blockLeaveMs, reducedMotion, useLeaving } from '../hooks/useLeaving.js';
 import { steerKeyRows, steerLines } from '../spatial/flight/steering.js';
+import { marksGroupOnScreen } from './markKeys.js';
 import '../styles/motion.css';
 
 /** Whether a key went to a field the person is typing in. */
@@ -31,6 +32,8 @@ const ROWS_3D: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['Move in 3D', ['W', 'A', 'S', 'D']],
 ];
 const LAST: readonly [string, readonly string[]] = ['Keyboard', ['?']];
+/** marks-one-tab-stop-one (UIUX-marks-keys-READY.md 1f): the marks' group, by its own name, after Go there. */
+const MARKS_KEYS: readonly string[] = ['←', '↑', '↓', '→'];
 
 const TABBABLE =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -53,6 +56,8 @@ export const KeyboardHelp: React.FC<{
   flight?: { starName: string | null; atFloor: boolean } | null;
 }> = ({ threeD, photoView = 'Your photo', flight = null }) => {
   const [open, setOpen] = useState(false);
+  // The marks' group on the screen as the card opens, by its own name; none on a screen with no marks
+  const [marksName, setMarksName] = useState<string | null>(null);
   const card = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -86,6 +91,7 @@ export const KeyboardHelp: React.FC<{
       if (typing(event.target)) return;
       if (event.key === '?') {
         event.preventDefault();
+        if (!open) setMarksName(marksGroupOnScreen());
         setOpen(true);
       } else if (open && event.key === 'Escape') {
         event.preventDefault();
@@ -127,7 +133,10 @@ export const KeyboardHelp: React.FC<{
 
   const always = flight ? ROWS.filter(([name]) => name !== VIEWS_ROW) : ROWS;
   const flown = flight ? steerKeyRows(steerLines(flight.starName, flight.atFloor)).filter(([name]) => !always.some(([had]) => had === name)) : [];
-  const rows = [...always.map(([name, keys]) => [name === VIEWS_ROW ? `${photoView}, Real sky, 3D` : name, keys] as const), ...flown, ...(threeD ? ROWS_3D : []), LAST];
+  // In the flight the arrows steer, so the marks' row is not given there
+  const marksRow = marksName !== null && !flight ? [[marksName, MARKS_KEYS] as const] : [];
+  const named = always.flatMap(([name, keys]) => [[name === VIEWS_ROW ? `${photoView}, Real sky, 3D` : name, keys] as const, ...(name === 'Go there' ? marksRow : [])]);
+  const rows = [...named, ...flown, ...(threeD ? ROWS_3D : []), LAST];
   // the title and each row are its lines
   const { mounted, leaving } = useLeaving(open, blockLeaveMs(rows.length + 1, resolveMotionTokens(reducedMotion())));
   if (!mounted) return null;

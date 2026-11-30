@@ -19,6 +19,7 @@ import type { Restoration } from './restoration.js';
 import { sessionPhotoRect, useViewportSize } from '../components/sourcePhotoRect.js';
 import { PhotoCorners } from './PhotoCorners.js';
 import { leaderPath, markArrivalRanks, revealMarks, type RevealMark } from './revealMarks.js';
+import { revealMarksName, useMarkGroup } from './markKeys.js';
 import { StarCard } from './StarCard.js';
 import { AnswerPanel, type ShownAnswer } from './AnswerPanel.js';
 import { RealSkyLayer, prepareRealSky } from './RealSkyLayer.js';
@@ -1205,6 +1206,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
     (sideways
       ? sidewaysCard !== null && coveredBySidewaysCard({ xPx: xPx + cardShift.xPx, yPx: yPx + cardShift.yPx }, sidewaysCard)
       : yPx > phoneCardTopPx(viewH));
+  // marks-one-tab-stop-one (UIUX-marks-keys-READY.md part one, RULED 12:09 on 30 Nov): the drawn marks are one Tab stop,
+  // the arrows moving between them in the order the marks arrive (1b: every mark drawn, a deep-sky mark among the stars
+  // by its own magnitude); a mark under the phone's open card is skipped, as it is inert
+  const keyOrder = [...markArrivalRanks(drawnMarks.filter((mark) => !coveredByPhoneCardAt(mark.xPx, mark.yPx))).keys()];
+  const marksGroup = useMarkGroup(keyOrder, picked?.id ?? null, revealMarksName(session.sourceAsset?.mediaKind));
   const nonPredictedCardOpen =
     phone && !answer && card.mounted && cardStar !== null && cardStar.evidenceClass !== 'predicted';
   const cardAbovePredicted = nonPredictedCardOpen && phonePredictedRingsDrawn;
@@ -1725,7 +1731,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {handing && <MeasuredHandOver marks={handing} matched={matchedRanks} phone={phone} />}
 
       {marksShown && !earthOnly && !(compareShown && compareZoomed) && (
-      <div className={marksClass} data-testid="reveal-marks" inert={marksLayer.leaving} style={{ '--mark-n': arrivingMarks.length } as React.CSSProperties}>
+      <div className={marksClass} data-testid="reveal-marks" inert={marksLayer.leaving} style={{ '--mark-n': arrivingMarks.length } as React.CSSProperties} {...marksGroup.groupProps}>
         {drawnMarks.map((mark) =>
           mark.uncertaintyPx === null ? null : (
             <svg
@@ -1753,7 +1759,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               data-testid={`reveal-mark-${mark.finding.id}`}
               data-evidence-class={mark.finding.evidenceClass}
               inert={coveredByPhoneCard}
-              tabIndex={coveredByPhoneCard ? -1 : undefined}
+              data-mark-id={mark.finding.id}
+              tabIndex={!coveredByPhoneCard && marksGroup.tabStop === mark.finding.id ? 0 : -1}
               aria-label={
                 getMarkerVisualSpec({ evidenceClass: mark.finding.evidenceClass, title: mark.finding.title, isSelected: mark.picked, isFocused: false, isHovered: false })
                   .ariaDescription

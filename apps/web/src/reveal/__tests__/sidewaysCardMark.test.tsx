@@ -142,7 +142,9 @@ describe('phone-sideways-three: the card-mark rule on the reveal held on its sid
     const beside = q('[data-testid="reveal-mark-star-beside"]') as HTMLButtonElement;
     const under = q('[data-testid="reveal-mark-star-under"]') as HTMLButtonElement;
     expect(beside.hasAttribute('inert')).toBe(false);
-    expect(beside.tabIndex).toBe(0);
+    // marks-one-tab-stop-one: the marks are one Tab stop, the picked mark's; one beside the sheet is reached by the arrows
+    expect(beside.tabIndex).toBe(-1);
+    expect((q('[data-testid="reveal-mark-star-high"]') as HTMLButtonElement).tabIndex).toBe(0);
     expect(under.hasAttribute('inert')).toBe(true);
     expect(under.tabIndex).toBe(-1);
   });
@@ -152,7 +154,9 @@ describe('phone-sideways-three: the card-mark rule on the reveal held on its sid
     expect(rootStyle('--card-mark-x')).toBe('-87px');
     const slid = q('[data-testid="reveal-mark-star-slid-clear"]') as HTMLButtonElement;
     expect(slid.hasAttribute('inert')).toBe(false);
-    expect(slid.tabIndex).toBe(0);
+    // marks-one-tab-stop-one: reached by the arrows; the picked mark holds the group's one stop
+    expect(slid.tabIndex).toBe(-1);
+    expect((q('[data-testid="reveal-mark-star-low"]') as HTMLButtonElement).tabIndex).toBe(0);
   });
 
   it('slides back at Go there, as the card leaves with its star still picked', () => {

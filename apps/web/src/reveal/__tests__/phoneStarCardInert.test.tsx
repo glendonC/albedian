@@ -182,7 +182,8 @@ describe('phone-starcard-inert-1: occluded controls behind an open phone StarCar
       for (const id of ['star-above', 'star-edge', 'star-just-under', 'star-deep']) {
         const mark = q(`[data-testid="reveal-mark-${id}"]`) as HTMLButtonElement;
         expect(mark.hasAttribute('inert'), id).toBe(false);
-        expect(mark.tabIndex, id).toBe(0);
+        // marks-one-tab-stop-one (RULED 12:09 on 30 Nov): one Tab stop, the first to arrive; the arrows reach the rest
+        expect(mark.tabIndex, id).toBe(id === 'star-above' ? 0 : -1);
       }
 
       // 2. Phone StarCard open: .restore-phone-rest unmounts; yPx 318 and 469 stay interactive; yPx 470 and 558 become inert + tabIndex -1
@@ -200,7 +201,8 @@ describe('phone-starcard-inert-1: occluded controls behind an open phone StarCar
       expect(above.hasAttribute('inert')).toBe(false);
       expect(above.tabIndex).toBe(0);
       expect(edge.hasAttribute('inert')).toBe(false);
-      expect(edge.tabIndex).toBe(0);
+      // marks-one-tab-stop-one: the picked mark holds the one stop; the arrows reach this one
+      expect(edge.tabIndex).toBe(-1);
 
       expect(justUnder.hasAttribute('inert')).toBe(true);
       expect(justUnder.tabIndex).toBe(-1);
@@ -220,9 +222,11 @@ describe('phone-starcard-inert-1: occluded controls behind an open phone StarCar
       act(() => vi.advanceTimersByTime(1));
       expect(q('[data-testid="star-card"]')!.hasAttribute('inert')).toBe(true);
       expect((q('[data-testid="reveal-mark-star-just-under"]') as HTMLButtonElement).hasAttribute('inert')).toBe(false);
-      expect((q('[data-testid="reveal-mark-star-just-under"]') as HTMLButtonElement).tabIndex).toBe(0);
       expect((q('[data-testid="reveal-mark-star-deep"]') as HTMLButtonElement).hasAttribute('inert')).toBe(false);
-      expect((q('[data-testid="reveal-mark-star-deep"]') as HTMLButtonElement).tabIndex).toBe(0);
+      // marks-one-tab-stop-one: free again, they are reached by the arrows; the group's one stop is the first to arrive
+      expect((q('[data-testid="reveal-mark-star-just-under"]') as HTMLButtonElement).tabIndex).toBe(-1);
+      expect((q('[data-testid="reveal-mark-star-deep"]') as HTMLButtonElement).tabIndex).toBe(-1);
+      expect((q('[data-testid="reveal-mark-star-above"]') as HTMLButtonElement).tabIndex).toBe(0);
       act(() => vi.advanceTimersByTime(cardLeaveMs));
 
       // 4. Laptop width (phone: false): marks below y = 469 stay interactive when StarCard is open
@@ -251,7 +255,9 @@ describe('phone-starcard-inert-1: occluded controls behind an open phone StarCar
       const laptopLow = q('[data-testid="reveal-mark-laptop-low"]') as HTMLButtonElement;
       expect(parseFloat(laptopLow.style.top)).toBeGreaterThan(469);
       expect(laptopLow.hasAttribute('inert')).toBe(false);
-      expect(laptopLow.tabIndex).toBe(0);
+      // marks-one-tab-stop-one: the picked mark holds the one stop; the arrows reach this one
+      expect(laptopLow.tabIndex).toBe(-1);
+      expect((q('[data-testid="reveal-mark-laptop-top"]') as HTMLButtonElement).tabIndex).toBe(0);
     } finally {
       vi.useRealTimers();
     }

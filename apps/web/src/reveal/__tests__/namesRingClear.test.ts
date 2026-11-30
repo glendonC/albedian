@@ -210,8 +210,11 @@ describe('names-ring-clear-one: in the reveal', () => {
         expect([...container.querySelectorAll('.reveal-mark')].map((el) => el.getAttribute('data-testid'))).toEqual(order);
         expect(altair.getAttribute('aria-label')).toContain('Altair');
         expect(tarazed.getAttribute('aria-label')).toContain('Tarazed');
-        expect(altair.tabIndex).toBe(0);
-        expect(tarazed.tabIndex).toBe(0);
+        // marks-one-tab-stop-one (RULED 12:09 on 30 Nov) changed the Tab order since: the marks are one Tab stop, each
+        // reached by the arrows, so both stay pressable and the layer holds exactly one stop
+        expect(altair.hasAttribute('inert')).toBe(false);
+        expect(tarazed.hasAttribute('inert')).toBe(false);
+        expect([...container.querySelectorAll<HTMLButtonElement>('.reveal-mark')].filter((el) => el.tabIndex === 0)).toHaveLength(1);
       } finally {
         act(() => root.unmount());
         container.remove();

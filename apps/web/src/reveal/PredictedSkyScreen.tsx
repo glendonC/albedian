@@ -11,6 +11,7 @@ import { StarCard } from './StarCard.js';
 import { AnswerPanel, type ShownAnswer } from './AnswerPanel.js';
 import { fadeOf } from './keepClear.js';
 import { predictedSkyMarks, skyLeaderPath, type Box } from './predictedSkyMarks.js';
+import { PREDICTED_SKY_MARKS_NAME, useMarkGroup } from './markKeys.js';
 
 /** The star card's seven staggered lines (top, name, sub, numbers, source, actions, notes; motion.css). */
 const STAR_CARD_LINES = 7;
@@ -185,6 +186,11 @@ export const PredictedSkyScreen: React.FC<{
   }, [shownId, leaderNow]);
   const leaderD = leaderNow ?? heldLeader;
   const leader = useLeaving(leaderNow !== null, cardLeaveMs);
+  const namesGroup = useMarkGroup(
+    marks.flatMap((mark) => (mark.name === null ? [] : [mark.id])),
+    shownId,
+    PREDICTED_SKY_MARKS_NAME
+  );
   return (
     <div
       className={sheetTop !== null ? 'predsky is-phone is-card-short' : bodyPinned ? 'predsky is-phone is-card-pinned' : phone ? 'predsky is-phone' : 'predsky'}
@@ -202,22 +208,29 @@ export const PredictedSkyScreen: React.FC<{
           <circle key={mark.id} cx={mark.xPx} cy={mark.yPx} r={mark.r} />
         ))}
       </svg>
-      {marks.map((mark) =>
-        mark.name === null ? null : (
-          <button
-            type="button"
-            key={`name:${mark.id}`}
-            className={mark.nameOnLeft ? 'align-layer__name predsky-name is-left' : 'align-layer__name predsky-name'}
-            // Heard as the reveal's marks are: the name, its evidence class and whether it is picked
-            aria-label={getMarkerVisualSpec({ evidenceClass: 'predicted', title: mark.name, isSelected: mark.id === shownId, isFocused: false, isHovered: false }).ariaDescription}
-            aria-pressed={mark.id === shownId}
-            onClick={() => onSelect?.(mark.id)}
-            style={mark.nameOnLeft ? { right: `${size.widthPx - (mark.xPx - mark.r - 4)}px`, top: `${mark.yPx}px` } : { left: `${mark.xPx + mark.r + 4}px`, top: `${mark.yPx}px` }}
-          >
-            {mark.name}
-          </button>
-        )
-      )}
+      {/* marks-one-tab-stop-one (UIUX-marks-keys-READY.md part one): the names are one Tab stop, the arrows moving between
+          them brightest first, as predictedSkyMarks gives them; the group holds no box of its own, so each name stands
+          where it stood */}
+      <div className="predsky-names" {...namesGroup.groupProps}>
+        {marks.map((mark) =>
+          mark.name === null ? null : (
+            <button
+              type="button"
+              key={`name:${mark.id}`}
+              className={mark.nameOnLeft ? 'align-layer__name predsky-name is-left' : 'align-layer__name predsky-name'}
+              // Heard as the reveal's marks are: the name, its evidence class and whether it is picked
+              aria-label={getMarkerVisualSpec({ evidenceClass: 'predicted', title: mark.name, isSelected: mark.id === shownId, isFocused: false, isHovered: false }).ariaDescription}
+              aria-pressed={mark.id === shownId}
+              data-mark-id={mark.id}
+              tabIndex={namesGroup.tabStop === mark.id ? 0 : -1}
+              onClick={() => onSelect?.(mark.id)}
+              style={mark.nameOnLeft ? { right: `${size.widthPx - (mark.xPx - mark.r - 4)}px`, top: `${mark.yPx}px` } : { left: `${mark.xPx + mark.r + 4}px`, top: `${mark.yPx}px` }}
+            >
+              {mark.name}
+            </button>
+          )
+        )}
+      </div>
       {phone ? (
         // The approved phone There frame: the close circle top left
         <div className="predsky-top">
