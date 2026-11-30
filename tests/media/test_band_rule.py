@@ -120,6 +120,23 @@ def test_a_still_reads_the_band_and_a_clip_frame_does_not() -> None:
     assert not gate.kept_regions(field, codes, 65535.0, np.zeros((8, 8)), None).beside
 
 
+@pytest.mark.parametrize("over, raised", [(0.01, True), (-0.01, False)])
+def test_a_sample_a_hair_over_the_bar_beyond_its_ring_is_raised_and_one_a_hair_under_is_not(
+        over: float, raised: bool) -> None:
+    # AUDIT-B's margin (its band-rule-one verdict): on a flat ring the sample's rise over its ring's surface is its own
+    # rise over the sky, so the bar is read at its edge; the original lies 1 code under the ring, so the sample stands
+    # more than RAISE_CODES over the original's free sky either way and the ring's bar alone decides
+    sky = 20.0
+    y, x = 48, 40
+    stored = np.full((SIZE, SIZE), sky)
+    stored[y, x] += gate.RAISE_CODES + over
+    original = np.full((SIZE, SIZE), sky - 1.0)
+    kept = np.zeros((SIZE, SIZE), dtype=bool)
+    kept[y, x + 4] = True
+    places = gate.beside_raised(stored, original, kept, np.zeros((SIZE, SIZE), dtype=bool))
+    assert [(p.x_px, p.y_px) for p in places] == ([(float(x), float(y))] if raised else [])
+
+
 # AUDIT-B's places on real public photos, each a 768 px crop of the photo centred on the place (inside the frame),
 # restored, a star of the stated sensitivity painted there and the kept regions stored as the job stores them
 # (`gate.kept_samples`). On main 4cae0a362's code the star in the notch of rp-b-16's crown, 1 px from a kept sample,
