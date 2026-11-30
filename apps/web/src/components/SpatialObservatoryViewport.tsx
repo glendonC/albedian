@@ -170,6 +170,21 @@ function readRendererChoice(): RendererChoice {
   };
 }
 
+/**
+ * upload-no-black-one: whether a file chosen on the home has a decode to wait for: a photo, in a browser that decodes.
+ * A clip, or a browser with no decode, leaves the home at once as before.
+ */
+function decodeAwaited(file: File): boolean {
+  return !file.type.startsWith('video/') && typeof Image !== 'undefined' && typeof new Image().decode === 'function';
+}
+
+/** The photo at this address decoded. Never rejects: a photo the browser cannot decode leaves the home too. */
+function photoDecoded(url: string): Promise<void> {
+  const image = new Image();
+  image.src = url;
+  return image.decode().catch(() => undefined);
+}
+
 export const SpatialObservatoryViewport: React.FC<
   SpatialObservatoryViewportProps
 > = ({
@@ -355,9 +370,29 @@ export const SpatialObservatoryViewport: React.FC<
   // What follows the photo on screen: not while it frames in after the wait
   const pastPhoto = !entryStageActive && !arrival && !photoEntering;
 
-  // Choosing a file to upload leaves the landing, so the upload, its solve and the photo show at once
+  // Choosing a file to upload leaves the landing, so the upload, its solve and the photo show. upload-no-black-one
+  // (LEAD ANSWER 30 Nov 05:02, on MOTION's walk): a photo chosen on the home leaves it only once the photo is decoded, as
+  // a sample's waits for its own, so the working screen's black never stands alone between the home and the photo (0.3 s
+  // on the laptop before); the upload itself starts at the choice. A clip, or a browser with no decode, leaves at once as
+  // before; a refusal meanwhile keeps the home with it
+  const decodeOnHome = useRef(false);
+  const refusalNow = useRef(uploadRefusal);
+  refusalNow.current = uploadRefusal;
   useEffect(() => {
-    if (uploadedMediaUrl) setEntryStageActive(false);
+    if (!uploadedMediaUrl) return undefined;
+    const waits = decodeOnHome.current;
+    decodeOnHome.current = false;
+    if (!waits) {
+      setEntryStageActive(false);
+      return undefined;
+    }
+    let left = false;
+    void photoDecoded(uploadedMediaUrl).then(() => {
+      if (!left && refusalNow.current === null) setEntryStageActive(false);
+    });
+    return () => {
+      left = true;
+    };
   }, [uploadedMediaUrl]);
 
   // A refused upload stored nothing, so the home comes back with the refusal beside Upload
@@ -825,7 +860,10 @@ export const SpatialObservatoryViewport: React.FC<
             onTriggerUpload?.();
           }}
           onFileChosen={(file) => {
-            setEntryStageActive(false);
+            // A photo leaves the home once its address is set and it is decoded (upload-no-black-one, above); a clip, or
+            // a browser with no decode, at once as before
+            if (decodeAwaited(file)) decodeOnHome.current = true;
+            else setEntryStageActive(false);
             onFileChosen?.(file);
           }}
           refusal={uploadRefusal}
