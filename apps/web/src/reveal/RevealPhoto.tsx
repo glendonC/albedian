@@ -42,6 +42,7 @@ import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
 import { phonePillsFit } from './phonePillsRow.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
 import { hintPlace, markRingPx, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
+import { useNamesReadAhead } from './namesAhead.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
 
@@ -647,6 +648,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
     const timer = setTimeout(() => setArriving(false), lockingAtStart ? LOCK_ON_ARRIVAL_MS : REVEAL_ARRIVAL_MS);
     return () => clearTimeout(timer);
   }, []);
+  // goflight-names-ready-one: once the whole arrival is in, the parser reads the photo's names in idle time, so Go there's
+  // first press finds them kept (namesAhead.ts)
+  useNamesReadAhead(session, !arriving);
   const lockOn = lockingAtStart && arriving && lockOnEarly && frame && !bareFrame && !earthOnly ? lockOnPlan(lockOnEarly, frame, arrivingMarks, phone ? 11 : 13) : null;
   // wait-measured-one's hand-over (UIUX-first-use-wow-READY.md M4 and M5, RULED 12:08 on 27 Nov), by the lock-on's rows with
   // nothing travelling: during the reveal's first arrival the wait's marks stand where they stood; the mark of each matched
