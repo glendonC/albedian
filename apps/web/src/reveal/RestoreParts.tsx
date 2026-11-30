@@ -35,9 +35,9 @@ export function compareLabelTop(frameTopPx: number): number | null {
 }
 
 /** The restoration job's own steps, in the counts' place, drawn as the working screen draws a solve's (D10). */
-export const RestoreSteps: React.FC<{ job: UploadJob }> = ({ job }) => {
-  // C19 item 1: a step with no total shows the time passed
-  const rows = useElapsedRows(restorationRows(job), job.id);
+export const RestoreSteps: React.FC<{ job: UploadJob; still?: boolean }> = ({ job, still = false }) => {
+  // C19 item 1: a step with no total shows the time passed; a still's four rows from the press (still-rows-four-one)
+  const rows = useElapsedRows(restorationRows(job, still), job.id);
   return (
   <ol className="work-steps restore-steps" data-testid="restore-steps">
     {rows.map((row) => (

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import postcss from 'postcss';
-import { compareLabelTop, LOGO_FOOT_PX } from '../RestoreParts.js';
+import { compareLabelTop, LOGO_FOOT_PX, RestoreSteps } from '../RestoreParts.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { orientedSize, type ObservationSolution, type UploadJob } from '@albedian/contracts';
 import { poseSession, sample } from '../../components/__tests__/poseSessions.js';
@@ -94,17 +94,21 @@ async function untilSplit(compare: () => HTMLElement, value: string) {
 }
 
 describe("restorationRows: the job's own steps in order", () => {
-  it('names the six steps, marks what finished, what works and what has not started, with no numbers for a still', () => {
-    // A still's own order (photo-rows-order-one): it checks its restored picture before it saves it
+  it('names a still\'s four rows, marks what finished, what works and what has not started, with no numbers', () => {
+    // A still's four rows (still-rows-four-one, UIUX's case A): Encoding and Checking are not drawn for a still
     expect(restorationRows(still(2)).map((r) => [r.word, r.state, r.value])).toEqual([
       ['Opened', 'done', null],
       ['Measured', 'done', null],
       ['Restoring', 'now', null],
-      ['Encoding', 'next', null],
-      ['Checking', 'next', null],
       ['Saving', 'next', null],
     ]);
-    expect(restorationRows(still(0)).map((r) => r.state)).toEqual(['now', 'next', 'next', 'next', 'next', 'next']);
+    // Before its first report a job cannot be told from a clip's by its record alone, so the reveal says it is a still
+    // (LEAD ANSWER to EXPORT 04:42 on 30 Nov): four rows from the press, Queued included, never six then four
+    expect(restorationRows(still(0), true).map((r) => r.state)).toEqual(['now', 'next', 'next', 'next']);
+    expect(restorationRows(still(0, 'queued'), true).map((r) => r.state)).toEqual(['next', 'next', 'next', 'next']);
+    expect(restorationRows(still(1), true).map((r) => r.state)).toEqual(['done', 'now', 'next', 'next']);
+    expect(restorationRows(still(1)).map((r) => r.state)).toEqual(['done', 'now', 'next', 'next']);
+    // Unsaid, a record with no stage reads as six rows, as on main
     expect(restorationRows(still(0, 'queued')).map((r) => r.state)).toEqual(['next', 'next', 'next', 'next', 'next', 'next']);
     expect(restorationRows(succeeded).every((r) => r.state === 'done')).toBe(true);
   });
@@ -119,10 +123,11 @@ describe("restorationRows: the job's own steps in order", () => {
     expect(restorationRows(saving)[4]).toMatchObject({ state: 'now', value: '2.4 MB' });
     // A still has nothing to count: Saving, its last row, shows no megabytes either (D10)
     const stillSaving = { ...still(0), stages: [...still(4).stages, { stage: 'verify', unit: 'frames', done: 1, total: 1 }, { stage: 'write', unit: 'bytes', done: 2_400_000, total: 4_800_000 }] } as UploadJob;
-    expect(restorationRows(stillSaving)[5]).toMatchObject({ word: 'Saving', state: 'now', value: null });
-    expect(restorationRows(still(6)).map((r) => r.value)).toEqual([null, null, null, null, null, null]);
+    expect(restorationRows(stillSaving)[3]).toMatchObject({ word: 'Saving', state: 'now', value: null });
+    expect(restorationRows(still(6)).map((r) => r.value)).toEqual([null, null, null, null]);
+    // Canceled while it encoded: the stop falls on Restoring, the row in hand
     expect(restorationRows({ ...still(3), state: 'canceled', finishedAtUTC: still(3).startedAtUTC } as UploadJob).map((r) => r.state)).toEqual([
-      'done', 'done', 'done', 'failed', 'next', 'next',
+      'done', 'done', 'failed', 'next',
     ]);
   });
 
@@ -137,46 +142,78 @@ describe("restorationRows: the job's own steps in order", () => {
       stages: stages.map(([stage, done, total]) => ({ stage, unit: stage === 'write' ? 'bytes' : 'frames', done, total })),
     }) as UploadJob;
   const rowsOf = (job: UploadJob) => restorationRows(job).map((r) => [r.word, r.state]);
-  const STILL_WORDS = ['Opened', 'Measured', 'Restoring', 'Encoding', 'Checking', 'Saving'];
+  // still-rows-four-one (LEAD ANSWER to EXPORT 04:32 on 30 Nov, UIUX's case A in UIUX-second-attempt-rows-NOTE.md): a
+  // still draws four rows; Restoring is the row in hand from the measure's end until the check ends, so the restore, the
+  // encode, the check and any second attempt all read as Restoring, which is true of each
+  const STILL_WORDS = ['Opened', 'Measured', 'Restoring', 'Saving'];
   const ended = (n: number): Array<[string, number, number]> =>
     (['decode', 'measure', 'restore', 'encode', 'verify'] as const).slice(0, n).map((stage) => [stage, 1, 1] as [string, number, number]);
 
-  it("stands a still's rows in its own order, Checking before Saving, and a clip's as before", () => {
+  it("draws a still's four rows, Opened, Measured, Restoring and Saving, never Encoding or Checking, and a clip's six as before", () => {
     expect(restorationRows(stillJob(ended(1))).map((r) => r.word)).toEqual(STILL_WORDS);
+    expect(restorationRows(stillJob(ended(4))).map((r) => r.word)).toEqual(STILL_WORDS);
     expect(restorationRows(stillJob([...ended(5), ['write', 4_800_000, 4_800_000]], 'succeeded')).map((r) => r.word)).toEqual(STILL_WORDS);
+    expect(restorationRows(stillJob(ended(5), 'rejected')).map((r) => r.word)).toEqual(STILL_WORDS);
     expect(restorationRows(clipAt(328, 300, 290)).map((r) => r.word)).toEqual(['Opened', 'Measured', 'Restoring', 'Encoding', 'Saving', 'Checking']);
   });
 
-  it('ticks each of a still\'s rows only when the job says that step ended, as photo-steps-one sends the ends', () => {
+  it('holds Restoring in hand from the measure\'s end until the check ends, then Saving, each ticked only on its end', () => {
     // Opened, then Measured begun
-    expect(rowsOf(stillJob([...ended(1), ['measure', 0, 1]]))).toEqual([
-      ['Opened', 'done'], ['Measured', 'now'], ['Restoring', 'next'], ['Encoding', 'next'], ['Checking', 'next'], ['Saving', 'next'],
-    ]);
-    expect(rowsOf(stillJob(ended(3)))).toEqual([
-      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Encoding', 'now'], ['Checking', 'next'], ['Saving', 'next'],
-    ]);
-    // Checking has ended and the store write still runs: Saving is the row being worked, never ticked before its end
-    expect(rowsOf(stillJob(ended(5)))).toEqual([
-      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Encoding', 'done'], ['Checking', 'done'], ['Saving', 'now'],
-    ]);
+    expect(rowsOf(stillJob([...ended(1), ['measure', 0, 1]]))).toEqual([['Opened', 'done'], ['Measured', 'now'], ['Restoring', 'next'], ['Saving', 'next']]);
+    // The measure ended: Restoring in hand through the restore, the encode and the check
+    const restoring = [['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'now'], ['Saving', 'next']];
+    expect(rowsOf(stillJob(ended(2)))).toEqual(restoring);
+    expect(rowsOf(stillJob([...ended(2), ['restore', 0, 1]]))).toEqual(restoring);
+    expect(rowsOf(stillJob(ended(3)))).toEqual(restoring);
+    expect(rowsOf(stillJob(ended(4)))).toEqual(restoring);
+    expect(rowsOf(stillJob([...ended(4), ['verify', 0, 1]]))).toEqual(restoring);
+    // The check ended and the store write still runs: Saving is the row being worked, never ticked before its end
+    expect(rowsOf(stillJob(ended(5)))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Saving', 'now']]);
     expect(rowsOf(stillJob([...ended(5), ['write', 4_800_000, 4_800_000]]))).toEqual(STILL_WORDS.map((word) => [word, 'done']));
     expect(rowsOf(stillJob([...ended(5), ['write', 4_800_000, 4_800_000]], 'succeeded'))).toEqual(STILL_WORDS.map((word) => [word, 'done']));
   });
 
-  it('marks where a stopped still stopped: a refusal at Checking, its own verdict, with Saving never begun', () => {
-    expect(rowsOf(stillJob(ended(5), 'rejected'))).toEqual([
-      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Encoding', 'done'], ['Checking', 'failed'], ['Saving', 'next'],
-    ]);
-    expect(rowsOf(stillJob([...ended(1), ['measure', 0, 1]], 'failed'))).toEqual([
-      ['Opened', 'done'], ['Measured', 'failed'], ['Restoring', 'next'], ['Encoding', 'next'], ['Checking', 'next'], ['Saving', 'next'],
-    ]);
-    expect(rowsOf(stillJob(ended(5), 'interrupted'))).toEqual([
-      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Encoding', 'done'], ['Checking', 'done'], ['Saving', 'failed'],
-    ]);
+  it('marks where a stopped still stopped: a stop in the encode or the check, a refusal included, falls on Restoring', () => {
+    expect(rowsOf(stillJob(ended(5), 'rejected'))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'failed'], ['Saving', 'next']]);
+    expect(rowsOf(stillJob([...ended(3), ['encode', 0, 1]], 'failed'))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'failed'], ['Saving', 'next']]);
+    expect(rowsOf(stillJob([...ended(4), ['verify', 0, 1]], 'failed'))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'failed'], ['Saving', 'next']]);
+    expect(rowsOf(stillJob(ended(4), 'canceled'))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'failed'], ['Saving', 'next']]);
+    expect(rowsOf(stillJob([...ended(1), ['measure', 0, 1]], 'failed'))).toEqual([['Opened', 'done'], ['Measured', 'failed'], ['Restoring', 'next'], ['Saving', 'next']]);
+    expect(rowsOf(stillJob(ended(5), 'interrupted'))).toEqual([['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Saving', 'failed']]);
     // Stopped after every step had ended: it stopped at its last row, as on main
     expect(rowsOf(stillJob([...ended(5), ['write', 4_800_000, 4_800_000]], 'canceled'))).toEqual([
-      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Encoding', 'done'], ['Checking', 'done'], ['Saving', 'failed'],
+      ['Opened', 'done'], ['Measured', 'done'], ['Restoring', 'done'], ['Saving', 'failed'],
     ]);
+  });
+
+  it("times Restoring's seconds once from its start, not again when the encode or the check reports", () => {
+    vi.useFakeTimers();
+    try {
+      const steps = (job: UploadJob) => act(() => root.render(createElement(RestoreSteps, { job })));
+      const now = () => [...container.querySelectorAll('.restore-steps [aria-current="step"]')].map((row) => [row.querySelector('.work-step__word')?.textContent, row.querySelector('.work-step__value')?.textContent]);
+      steps(stillJob(ended(2)));
+      expect(now()).toHaveLength(1);
+      expect(now()[0]![1]).toBe('0 s');
+      act(() => vi.advanceTimersByTime(5_000));
+      steps(stillJob(ended(3)));
+      expect(now()[0]![1]).toBe('5 s');
+      act(() => vi.advanceTimersByTime(4_000));
+      steps(stillJob(ended(4)));
+      expect(now()[0]![1]).toBe('9 s');
+      // A second attempt runs inside the check: still Restoring, still counting from its start
+      act(() => vi.advanceTimersByTime(63_000));
+      steps(stillJob([...ended(4), ['verify', 0, 1]]));
+      expect(now()[0]![1]).toBe('1 min 12 s');
+      expect(container.textContent).toContain('Restoring');
+      expect(container.textContent).not.toContain('Encoding');
+      expect(container.textContent).not.toContain('Checking');
+      // The check ended: Saving in hand, timed from its own start
+      steps(stillJob(ended(5)));
+      expect(now()[0]![1]).toBe('0 s');
+      expect(now()[0]![0]).toContain('Saving');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // FIELD's walk of 22 Nov (FIELD-cliprows-BREAK-NOTE.md), ruled by the lead 04:27: a clip runs decode, restore and
@@ -288,7 +325,15 @@ describe('the restoration on the reveal (laptop)', () => {
   it("shows the job's steps in the counts' place with Cancel above them while it works, and no Restore", () => {
     const onCancelRestore = vi.fn();
     show({ phase: 'working', job: still(2) }, { onCancelRestore });
-    expect(all('.restore-steps .work-step__word').map((w) => w.textContent)).toEqual(['Opened', 'Measured', 'Restoring', 'Encoding', 'Checking', 'Saving']);
+    expect(all('.restore-steps .work-step__word').map((w) => w.textContent)).toEqual(['Opened', 'Measured', 'Restoring', 'Saving']);
+    // From the press: a queued still and one just started, before any report, draw the same four rows
+    for (const job of [still(0, 'queued'), still(0)]) {
+      show({ phase: 'working', job }, { onCancelRestore });
+      expect(all('.restore-steps .work-step__word').map((w) => w.textContent)).toEqual(['Opened', 'Measured', 'Restoring', 'Saving']);
+    }
+    // A clip's queued job keeps its six rows
+    show({ phase: 'working', job: still(0, 'queued') }, { onCancelRestore, session: poseSession({ ...sample('plate_calibrated') } as ObservationSolution, 'video') });
+    expect(all('.restore-steps .work-step__word').map((w) => w.textContent)).toEqual(['Opened', 'Measured', 'Restoring', 'Encoding', 'Saving', 'Checking']);
     expect(q('.reveal-legend')).toBeNull();
     expect(q('.reveal-status__act')).toBeNull();
     const cancel = q('.restore-why button') as HTMLButtonElement;

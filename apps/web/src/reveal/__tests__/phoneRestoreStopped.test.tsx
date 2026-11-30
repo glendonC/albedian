@@ -118,7 +118,8 @@ describe('a stopped restoration at phone width (D38 item 5)', () => {
       ['restore-phone-why__s', REASON],
       ['restore-phone-why__sub', 'Your photo is unchanged.'],
     ]);
-    expect(q('.restore-phone-stopped .work-phone-row > b')!.textContent).toBe('Checking');
+    // A still's refusal, the check's own verdict, falls on Restoring, its row in hand through the check (still-rows-four-one)
+    expect(q('.restore-phone-stopped .work-phone-row > b')!.textContent).toBe('Restoring');
     expect(button('Try again')).toBeUndefined();
     expect(button('Restore')).toBeUndefined();
     expect(q('.restore-phone-stopped .restore-phone-go')).toBeNull();

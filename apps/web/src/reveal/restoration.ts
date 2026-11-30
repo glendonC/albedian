@@ -191,11 +191,24 @@ export const RESTORE_STEP_WORDS: Readonly<Record<(typeof RESTORE_STEPS)[number],
 };
 
 /**
- * A still's own order (photo-rows-order-one, DECIDED-BY-LEAD 17:46 on 29 Nov; UIUX's line at the foot of the restoration
- * record): its job checks the restored picture read back before it saves it, and sends each step's end as it ends
- * (photo-steps-one), so its rows stand Opened, Measured, Restoring, Encoding, Checking, Saving.
+ * A still's own order (photo-rows-order-one, DECIDED-BY-LEAD 17:46 on 29 Nov): its job checks the restored picture read
+ * back before it saves it, and sends each step's end as it ends (photo-steps-one): decode, measure, restore, encode,
+ * verify, write.
  */
 export const STILL_RESTORE_STEPS = ['decode', 'measure', 'restore', 'encode', 'verify', 'write'] as const;
+
+/**
+ * A still's four rows (still-rows-four-one, LEAD ANSWER to EXPORT 04:32 on 30 Nov, UIUX's case A in
+ * UIUX-second-attempt-rows-NOTE.md): Opened, Measured, Restoring, Saving. Encoding and Checking are not drawn for a
+ * still, since the web cannot tell attempt 1's check from a second attempt's restore; Restoring stands for the restore,
+ * the encode, the check and any second attempt, which is true of each, so it ends when the check ends.
+ */
+export const STILL_ROWS: ReadonlyArray<{ stage: (typeof RESTORE_STEPS)[number]; endsWith: (typeof STILL_RESTORE_STEPS)[number] }> = [
+  { stage: 'decode', endsWith: 'decode' },
+  { stage: 'measure', endsWith: 'measure' },
+  { stage: 'restore', endsWith: 'verify' },
+  { stage: 'write', endsWith: 'write' },
+];
 
 export interface RestoreRow {
   stage: (typeof RESTORE_STEPS)[number];
@@ -256,7 +269,7 @@ function countedRows(entries: ReadonlyMap<string, Entry>, succeeded: boolean, st
  * step reported or its own count is full; the row being worked only for a running job; a stopped job marks where it
  * stopped. Frames are counted as "done of total" only when there is more than one; Saving shows megabytes so far.
  */
-export function restorationRows(job: UploadJob): RestoreRow[] {
+export function restorationRows(job: UploadJob, stillSaid = false): RestoreRow[] {
   const entries = new Map<string, Entry>();
   for (const entry of job.stages) entries.set(entry.stage, entry);
   const succeeded = job.state === 'succeeded';
@@ -269,24 +282,29 @@ export function restorationRows(job: UploadJob): RestoreRow[] {
   const lastEntry = last >= 0 ? entries.get(RESTORE_STEPS[last]!)! : null;
   const lastFull = lastEntry !== null && full(lastEntry);
   const final = RESTORE_STEPS.length - 1;
-  // A still has one frame and nothing to count: its rows carry no numbers, Saving included (D10)
-  const still = job.stages.some((entry) => entry.unit === 'frames' && entry.total === 1);
+  // A still has one frame and nothing to count: its rows carry no numbers, Saving included (D10). Its record says so only
+  // from its first report, so the reveal, which knows its photo's kind, says it from the press (`stillSaid`,
+  // still-rows-four-one: Queued included, never six rows then four)
+  const still = stillSaid || job.stages.some((entry) => entry.unit === 'frames' && entry.total === 1);
   // A clip runs decode, restore and encode together, the server listing each from the start, so a later step's report
   // says nothing about an earlier one (FIELD's walk of 22 Nov; the lead's ruling 04:27)
   if (!still && job.stages.some((entry) => entry.unit === 'frames' && entry.total !== null && entry.total > 1)) {
     return countedRows(entries, succeeded, stopped, working);
   }
-  // A still's rows (photo-rows-order-one): in its own order, each ticked only when the job says that step ended; the row
-  // at work is the first not ended. A stopped still stopped there, except a refusal, which is Checking's own verdict
+  // A still's four rows (still-rows-four-one): each ticked only when the job says the step it ends with ended; the row
+  // in hand is the first not ended, so Restoring holds from the measure's end until the check ends, and keeps its stage
+  // throughout, so its seconds are timed once from its start (useElapsedRows). A stopped still stopped there; a refusal,
+  // the check's own verdict, falls on Restoring
   if (still) {
     const ended = (name: string) => succeeded || (entries.has(name) && full(entries.get(name)!));
-    const open = STILL_RESTORE_STEPS.findIndex((name) => !ended(name));
+    const open = STILL_ROWS.findIndex((row) => !ended(row.endsWith));
     const refused = job.state === 'rejected' && ended('verify');
-    const atStill = succeeded ? -1 : stopped ? (refused ? STILL_RESTORE_STEPS.indexOf('verify') : open >= 0 ? open : STILL_RESTORE_STEPS.length - 1) : working ? open : -1;
-    return STILL_RESTORE_STEPS.map((name, index): RestoreRow => ({
-      stage: name,
-      word: RESTORE_STEP_WORDS[name],
-      state: index === atStill ? (stopped ? 'failed' : 'now') : ended(name) ? 'done' : 'next',
+    const restoring = STILL_ROWS.findIndex((row) => row.stage === 'restore');
+    const atStill = succeeded ? -1 : stopped ? (refused ? restoring : open >= 0 ? open : STILL_ROWS.length - 1) : working ? open : -1;
+    return STILL_ROWS.map((row, index): RestoreRow => ({
+      stage: row.stage,
+      word: RESTORE_STEP_WORDS[row.stage],
+      state: index === atStill ? (stopped ? 'failed' : 'now') : ended(row.endsWith) ? 'done' : 'next',
       value: null,
       fraction: null,
     }));

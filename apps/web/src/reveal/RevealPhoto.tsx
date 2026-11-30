@@ -2067,7 +2067,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             onTryAgain={() => onRestore?.()}
           />
         );
-        const steps = restoration.job && <RestoreSteps job={restoration.job} />;
+        const steps = restoration.job && <RestoreSteps job={restoration.job} still={asset?.mediaKind === 'image'} />;
         // Gap eight (DECIDED-BY-LEAD 13:09 on 24 Nov): while a clip's steps count together, Cancel stands 16 px above the
         // rows' top and rises with them as their bars are added, so no row runs under it; a still, and a stopped job,
         // keep Cancel's block at its own place (D10)
