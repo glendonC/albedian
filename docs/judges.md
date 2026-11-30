@@ -44,10 +44,17 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
 
 ## 4. On the reveal
 
-- Each mark carries one of four tags, a word and a shape: *Observed* (measured in the photo's pixels), *Catalog
-  matched* (tied to Gaia DR3 or Hipparcos only after the sky solution passes a check on stars held back from the
-  fit), *Predicted* (worked out from the time and place in the file) and *Simulated* (drawn by the app).
-- Tap a *Catalog matched* star for its card, then **Go there**: it flies you out to the star and brings you to rest beside it,
+- Everything the app draws carries one of four tags, each its own shape, with its word where the tag is printed:
+  *Observed* for what was measured in the photo's own pixels; *Catalog matched* for a star tied to Gaia DR3 or
+  Hipparcos only after the sky solution passes a check on stars held back from the fit; *Predicted* for what is
+  worked out from a catalog and the photo's time, place or solution rather than measured in its pixels; *Simulated*
+  for what the app draws.
+- Where you meet each on the sample night, which opens already solved: its reveal shows *Catalog matched* and
+  *Predicted* marks; a star's card shows how far above the noise the star was measured, under the *Observed* shape; Real sky and the flight
+  are *Simulated*. The *Observed* marks of a solve in progress, the points of light measured in the photo, appear
+  on the photo while a photo of your own solves.
+- Tap a *Catalog matched* star for its card (the 3D view opens from a picked star, so pick one first), then
+  **Go there**: it flies you out to the star and brings you to rest beside it,
   among the other stars at their catalog distances, everything tagged *Simulated*. **Back to Moment** (or Esc) brings
   you back to the view you left.
 - On a photo you uploaded, **Restore** makes a restored copy and leaves the original as it was; the wipe compares
