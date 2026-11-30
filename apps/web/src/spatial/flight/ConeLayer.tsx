@@ -21,6 +21,20 @@ type ConeState = 'loading' | 'drawn' | 'failed';
 
 const INK = '#f4f3ef';
 
+/**
+ * cone-texture-small-one: the longest side of the photo's texture on the cone's cross-section, pixels. The cone view
+ * draws the photo across a part of the window (at most the window's own width at a device pixel ratio of two), so 2048
+ * keeps every pixel the screen shows while a phone's twelve-megapixel photo uploads in a sixth of its size.
+ */
+export const CONE_TEXTURE_MAX_PX = 2048;
+
+/** The texture's size for a photo of `width` by `height`: the same, or scaled whole to CONE_TEXTURE_MAX_PX on its longest side. */
+export function coneTextureSize(width: number, height: number, maxPx = CONE_TEXTURE_MAX_PX): [number, number] | null {
+  if (!(width > 0) || !(height > 0)) return null;
+  const scale = Math.min(1, maxPx / Math.max(width, height));
+  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+}
+
 /** A segment cut to the part at least `nearZ` in front of the camera (camera-relative points), or none. */
 function clipSegment(pin: PhotoPinhole, a: Vec3, b: Vec3, nearZ: number): [Vec3, Vec3] | null {
   const za = a[0] * pin.rows.z[0] + a[1] * pin.rows.z[1] + a[2] * pin.rows.z[2];
@@ -180,14 +194,40 @@ export const ConeLayer: React.FC<{
     gpu.current = { renderer, scene, camera, photo };
     let current = true;
     if (uri) {
-      new THREE.TextureLoader().load(uri, (texture) => {
-        if (!current || !gpu.current) return;
+      const show = (texture: THREE.Texture) => {
         texture.colorSpace = THREE.SRGBColorSpace;
         const m = photo.material as THREE.MeshBasicMaterial;
         m.map = texture;
         m.needsUpdate = true;
         photo.visible = true;
         setState('loading');
+      };
+      new THREE.TextureLoader().load(uri, (texture) => {
+        if (!current || !gpu.current) return;
+        // cone-texture-small-one (SPATIAL's walk, break five): the photo's full pixels uploaded on the view's first draw held
+        // that frame about 130 ms (a texSubImage2D of some 80 ms in the profile); the cone draws the photo small, so a photo
+        // larger than CONE_TEXTURE_MAX_PX is decoded off the frame and drawn into a canvas of that size, which is what uploads
+        const image = texture.image as HTMLImageElement | undefined;
+        const size = image ? coneTextureSize(image.naturalWidth ?? 0, image.naturalHeight ?? 0) : null;
+        if (!image || !size || (size[0] === image.naturalWidth && size[1] === image.naturalHeight)) {
+          show(texture);
+          return;
+        }
+        void Promise.resolve(image.decode?.())
+          .catch(() => undefined)
+          .then(() => {
+            if (!current || !gpu.current) return;
+            const fitted = document.createElement('canvas');
+            [fitted.width, fitted.height] = size;
+            const ctx = fitted.getContext('2d');
+            if (!ctx) {
+              show(texture);
+              return;
+            }
+            ctx.drawImage(image, 0, 0, size[0], size[1]);
+            texture.dispose();
+            show(new THREE.CanvasTexture(fitted));
+          });
       });
     }
     return () => {
