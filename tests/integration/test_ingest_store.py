@@ -25,6 +25,7 @@ from PIL import Image
 from services.api import app
 from scripts.git_env import git_environment
 from services.contracts.ingest import IngestReceipt
+from services.ingest import probe
 from services.ingest import router as ingest_router
 from services.ingest.store import DEFAULT_ROOT, SNIFF_BYTES, IngestStore, Refused, sniff
 
@@ -127,9 +128,7 @@ def test_an_uploaded_photo_carries_the_orientation_its_exif_states(client: TestC
         (jpeg_bytes(), "video/mp4", 415, "declared as video/mp4"),
         (jpeg_bytes(), None, 415, "must declare its Content-Type"),
         (b"", "image/jpeg", 422, "empty"),
-        (jpeg_bytes()[:40], "image/jpeg", 422, "could not be read"),
         (b"\x00\x00\x00\x18ftypavif\x00\x00\x00\x00avifmif1" + b"\x00" * 64, "image/heic", 415, "'avif'"),
-        (HEIC.read_bytes()[:1000], "image/heic", 422, "HEIC file could not be read"),
     ],
 )
 def test_a_refused_upload_leaves_nothing_behind(
@@ -139,6 +138,51 @@ def test_a_refused_upload_leaves_nothing_behind(
     assert response.status_code == status, response.text
     assert reason in response.json()["detail"]
     assert files_under(store.root) == []
+
+
+# Files a reader or a tool could not read, as a person might upload them: a copy cut short, or a known start with
+# garbage after it. Pillow's words named the stored file's path for the garbled stills, and ffprobe's gave its log
+# line with a memory address for the cut clip (walk-ingest-one, 30 Nov): each now gets UIUX's one sentence
+GARBAGE = bytes(range(256)) * 16
+UNREADABLE = [
+    pytest.param(b"\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00qt  " + b"\x00" * 2000, "video/quicktime", id="clip-cut-before-its-index"),
+    pytest.param(jpeg_bytes()[:40], "image/jpeg", id="jpeg-cut"),
+    pytest.param(b"\xff\xd8\xff\xe0" + GARBAGE, "image/jpeg", id="jpeg-start-then-garbage"),
+    pytest.param(b"\x89PNG\r\n\x1a\n" + GARBAGE, "image/png", id="png-start-then-garbage"),
+    pytest.param(b"II*\x00" + GARBAGE, "image/tiff", id="tiff-start-then-garbage",
+                 marks=pytest.mark.filterwarnings("ignore:Corrupt EXIF data:UserWarning")),
+    pytest.param(HEIC.read_bytes()[:1000], "image/heic", id="heic-cut"),
+]
+
+
+@pytest.mark.parametrize(("data", "content_type"), UNREADABLE)
+def test_an_unreadable_file_is_refused_in_a_fixed_sentence_with_no_path_and_no_tool(
+    client: TestClient, store: IngestStore, data: bytes, content_type: str
+) -> None:
+    responses = [upload(client, data, content_type) for _ in range(2)]
+    assert [response.status_code for response in responses] == [422, 422], responses[0].text
+    detail = responses[0].json()["detail"]
+    assert detail == "The file could not be read; it may be cut short or damaged."
+    assert responses[1].json() == responses[0].json()
+    assert files_under(store.root) == []
+
+
+@pytest.mark.parametrize("hash_fails", [False, True], ids=["stream-incomplete", "hash-fails"])
+def test_a_clip_whose_sound_cannot_be_read_is_refused_without_the_tools_words(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hash_fails: bool
+) -> None:
+    clip = tmp_path / "clip.mov"
+
+    def ffmpeg_fails(command: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr=f"{clip}: Invalid data found when processing input\n")
+
+    monkeypatch.setattr(probe, "_run", ffmpeg_fails)
+    stream = {"index": 1, "codec_name": "aac", "channels": 2, "sample_rate": "48000", "duration": "4.0", "start_time": "0.0"}
+    if not hash_fails:
+        stream.pop("duration")
+    with pytest.raises(probe.ProbeError) as refused:
+        probe._audio_stream(clip, stream)
+    assert str(refused.value) == "The clip's sound could not be read; it may be cut short or damaged."
 
 
 def test_an_upload_over_the_cap_is_refused_before_it_is_kept(tmp_path: Path) -> None:

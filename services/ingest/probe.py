@@ -30,6 +30,13 @@ STILL_CODECS = {"jpeg": "mjpeg", "png": "png", "tiff": "tiff", "heif": "hevc"}
 RAW_TIFF_TAGS = (330, 50706)
 
 
+# Fixed reasons for a file a reader or a tool could not read: their own words can carry the stored file's path (and so
+# the server's folder names) or a tool's log line, so a refusal never repeats them. UIUX's sentences, ruled on 30 Nov
+# (UIUX-enginewords-READY.md 7 and 8): a still or a clip that cannot be read, and a clip whose sound cannot be
+UNREADABLE_REFUSAL = "The file could not be read; it may be cut short or damaged."
+SOUND_REFUSAL = "The clip's sound could not be read; it may be cut short or damaged."
+
+
 class ProbeError(Exception):
     """A file whose facts cannot be read, with the reason."""
 
@@ -63,8 +70,8 @@ def _still_size(path: Path, file_type: FileType) -> tuple[int, int]:
     if file_type.family == "heif":
         try:
             info = read_heif(path.read_bytes())
-        except HeifError as exc:
-            raise ProbeError(f"the HEIC file could not be read: {exc}") from None
+        except HeifError:
+            raise ProbeError(UNREADABLE_REFUSAL) from None
         return info.width, info.height
     try:
         with warnings.catch_warnings():
@@ -82,8 +89,8 @@ def _still_size(path: Path, file_type: FileType) -> tuple[int, int]:
         raise
     except Image.DecompressionBombError:
         raise ProbeError(f"more than {2 * Image.MAX_IMAGE_PIXELS} pixels") from None
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
-        raise ProbeError(f"the image could not be read: {exc}") from None
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise ProbeError(UNREADABLE_REFUSAL) from None
     if width <= 0 or height <= 0:
         raise ProbeError("the image has no size")
     return width, height
@@ -96,11 +103,6 @@ def _run(command: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
         raise ProbeError(f"{command[0]} is not installed") from None
     except subprocess.TimeoutExpired:
         raise ProbeError(f"{command[0]} took longer than {timeout} s") from None
-
-
-def _first_line(text: str) -> str:
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    return lines[0] if lines else "no message"
 
 
 def _ratio(text: Any) -> Fraction | None:
@@ -126,7 +128,7 @@ def _seconds(*candidates: Any) -> float | None:
 def _probe_clip(path: Path) -> MediaFacts:
     proc = _run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)], FFPROBE_TIMEOUT_SEC)
     if proc.returncode != 0:
-        raise ProbeError(f"ffprobe could not read the file: {_first_line(proc.stderr)}")
+        raise ProbeError(UNREADABLE_REFUSAL)
     try:
         probe = json.loads(proc.stdout)
     except json.JSONDecodeError:
@@ -190,13 +192,13 @@ def _audio_stream(path: Path, stream: dict[str, Any]) -> dict[str, Any]:
         start = None
     if not (isinstance(index, int) and codec and isinstance(channels, int) and channels > 0 and sample_rate > 0
             and duration is not None and start is not None):
-        raise ProbeError(f"ffprobe reported an incomplete audio stream {index}")
+        raise ProbeError(SOUND_REFUSAL)
     # The stream's packets as stored, hashed by ffmpeg's own hash muxer
     proc = _run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-map", f"0:{index}", "-c", "copy",
                  "-f", "hash", "-hash", "sha256", "-"], HASH_TIMEOUT_SEC)
     digest = proc.stdout.strip().partition("SHA256=")[2]
     if proc.returncode != 0 or len(digest) != 64:
-        raise ProbeError(f"audio stream {index} could not be hashed: {_first_line(proc.stderr)}")
+        raise ProbeError(SOUND_REFUSAL)
     return {
         "index": index,
         "codec": codec,
