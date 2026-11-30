@@ -375,6 +375,35 @@ export const App: React.FC = () => {
   // go-there-predicted-2: where the predicted sky is looking, handed over by the viewport while it is on screen
   const skyViewRef = useRef<(() => SkyView | null) | null>(null);
 
+  // predicted-flight-words-one: words that opened the predicted sky to fly from it, run again once the sky gives its view
+  // (the portal has drawn it); dropped if another photo opens, the sky closes or no view comes within about two seconds
+  const flightOnSky = useRef<{ utterance: string; modality: 'voice' | 'text' | 'pointer'; pointer: ActionContext['recentPointer']; photoKey: string | null } | null>(null);
+  useEffect(() => {
+    const waiting = flightOnSky.current;
+    if (!waiting) return undefined;
+    if (!isPredictedSkyShown(session) || photoKeyOf(session) !== waiting.photoKey) {
+      flightOnSky.current = null;
+      return undefined;
+    }
+    let frame = 0;
+    let tries = 0;
+    const fly = () => {
+      if (flightOnSky.current !== waiting) return;
+      if (skyViewRef.current?.()) {
+        flightOnSky.current = null;
+        runCommand(waiting.utterance, waiting.modality, waiting.pointer);
+        return;
+      }
+      if (++tries > 120) {
+        flightOnSky.current = null;
+        return;
+      }
+      frame = window.requestAnimationFrame(fly);
+    };
+    frame = window.requestAnimationFrame(fly);
+    return () => window.cancelAnimationFrame(frame);
+  }, [session]);
+
   const runCommand = (utterance: string, modality: 'voice' | 'text' | 'pointer', pointer: ActionContext['recentPointer']) => {
     setAnswer(null);
     // While a clip plays, the clock is first set to its live time, so a command that leaves the recording saves the
@@ -413,6 +442,31 @@ export const App: React.FC = () => {
       const sentence = finding ? beyondFrameSentence(now, finding) : null;
       if (sentence !== null) refuse(sentence);
     };
+    // predicted-flight-words-one (UIUX's line, RULED 07:32 on 30 Nov): words asking to fly to a star the flight rule
+    // allows, on a photo whose stars did not match, which the reducer refuses for want of a camera to leave from
+    // (old-screens-unreachable-one): where the photo's predicted sky opens (a time and a place), it opens as Show predicted
+    // sky opens it, and the same words fly from it once it gives its view, as Go there on that sky does; else the refusal
+    // stands
+    if (
+      result.outcome.status === 'rejected' &&
+      result.outcome.reason === 'unresolved_sky' &&
+      result.voiceActionRecord.proposedAction?.type === 'space.enter' &&
+      !skyView &&
+      result.session.observationSolution
+    ) {
+      const opened = dispatchAlbedianAction(result.session, {
+        type: 'sky.show',
+        requestId: `words-sky-show-${result.session.viewRevision}`,
+        expectedViewRevision: result.session.viewRevision,
+        mode: 'predicted',
+        observationSolutionId: result.session.observationSolution.id,
+      });
+      if (opened.outcome.status === 'completed' && isPredictedSkyShown(opened.session)) {
+        setSession(opened.session);
+        flightOnSky.current = { utterance, modality, pointer, photoKey: photoKeyOf(asked) };
+        return;
+      }
+    }
     if (result.outcome.status === 'needs_input') refuse(result.outcome.question);
     if (result.outcome.status === 'rejected' && !backendMayResolve(result.outcome.reason) && !restoreRan) refuse(result.outcome.explanation);
 

@@ -11,6 +11,9 @@ import { POSE, poseReceipt } from '../components/__tests__/poseSessions.js';
 // screens showed (the solve receipt, the mixed evidence strip, the old target card). Now the reducer refuses that flight
 // in its words for a sky not worked out: the refusal stands where answers show, the reveal stays, and no old screen mounts.
 
+// Where the portal looks (getCameraSkyPose): none unless a test gives one
+const portal = vi.hoisted(() => ({ pose: null as unknown }));
+
 vi.mock('../spatial/SparkPortalRenderer.js', () => ({
   SparkPortalRenderer: class {
     setObserverCoordinates() {}
@@ -30,7 +33,7 @@ vi.mock('../spatial/SparkPortalRenderer.js', () => ({
       return null;
     }
     getCameraSkyPose() {
-      return null;
+      return portal.pose;
     }
   },
 }));
@@ -137,7 +140,7 @@ describe('the old screens are out of reach of words on a photo whose stars did n
     ['take me into space', `Select ${NAME}`],
     [`another viewpoint of ${NAME}`, null],
   ];
-  for (const [words, first] of PHRASES) {
+  for (const [words, first] of PHRASES.slice(3)) {
     it(`"${words}"${first ? ` after "${first}"` : ''}: the refusal where answers show, the reveal stays, no old screen`, async () => {
       await openUpload();
       await waitUntil(() => expect(q('[data-testid="reveal-status"]')).not.toBeNull());
@@ -154,4 +157,65 @@ describe('the old screens are out of reach of words on a photo whose stars did n
       for (const old of OLD_SCREENS) expect(q(old), old).toBeNull();
     });
   }
+
+  // predicted-flight-words-one (UIUX's line, RULED 07:32): the photo has a time and a place and the star is in its
+  // predicted sky with a catalogue distance, so the three flight phrases open the predicted sky as Show predicted sky does
+  // and, once the sky gives its view, fly from it as Go there on that sky does; never an old screen, no refusal
+  for (const [words, first] of PHRASES.slice(0, 3)) {
+    it(`"${words}"${first ? ` after "${first}"` : ''}: the predicted sky opens and the flight leaves from it, no old screen`, async () => {
+      // the browser draws the real sky (WebGL 2), as Chrome and Safari do; the portal looks where the predicted sky opens
+      (window as unknown as Record<string, unknown>).WebGL2RenderingContext = class {};
+      portal.pose = { cameraWorldQuaternion: [0, 0, 0, 1], icrsWorldQuaternion: [0, 0, 0, 1], fovDeg: 60, aspect: 1.6 };
+      try {
+        await openUpload();
+        await waitUntil(() => expect(q('[data-testid="reveal-status"]')).not.toBeNull());
+        if (first) await typeAndSend(first);
+        await typeAndSend(words);
+        await waitUntil(() => expect(q('[data-testid="flight-stars"]') ?? OLD_SCREENS.map(q).find(Boolean) ?? null).not.toBeNull());
+        for (const old of OLD_SCREENS) expect(q(old), `${old} mounted after "${words}"`).toBeNull();
+        expect(q('[data-testid="flight-stars"]')).not.toBeNull();
+        expect(q('[data-testid="reveal-answer"]')).toBeNull();
+        // it left from the predicted sky: Back to Moment returns there, as it does after Go there on that sky
+        let back: HTMLButtonElement | undefined;
+        await waitUntil(() => {
+          back = [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Back to Moment' && !b.closest('[inert], .is-leaving'));
+          expect(back).toBeDefined();
+        });
+        await act(async () => back!.click());
+        await waitUntil(() => expect(q('[data-testid="predicted-sky"]')).not.toBeNull());
+        for (const old of OLD_SCREENS) expect(q(old), `${old} mounted on the way back`).toBeNull();
+      } finally {
+        delete (window as unknown as Record<string, unknown>).WebGL2RenderingContext;
+        portal.pose = null;
+      }
+    });
+  }
+
+  it('a flight the rule refuses for its own reason (Saturn, beyond the flight) keeps the reveal and the rule\'s own sentence: no predicted sky, no old screen', async () => {
+    portal.pose = { cameraWorldQuaternion: [0, 0, 0, 1], icrsWorldQuaternion: [0, 0, 0, 1], fovDeg: 60, aspect: 1.6 };
+    try {
+      await openUpload();
+      await waitUntil(() => expect(q('[data-testid="reveal-status"]')).not.toBeNull());
+      await typeAndSend('take me to Saturn');
+      await waitUntil(() => expect(q('[data-testid="reveal-answer"]') ?? q('[data-testid="predicted-sky"]') ?? OLD_SCREENS.map(q).find(Boolean) ?? null).not.toBeNull());
+      for (const old of OLD_SCREENS) expect(q(old), old).toBeNull();
+      expect(q('[data-testid="predicted-sky"]')).toBeNull();
+      expect(q('[data-testid="reveal-status"]')).not.toBeNull();
+      const said = q('.reveal-answer__s')!.textContent!;
+      expect(said.length).toBeGreaterThan(0);
+      expect(said).not.toBe(NOT_WORKED_OUT);
+    } finally {
+      portal.pose = null;
+    }
+  });
+
+  it('with no view from the portal, the predicted sky opens and stays: no flight, no old screen', async () => {
+    await openUpload();
+    await waitUntil(() => expect(q('[data-testid="reveal-status"]')).not.toBeNull());
+    await typeAndSend(`take me to ${NAME}`);
+    await waitUntil(() => expect(q('[data-testid="predicted-sky"]') ?? OLD_SCREENS.map(q).find(Boolean) ?? null).not.toBeNull());
+    for (const old of OLD_SCREENS) expect(q(old), old).toBeNull();
+    expect(q('[data-testid="predicted-sky"]')).not.toBeNull();
+    expect(q('[data-testid="flight-stars"]')).toBeNull();
+  });
 });
