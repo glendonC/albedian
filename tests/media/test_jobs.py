@@ -1009,9 +1009,10 @@ def under_black_clip(path: Path, count: int = 12, size: int = 128) -> None:
     lossless_clip(path, frames, width=size, height=size)
 
 
-def clip_in_child(tmp_path: Path, make, name: str, workers: Optional[int] = 1) -> tuple[dict, Path, Path]:
-    """A clip made by `make` restored as the job's child restores it with `workers` (None: the pool it asks for): its
-    result, its upload's folder and the store's root."""
+def clip_in_child(tmp_path: Path, make, name: str, workers: Optional[int] = 1,
+                  request: Optional[dict] = None) -> tuple[dict, Path, Path]:
+    """A clip made by `make` restored as the job's child restores it with `workers` (None: the pool it asks for) on
+    `request` (a plain restoration where None): its result, its upload's folder and the store's root."""
     root = tmp_path / f"store-{name}"
     source = tmp_path / f"{name}.mov"
     make(source)
@@ -1024,8 +1025,9 @@ def clip_in_child(tmp_path: Path, make, name: str, workers: Optional[int] = 1) -
     partials = [str(root / ".partial" / f"{JOB_ID}-clip_encoded.mov.part"), str(root / ".partial" / f"{JOB_ID}-variant.mov.part")]
     probe = clip_io.probe_clip(original)
     facts = {"mimeType": "video/quicktime", "durationMs": probe.frame_count * 1000.0 / 30, "audioStreams": []}
-    out = media_jobs.clip_restoration_in_child(str(root), str(folder), str(original), sha, JOB_ID, {"kind": "restoration"},
-                                               None, facts, partials, no_progress, workers=workers)
+    out = media_jobs.clip_restoration_in_child(str(root), str(folder), str(original), sha, JOB_ID,
+                                               request or {"kind": "restoration"}, None, facts, partials, no_progress,
+                                               workers=workers)
     return out, folder, root
 
 
@@ -1154,12 +1156,9 @@ def test_a_clips_stored_peak_memory_counts_the_measures_own_process(tmp_path, mo
     assert kept["measured"]["peakMemoryBytes"] >= 1 << 51
 
 
-def test_a_clip_measured_in_a_process_of_its_own_records_what_the_measure_gives_in_this_one(tmp_path) -> None:
-    # clip-measure-memory-one: the measure's table, lift and noise left, as the attempt records them, are the ones
-    # the same frames give measured here, so moving it changes no stored value
-    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "same")
-    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
-    original = folder / "original.mov"
+def measured_here(original: Path, exposure_ev: Optional[float]) -> clip_frames.ClipSettings:
+    """A stored clip's measure taken in this process, on the frames and star fields the job measures, at
+    `exposure_ev`."""
     probe = clip_io.probe_clip(original)
     clip = clip_frames.clip_colour(probe.video)
     wanted = clip_frames.sample_indices(probe.frame_count)
@@ -1168,11 +1167,32 @@ def test_a_clip_measured_in_a_process_of_its_own_records_what_the_measure_gives_
     found = clip_frames.clip_bars(clip, sampled)
     fields = [field for planes in sampled
               for field in clip_frames.measure_stars(clip, found, frame_pool.Run(0, 0, 1, (planes,)))]
-    here = clip_frames.measure_clip(clip, sampled, None, fields)
+    return clip_frames.measure_clip(clip, sampled, exposure_ev, fields)
+
+
+def test_a_clip_measured_in_a_process_of_its_own_records_what_the_measure_gives_in_this_one(tmp_path) -> None:
+    # clip-measure-memory-one: the measure's table, lift and noise left, as the attempt records them, are the ones
+    # the same frames give measured here, so moving it changes no stored value
+    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "same")
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    here = measured_here(folder / "original.mov", None)
     assert here.measurement.reason is None
     assert kept["measured"]["noise"] == json.loads(json.dumps(here.measurement.table()))
     assert kept["measured"]["lift"] == json.loads(json.dumps(here.lift.record()))
     assert kept["measured"]["fineNoiseLeft"] == here.fine_noise_left
+
+
+def test_a_clips_requested_exposure_reaches_its_measure_in_the_measures_own_process(tmp_path) -> None:
+    # clip-exposure-measure-one (AUDIT's N3 on clip-measure-memory-one): the exposure a clip's restoration asks for
+    # crosses into the measure's process, so the attempt's lift is the one the same frames give measured here with it
+    request = {"kind": "restoration", "exposureEv": 1.5}
+    out, folder, _root = clip_in_child(tmp_path, under_black_clip, "exposed", request=request)
+    assert out["status"] in ("ready", "rejected"), out
+    kept = json.loads((folder / "attempts" / f"{out['attemptId']}.json").read_text())
+    asked, plain = (measured_here(folder / "original.mov", ev) for ev in (1.5, None))
+    # The exposure moves this clip's lift, so a measure that dropped it would record another
+    assert asked.lift.record() != plain.lift.record()
+    assert kept["measured"]["lift"] == json.loads(json.dumps(asked.lift.record()))
 
 
 def test_a_clips_pool_is_the_one_its_frame_size_allows_on_this_machine(tmp_path, monkeypatch) -> None:
