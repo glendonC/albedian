@@ -14,11 +14,25 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "prepare_api.py"
 
 
-def test_the_script_imports_the_service_from_any_folder_and_says_nothing(tmp_path: Path) -> None:
+BEFORE = "Preparing the service's Python once; on a fresh install this takes about half a minute."
+AFTER = "Prepared. pnpm field now starts without this wait."
+
+
+def test_the_script_imports_the_service_from_any_folder_and_says_what_it_does(tmp_path: Path) -> None:
     # A generous bound: on a fresh environment the import itself is the slow part this script exists for
     done = subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp_path, capture_output=True, text=True, timeout=600)
-    assert (done.returncode, done.stdout, done.stderr) == (0, "", ""), done
+    assert (done.returncode, done.stdout, done.stderr) == (0, f"{BEFORE}\n{AFTER}\n", ""), done
     assert list(tmp_path.iterdir()) == []
+
+
+def test_the_script_says_its_first_line_before_the_wait_and_its_last_after_it() -> None:
+    # The judges' path, 30 Nov: 25.5 s on a fresh clone with no word on screen, which reads as a hang. The first line
+    # is printed, flushed, before the import that is the wait, and the second after it
+    body = SCRIPT.read_text(encoding="utf-8").split('"""')[-1]
+    before = body.index(f'print("{BEFORE}", flush=True)')
+    wait = body.index("import services.api")
+    after = body.index(f'print("{AFTER}", flush=True)')
+    assert before < wait < after
 
 
 def test_the_script_imports_the_module_uvicorn_serves() -> None:
