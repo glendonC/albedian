@@ -735,7 +735,8 @@ export const FlightStarsLayer: React.FC<{
         // of the top is a hold within the drag
         orbitUp.current = orbitUpNext(orbitUp.current, rows.y, handover !== null, hand.dragHeld && !wasDragging);
         wasDragging = hand.dragHeld;
-        if (star && (drag.yawRadPerS !== 0 || drag.pitchRadPerS !== 0)) {
+        const dragRound = star !== null && (drag.yawRadPerS !== 0 || drag.pitchRadPerS !== 0);
+        if (star && dragRound) {
           const { yawRad, pitchRad } = orbitAngles(drag, dt, viewportWidthPx, viewportHeightPx);
           ({ positionPc: from, rows, chase: chaseFrom } = orbitStep({ positionPc: from, rows, chase: chaseFrom }, star.positionPc, orbitUp.current, yawRad, pitchRad));
         }
@@ -781,7 +782,8 @@ export const FlightStarsLayer: React.FC<{
         // floor-alive-one with UIUX's F4 (UIUX-flight-READY.md, ruled 19:25 and 19:37): the speed line tells the truth while
         // the camera goes round the star at the floor, so the frame's speed there is the whole way it flew, the orbit's with it
         // (and while the keys go round it there, floor-turn-key-one; and through the approach, approach-orbit-one)
-        const floorOrbited = (orbitRadPerS > 0 || keysRound) && dt > 0;
+        // drag-speed-line-one (SPATIAL's walk, break one): and while a drag goes round the star, as the keys do there
+        const floorOrbited = (orbitRadPerS > 0 || keysRound || dragRound) && dt > 0;
         const flownPcPerS = standing ? 0 : floorOrbited ? Math.hypot(next.positionPc[0] - prev.positionPc[0], next.positionPc[1] - prev.positionPc[1], next.positionPc[2] - prev.positionPc[2]) / dt : next.speedPcPerS;
         if (dt > 0) standing = false;
         const moved: SteerNow = { positionPc: next.positionPc, rows: next.rows, speedPcPerS: flownPcPerS, chase };
