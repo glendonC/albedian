@@ -1103,8 +1103,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   }, [picked]);
   const cardStar = picked ?? heldStar;
   // Go there Phase A starts the card leaving at once, and at phone width the opaque sheet stays out over Real sky and its fade
+  // card-stays-back-phone-one: for as long as Real sky's layer stands, whatever it reports drawn. Back to Moment from the
+  // floor mounts the layer afresh to fade, and its drawn report went no, then yes as its stars drew, so the card came
+  // in, began to leave and was taken back at full in one frame (MOTION's probe of the phone's return)
   const card = useLeaving(
-    !answer && !there && phase !== 'phase_a_photo_to_sky' && !(phone && (realSky || skyLeaving)) && picked !== null,
+    !answer && !there && phase !== 'phase_a_photo_to_sky' && !(phone && (realSky || skyLayerOn)) && picked !== null,
     cardLeaveMs,
   );
   const leaderMark = !phone && !bareFrame && !earthOnly && picked ? (drawnMarks.find((mark) => mark.picked) ?? null) : null;
