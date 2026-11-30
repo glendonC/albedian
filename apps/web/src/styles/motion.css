@@ -716,6 +716,20 @@
   animation: look-mo-words-in var(--look-mo-dur-words-in) var(--look-mo-ease-std) var(--ask-bar-rest) both;
 }
 
+/* askbar-scrim-leaves-one (LEAD ANSWER 30 Nov 06:49; SPATIAL's walk point 7, MOTION's walk): at Back to Moment the bar's
+   fade leaves with its words, on Back to Moment's own words out (fade-with-words-one), rather than standing as a dark box
+   over the returning sky until the photo is back */
+.ask-bar.is-leaving:has(> .look-main)::before {
+  animation: look-mo-words-out var(--look-mo-dur-words-out) var(--look-mo-ease-std) both;
+}
+
+/* ...and stays out while Real sky stands unshown: after the restore, while it leaves for the photo (Back to Moment gone,
+   the status still Real sky's), where it came back at full for 0.1 s; and so before Real sky first draws, where it was a
+   dark box over the photo */
+:root:has(.real-sky:not(.is-shown)) .ask-bar:not(.is-phone):not(:has(> .look-main))::before {
+  opacity: 0;
+}
+
 .predsky ~ .ask-bar:has(> .look-main)::before {
   animation-delay: var(--look-mo-delay-words-in);
 }
