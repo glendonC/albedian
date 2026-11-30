@@ -315,8 +315,10 @@ struct AimScreen: View {
                                 .atTop(Arrive.photoTop)
                                 .opacity(AimExit.opacity(.rings, hidden: hidden))
                             // The tag stands from the rings' first frame however they come: the sky can arrive while the
-                            // view is coming back on its stage's animation, which would otherwise fade the tag in with them
-                            if !placed.isEmpty {
+                            // view is coming back on its stage's animation, which would otherwise fade the tag in with them.
+                            // coach-predicted-tag-m: it stands too while a Moon or Sun line, a predicted figure, is on screen,
+                            // and until such a line has left (version two)
+                            if model.predictedTagShows(marksPlaced: !placed.isEmpty, reduceMotion: reduceMotion) {
                                 EvidenceTag(evidence: .predicted).frame(height: 44).atTop(Arrive.topControls)
                                     .opacity(AimExit.opacity(.tag, hidden: hidden))
                                     .transition(.identity)

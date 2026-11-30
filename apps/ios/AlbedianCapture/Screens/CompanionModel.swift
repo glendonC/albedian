@@ -674,6 +674,15 @@ final class CompanionModel {
     private(set) var standInCoach: Set<String> = []
     #endif
 
+    /// coach-predicted-tag-m version two: whether the aim screen's Predicted tag stands this frame, a leaving Moon or Sun
+    /// line held to its last frame (`PredictedTagHold`); asked from the screen's frames, so the hold is not observed.
+    @ObservationIgnored private var tagHold = PredictedTagHold()
+
+    func predictedTagShows(marksPlaced: Bool, reduceMotion: Bool) -> Bool {
+        tagHold.shows(marksPlaced: marksPlaced, lines: coachLines(), nowSec: ProcessInfo.processInfo.systemUptime,
+                      leaveSec: PredictedTagHold.leaveSec(reduceMotion: reduceMotion))
+    }
+
     /// The capture coach's lines now (D29): the compass while iOS's request stands (until a heading within the record's
     /// limit arrives after it), the Moon from the sky context, and steadiness from the last half second of motion.
     func coachLines() -> [CoachLine] {

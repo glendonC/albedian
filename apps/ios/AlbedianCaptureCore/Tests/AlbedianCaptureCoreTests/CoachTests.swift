@@ -226,4 +226,117 @@ final class CoachTests: XCTestCase {
         edge.add(sec: 0.1, smearPx: .infinity)
         XCTAssertFalse(edge.moving(at: 0.1))
     }
+
+    /// coach-predicted-tag-m (AUDIT-C's evidence sweep on c875489c2, miss two; the lead, 30 Nov 04:32): the Moon's and
+    /// the Sun's lines are the laptop's predicted sky context, so the aim screen's Predicted tag stands whenever one is on
+    /// screen, marks placed or not; the compass and steadiness lines are the phone's own and bring no tag.
+    func testTheMoonAndSunLinesArePredictedAndTheCompassAndSteadinessLinesAreNot() throws {
+        let moonWords = try XCTUnwrap(Coach.moonWords(try sky(moonAlt: 24.1, veil: 1.35, lit: 0.7)))
+        let sunWords = try XCTUnwrap(Coach.sunWords(try sky(sunAlt: -11.175)))
+        XCTAssertEqual(CoachLine.moon(moonWords).evidence, .predicted)
+        XCTAssertEqual(CoachLine.moon("The Moon is down.").evidence, .predicted)
+        XCTAssertEqual(CoachLine.moon("The Moon is up but adds no light to the sky.").evidence, .predicted)
+        XCTAssertEqual(CoachLine.sun(sunWords).evidence, .predicted)
+        XCTAssertNil(CoachLine.compass.evidence)
+        XCTAssertNil(CoachLine.steadiness.evidence)
+    }
+
+    func testThePredictedTagStandsWithAMoonOrSunLineEvenWithNoMarkPlaced() throws {
+        let moon = CoachLine.moon(try XCTUnwrap(Coach.moonWords(try sky(moonAlt: 24.1, veil: 1.35, lit: 0.7))))
+        let sun = CoachLine.sun(try XCTUnwrap(Coach.sunWords(try sky(sunAlt: -11.175))))
+        // Pointed where no mark falls: the predicted line alone brings the tag
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: false, lines: [moon]))
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: false, lines: [sun]))
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: false, lines: [.compass, moon]))
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: false, lines: [sun, .steadiness]))
+        // Marks placed: the tag as before, with or without lines
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: true, lines: []))
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: true, lines: [.steadiness]))
+        XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: true, lines: [moon]))
+        // Neither a mark nor a predicted line: no tag
+        XCTAssertFalse(Coach.showsPredictedTag(marksPlaced: false, lines: []))
+        XCTAssertFalse(Coach.showsPredictedTag(marksPlaced: false, lines: [.compass]))
+        XCTAssertFalse(Coach.showsPredictedTag(marksPlaced: false, lines: [.steadiness]))
+        XCTAssertFalse(Coach.showsPredictedTag(marksPlaced: false, lines: [.compass, .steadiness]))
+        // Every line Coach.lines makes from a sky context brings the tag, whatever else shows
+        let night = try sky(sunAlt: -47.7), twilight = try sky(sunAlt: -11.175)
+        for conditions in [night, twilight] {
+            for compass in [false, true] {
+                for moving in [false, true] {
+                    let lines = Coach.lines(compassAsked: compass, conditions: conditions, moving: moving)
+                    XCTAssertTrue(Coach.showsPredictedTag(marksPlaced: false, lines: lines), "\(lines)")
+                }
+            }
+        }
+    }
+
+    /// The aim screen asks the model once a frame for its one Predicted tag, drawn as before; the model asks the hold
+    /// below with the coach lines it draws: the placed marks alone no longer decide it.
+    func testTheAimScreensTagFollowsThatRule() throws {
+        let app = repositoryRoot.appendingPathComponent("apps/ios/AlbedianCapture/Screens")
+        func flat(_ file: String) throws -> String {
+            try SourceReader.split(String(contentsOf: app.appendingPathComponent(file), encoding: .utf8), .swift).code.filter { !$0.isWhitespace }
+        }
+        let screens = try flat("CompanionScreens.swift")
+        XCTAssertTrue(screens.contains("ifmodel.predictedTagShows(marksPlaced:!placed.isEmpty,reduceMotion:reduceMotion){"
+            + "EvidenceTag(evidence:.predicted).frame(height:44).atTop(Arrive.topControls)"
+            + ".opacity(AimExit.opacity(.tag,hidden:hidden)).transition(.identity)}"), "the tag as drawn today, under the hold")
+        XCTAssertFalse(screens.contains("if!placed.isEmpty{EvidenceTag("), "the marks alone no longer decide the tag")
+        XCTAssertEqual(screens.components(separatedBy: "EvidenceTag(evidence:.predicted)").count - 1, 1, "one Predicted tag")
+        let model = try flat("CompanionModel.swift")
+        XCTAssertTrue(model.contains("@ObservationIgnoredprivatevartagHold=PredictedTagHold()"), "the hold's frames never redraw the screen")
+        XCTAssertTrue(model.contains("funcpredictedTagShows(marksPlaced:Bool,reduceMotion:Bool)->Bool{"
+            + "tagHold.shows(marksPlaced:marksPlaced,lines:coachLines(),nowSec:ProcessInfo.processInfo.systemUptime,"
+            + "leaveSec:PredictedTagHold.leaveSec(reduceMotion:reduceMotion))}"), "the lines the screen draws, on a clock that only goes forward")
+    }
+
+    /// coach-predicted-tag-m version two (AUDIT-C's verdict, the lead 06:08): with no mark placed, when the Moon's or the
+    /// Sun's line goes it leaves on its own words-out (0.1 s; Reduce Motion's dissolve, 0.27 s), and the tag stays until
+    /// that line has left, never a frame of the figure with no tag; asked again after a pause, nothing is leaving.
+    func testTheTagStaysUntilALeavingPredictedLineHasLeft() throws {
+        let moon = CoachLine.moon(try XCTUnwrap(Coach.moonWords(try sky(moonAlt: 24.1, veil: 1.35, lit: 0.7))))
+        let sun = CoachLine.sun(try XCTUnwrap(Coach.sunWords(try sky(sunAlt: -11.175))))
+        XCTAssertEqual(PredictedTagHold.leaveSec(reduceMotion: false), MotionStyle.wordsOut.delaySeconds + MotionStyle.wordsOut.seconds)
+        XCTAssertEqual(PredictedTagHold.leaveSec(reduceMotion: false), 0.1, accuracy: 1e-12)
+        XCTAssertEqual(PredictedTagHold.leaveSec(reduceMotion: true), MotionStyle.reduceMotionSeconds)
+        let frame = 1.0 / 60
+        for reduce in [false, true] {
+            let leave = PredictedTagHold.leaveSec(reduceMotion: reduce)
+            var hold = PredictedTagHold()
+            // The Moon's line drawn for a second, frame by frame: the tag stands
+            for n in 0...60 { XCTAssertTrue(hold.shows(marksPlaced: false, lines: [moon], nowSec: 10 + Double(n) * frame, leaveSec: leave)) }
+            // The sky context goes: the line leaves from the next frame on, and the tag stands through its leave
+            let gone = 10 + 61 * frame
+            XCTAssertTrue(hold.shows(marksPlaced: false, lines: [], nowSec: gone, leaveSec: leave), "the line's first leaving frame")
+            var t = gone + frame
+            while t <= gone + leave - 1e-9 {
+                XCTAssertTrue(hold.shows(marksPlaced: false, lines: [], nowSec: t, leaveSec: leave), "still leaving at \(t - gone) s")
+                t += frame
+            }
+            XCTAssertTrue(hold.shows(marksPlaced: false, lines: [], nowSec: gone + leave - 1e-6, leaveSec: leave), "its last frame")
+            XCTAssertFalse(hold.shows(marksPlaced: false, lines: [], nowSec: gone + leave + frame, leaveSec: leave), "gone, the tag with it")
+            XCTAssertFalse(hold.shows(marksPlaced: false, lines: [.steadiness], nowSec: gone + leave + 2 * frame, leaveSec: leave))
+            // A line of the phone's own left beside it brings no hold of its own
+            var mixed = PredictedTagHold()
+            XCTAssertTrue(mixed.shows(marksPlaced: false, lines: [sun, .steadiness], nowSec: 0, leaveSec: leave))
+            XCTAssertTrue(mixed.shows(marksPlaced: false, lines: [.steadiness], nowSec: frame, leaveSec: leave), "the Sun leaving")
+            XCTAssertFalse(mixed.shows(marksPlaced: false, lines: [.steadiness], nowSec: frame + leave + frame, leaveSec: leave))
+            // Marks placed: the tag stands as before, leaving line or not
+            XCTAssertTrue(mixed.shows(marksPlaced: true, lines: [], nowSec: 5, leaveSec: leave))
+        }
+        // The Moon's line replaced by the Sun's: a predicted line stands all along
+        var swap = PredictedTagHold()
+        XCTAssertTrue(swap.shows(marksPlaced: false, lines: [moon], nowSec: 0, leaveSec: 0.1))
+        XCTAssertTrue(swap.shows(marksPlaced: false, lines: [sun], nowSec: frame, leaveSec: 0.1))
+        XCTAssertTrue(swap.shows(marksPlaced: false, lines: [sun], nowSec: 1, leaveSec: 0.1))
+        // Asked again after a pause (the screen gone and back, the app away): nothing was seen leaving, so no tag
+        var paused = PredictedTagHold()
+        XCTAssertTrue(paused.shows(marksPlaced: false, lines: [moon], nowSec: 0, leaveSec: 0.27))
+        XCTAssertFalse(paused.shows(marksPlaced: false, lines: [], nowSec: 30, leaveSec: 0.27), "no line left on screen")
+        XCTAssertFalse(paused.shows(marksPlaced: false, lines: [], nowSec: 30 + frame, leaveSec: 0.27))
+        // Never a line: never a tag without marks
+        var never = PredictedTagHold()
+        XCTAssertFalse(never.shows(marksPlaced: false, lines: [], nowSec: 0, leaveSec: 0.1))
+        XCTAssertFalse(never.shows(marksPlaced: false, lines: [.compass], nowSec: frame, leaveSec: 0.1))
+    }
 }

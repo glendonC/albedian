@@ -22,6 +22,15 @@ public enum CoachLine: Equatable, Sendable {
         }
     }
 
+    /// coach-predicted-tag-m: the line's evidence class. The Moon's and the Sun's lines are the laptop's predicted sky
+    /// context (`SkyConditions.evidence`); the compass and steadiness lines are the phone's own and carry none.
+    public var evidence: EvidenceClass? {
+        switch self {
+        case .moon, .sun: .predicted
+        case .compass, .steadiness: nil
+        }
+    }
+
     /// Phosphor's icon for the line (moon, sun-horizon, hand, compass).
     public var icon: String {
         switch self {
@@ -36,6 +45,12 @@ public enum CoachLine: Equatable, Sendable {
 public enum Coach {
     /// At most this many lines at once.
     public static let maxLines = 2
+
+    /// coach-predicted-tag-m (AUDIT-C's evidence sweep on c875489c2, miss two; the lead, 30 Nov 04:32): the aim screen's
+    /// Predicted tag stands while marks are placed, and whenever a predicted line is on screen with none placed.
+    public static func showsPredictedTag(marksPlaced: Bool, lines: [CoachLine]) -> Bool {
+        marksPlaced || lines.contains { $0.evidence == .predicted }
+    }
 
     /// The Moon's line, or none without a sky context: up and adding light, up with none, or down.
     public static func moonWords(_ conditions: SkyConditions?) -> String? {
@@ -68,6 +83,42 @@ public enum Coach {
         }
         if moving && !compassAsked { out.append(.steadiness) }
         return Array(out.prefix(maxLines))
+    }
+}
+
+/// coach-predicted-tag-m version two (AUDIT-C's verdict, the lead 30 Nov 06:08): a Moon or Sun line that goes leaves on
+/// its own words-out, and the aim screen's Predicted tag stays until it has left, so the figure is never drawn without
+/// its tag (the tag rule, RULE 17:38 of 19 Nov: fully visible from the layer's first frame until its last). Asked once a
+/// frame: the tag stands as `Coach.showsPredictedTag` says, and for `leaveSec` after the frame a predicted line was
+/// first missing. Asked again after a pause (the screen gone and back, the app away), nothing was seen leaving.
+public struct PredictedTagHold: Sendable {
+    /// Two asks further apart than this are not one drawn stretch of the screen.
+    public static let drawnGapSec = 0.25
+    private var lineShown = false
+    private var lineLeftAtSec: Double?
+    private var lastAskedSec: Double?
+
+    public init() {}
+
+    /// Whether the tag stands at `nowSec`, on a clock in seconds that only goes forward.
+    public mutating func shows(marksPlaced: Bool, lines: [CoachLine], nowSec: Double, leaveSec: Double) -> Bool {
+        defer { lastAskedSec = nowSec }
+        if Coach.showsPredictedTag(marksPlaced: false, lines: lines) {
+            lineShown = true
+            lineLeftAtSec = nil
+            return true
+        }
+        if lineShown {
+            lineShown = false
+            if let last = lastAskedSec, nowSec - last <= Self.drawnGapSec { lineLeftAtSec = nowSec }
+        }
+        let leaving = lineLeftAtSec.map { nowSec - $0 <= leaveSec } ?? false
+        return marksPlaced || leaving
+    }
+
+    /// How long a coach line takes to leave (`AnyTransition.words`): MOTION's words-out, or Reduce Motion's dissolve.
+    public static func leaveSec(reduceMotion: Bool) -> Double {
+        reduceMotion ? MotionStyle.reduceMotionSeconds : MotionStyle.wordsOut.delaySeconds + MotionStyle.wordsOut.seconds
     }
 }
 

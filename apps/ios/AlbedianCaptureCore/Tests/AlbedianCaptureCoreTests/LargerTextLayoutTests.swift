@@ -169,9 +169,11 @@ final class LargerTextLayoutTests: XCTestCase {
         XCTAssertTrue(aim.contains("PlacedSkyOverlay(placed:placed,width:width,height:width*4/3).atTop(Arrive.photoTop)"),
                       "the rings drawn in the frame's width")
         XCTAssertFalse(aim.contains("width:Double(geometry.size.width)"), "nothing placed or drawn at the screen's width")
-        // AUDIT-C's T4: the Predicted tag stands with the rings' first one, a single ring included (the tag rule)
-        XCTAssertTrue(aim.contains("if!placed.isEmpty{EvidenceTag(evidence:.predicted).frame(height:44).atTop(Arrive.topControls)"),
-                      "the tag with any ring drawn")
+        // AUDIT-C's T4: the Predicted tag stands with the rings' first one, a single ring included (the tag rule), and
+        // with a Moon or Sun coach line when no ring is drawn (coach-predicted-tag-m; the rule's cases in CoachTests)
+        XCTAssertTrue(aim.contains("ifmodel.predictedTagShows(marksPlaced:!placed.isEmpty,reduceMotion:reduceMotion)"
+                                   + "{EvidenceTag(evidence:.predicted).frame(height:44).atTop(Arrive.topControls)"),
+                      "the tag with any ring drawn, or a predicted coach line")
     }
 
     /// largertext-m2, Result: the Observed and Predicted counts stay side by side, 16 pt apart, while both fit whole on
