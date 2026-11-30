@@ -890,7 +890,7 @@ def test_the_consensus_pairs_stars_closer_than_18_px(monkeypatch: pytest.MonkeyP
             by_radius[radius] = _outcome(lambda: solve_and_verify_field(list(detections), 1600, 1200, **kwargs))
     # The field's solution differs at 17, 18 and 19 px, so it pins the radius
     assert len(set(by_radius.values())) == 3
-    assert "no consistent WCS" in by_radius[17.0]
+    assert "No possible match held up." in by_radius[17.0]
     assert fast == by_radius[18.0]
 
 

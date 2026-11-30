@@ -140,7 +140,7 @@ def test_no_solution_or_route_description_says_quad() -> None:
         for k in range(8)
     ]
     no_match = solve_and_verify_field(clustered, 960, 540, **_sources(np.array([(d.x_px, d.y_px) for d in clustered])), **MOMENT)
-    assert no_match.warnings == ["Triangle pattern matching found no consistent WCS solution."]
+    assert no_match.warnings == ["No possible match held up."]
     texts = json.dumps([calibrated.to_contract_dict(), unmatched.to_contract_dict(), no_match.to_contract_dict()])
     texts += json.dumps(TestClient(app).get("/openapi.json").json())
     assert "quad" not in texts.lower()

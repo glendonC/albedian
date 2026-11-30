@@ -51,7 +51,7 @@ def test_solver_default_pinned_catalog_matches_stay_byte_identical() -> None:
             f"{st.bayer_designation} · {st.median_pc:.1f} pc [{st.lower_pc:.1f} to {st.upper_pc:.1f} pc]"
         )
         expected_lims = (
-            f"Distance is {st.distance_source}, not measured from this image.",
+            f"Distance is {st.distance_source}; not measured from this photo.",
             *((NAMING_FIT_STAR_NOTE,) if not finding.verified_by_holdout else ()),
         )
         assert finding.limitations == expected_lims

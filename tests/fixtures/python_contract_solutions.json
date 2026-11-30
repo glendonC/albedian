@@ -110,7 +110,7 @@
       }
     ],
     "warnings": [
-      "Insufficient point sources (4 detected) for independent WCS calibration."
+      "Too few points of light to match to stars."
     ]
   },
   "plate_wcs_failed_verification": {
@@ -277,9 +277,9 @@
           "catalogReferenceId": "star-betelgeuse",
           "angularResidualArcsec": 29.15966773500778,
           "pixelResidualPx": 0.13083051999639556,
-          "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo."
           ],
           "verifiedByIndependentHoldout": true
         },
@@ -352,10 +352,10 @@
           "catalogReferenceId": "star-rigel",
           "angularResidualArcsec": 13.050116735294871,
           "pixelResidualPx": 0.05855188659926055,
-          "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-            "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+            "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
           ],
           "verifiedByIndependentHoldout": false
         },
@@ -428,10 +428,10 @@
           "catalogReferenceId": "star-aldebaran",
           "angularResidualArcsec": 5.469360985633938,
           "pixelResidualPx": 0.02453935169293505,
-          "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-            "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+            "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
           ],
           "verifiedByIndependentHoldout": false
         },
@@ -643,9 +643,9 @@
           "catalogReferenceId": "star-betelgeuse",
           "angularResidualArcsec": 29.15966773500778,
           "pixelResidualPx": 0.13083051999639556,
-          "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo."
           ],
           "verifiedByIndependentHoldout": true
         },
@@ -716,10 +716,10 @@
           "catalogReferenceId": "star-rigel",
           "angularResidualArcsec": 13.050116735294871,
           "pixelResidualPx": 0.05855188659926055,
-          "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-            "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+            "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
           ],
           "verifiedByIndependentHoldout": false
         },
@@ -790,10 +790,10 @@
           "catalogReferenceId": "star-aldebaran",
           "angularResidualArcsec": 5.469360985633938,
           "pixelResidualPx": 0.02453935169293505,
-          "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
-            "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-            "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+            "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+            "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
           ],
           "verifiedByIndependentHoldout": false
         },
@@ -1067,10 +1067,10 @@
           "sourceAssetSha256": "03dc20b3e95e8b266fbdb7544833c63ad5162ad05fe0e83c1d681d48fb86aa5b",
           "wcsSolutionId": "sol-horizon-beacon",
           "catalogReferenceId": "hip-92855",
-          "distanceUncertaintyNote": "Distance interval [68.4, 71.3] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [68.4, 71.3] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
             "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time and place; not measured in the recording.",
-            "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+            "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
             "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it.",
             "Placed in the frame only through the approximate pose lined up by taking the frame's bright spot to be the Moon and its skyline to be level ground, with the field of view fitted from them; not checked against stars."
           ],
@@ -1132,10 +1132,10 @@
           "sourceAssetSha256": "03dc20b3e95e8b266fbdb7544833c63ad5162ad05fe0e83c1d681d48fb86aa5b",
           "wcsSolutionId": "sol-horizon-beacon",
           "catalogReferenceId": "hip-89931",
-          "distanceUncertaintyNote": "Distance interval [104.6, 108.6] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [104.6, 108.6] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
             "Predicted from its Hipparcos 2007 catalog row (epoch J2016.0), moved by its proper motion to the date, for the recorded capture time and place; not measured in the recording.",
-            "Its brightness is the catalog's own Hipparcos Hp magnitude, not the usual V.",
+            "Its brightness is the catalog's own Hipparcos Hp measure, not the usual V magnitude.",
             "Placed in the sky for that moment and place, at sea level; near the horizon it sits a little low, since the air's bending of light is left out. Its stated uncertainty adds UT1 - UTC (up to 13.5 arcseconds), polar motion, its own parallax (left out of its place), the stored precision of its motion, and, for a row with no proper motion or radial velocity, the motion it may have, up to the fastest star in the tiles; the catalog's own position and motion errors are not in it.",
             "Placed in the frame only through the approximate pose lined up by taking the frame's bright spot to be the Moon and its skyline to be level ground, with the field of view fitted from them; not checked against stars."
           ],
@@ -1576,7 +1576,7 @@
           "sourceAssetSha256": "825dd3fc1750cd2567cad6f2b39fe7f1f52d1d89cebf5b16fcf53fda882f2c1b",
           "wcsSolutionId": "sol-pose-moon-level-head",
           "catalogReferenceId": "star-fomalhaut",
-          "distanceUncertaintyNote": "Distance interval [7.7, 7.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [7.7, 7.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
             "Predicted from its catalog position, carried to the date, for this synthetic fixture's time, place and lined-up pose; not measured in any pixel."
           ],
@@ -1639,7 +1639,7 @@
           "sourceAssetSha256": "825dd3fc1750cd2567cad6f2b39fe7f1f52d1d89cebf5b16fcf53fda882f2c1b",
           "wcsSolutionId": "sol-pose-moon-level-head",
           "catalogReferenceId": "star-dabih",
-          "distanceUncertaintyNote": "Distance interval [90.3, 112.5] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+          "distanceUncertaintyNote": "Distance interval [90.3, 112.5] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
           "limitations": [
             "Predicted from its catalog position, carried to the date, for this synthetic fixture's time, place and lined-up pose; not measured in any pixel."
           ],
@@ -1702,7 +1702,7 @@
           "sourceAssetSha256": "825dd3fc1750cd2567cad6f2b39fe7f1f52d1d89cebf5b16fcf53fda882f2c1b",
           "wcsSolutionId": "sol-pose-moon-level-head",
           "catalogReferenceId": "star-algedi",
-          "distanceUncertaintyNote": "Distance interval [33.2, 33.6] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+          "distanceUncertaintyNote": "Distance interval [33.2, 33.6] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
           "limitations": [
             "Predicted from its catalog position, carried to the date, for this synthetic fixture's time, place and lined-up pose; not measured in any pixel."
           ],
@@ -1764,7 +1764,7 @@
           "sourceAssetSha256": "825dd3fc1750cd2567cad6f2b39fe7f1f52d1d89cebf5b16fcf53fda882f2c1b",
           "wcsSolutionId": "sol-pose-moon-level-head",
           "catalogReferenceId": "star-nashira",
-          "distanceUncertaintyNote": "Distance interval [50.6, 54.1] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+          "distanceUncertaintyNote": "Distance interval [50.6, 54.1] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
           "limitations": [
             "Predicted from its catalog position, carried to the date, for this synthetic fixture's time, place and lined-up pose; not measured in any pixel."
           ],
@@ -1826,7 +1826,7 @@
           "sourceAssetSha256": "825dd3fc1750cd2567cad6f2b39fe7f1f52d1d89cebf5b16fcf53fda882f2c1b",
           "wcsSolutionId": "sol-pose-moon-level-head",
           "catalogReferenceId": "star-albali",
-          "distanceUncertaintyNote": "Distance interval [72.6, 76.3] pc: the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles",
+          "distanceUncertaintyNote": "Distance interval [72.6, 76.3] pc: Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with its likely range",
           "limitations": [
             "Predicted from its catalog position, carried to the date, for this synthetic fixture's time, place and lined-up pose; not measured in any pixel."
           ],

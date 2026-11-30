@@ -1819,8 +1819,9 @@ SOLVE_PRODUCER_FILES = (
 # Cluster, where OpenNGC's first name for it is French (`deep_sky_catalog.NOT_ENGLISH`, names-english-one);
 # 40, a still detected once: the phone solver searches the server's own detections on its scale
 # (`_on_phone_scale`) in place of detecting the luma over 255 again, so a still's observed points are the marks
-# its wait showed; a clip keeps its own (detect-once-2)
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 40, SOLVE_PRODUCER_FILES)
+# its wait showed; a clip keeps its own (detect-once-2); 41, both solvers say a search that kept no possible match and
+# a frame with too few points of light to try one in plain words, with no count of measured points (solver-words-plain-one)
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 41, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at

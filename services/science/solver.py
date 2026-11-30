@@ -793,6 +793,11 @@ def _build_unresolved_solution(
 GATE_REFUSED_WARNING = (
     "A possible match was found, but the stars held back to check it did not land where it put them, so it was not kept."
 )
+# In the design lane's words (UIUX-enginewords-READY.md section 1, ruled 2026-11-30 05:21; solver-words-plain-one):
+# a search whose best possible match, if any, held too few stars, and a frame with too few points of light to try a
+# match, with no count of measured points (star-count-web-one)
+NO_MATCH_WARNING = "No possible match held up."
+TOO_FEW_POINTS_WARNING = "Too few points of light to match to stars."
 
 
 def solve_and_verify_field(
@@ -845,7 +850,7 @@ def solve_and_verify_field(
         return _build_unresolved_solution(
             detections, solution_id, source_asset_id, source_sha256, frame_time_sec,
             obs_utc_iso, observer_lat, observer_lon,
-            f"Insufficient point sources ({len(detections)} detected) for independent WCS calibration.",
+            TOO_FEW_POINTS_WARNING,
             "Pixel position only: too few point sources for a verified WCS to place it on the sky.",
             triangle_solver_identity(catalog),
         )
@@ -924,7 +929,7 @@ def solve_and_verify_field(
         return _build_unresolved_solution(
             detections, solution_id, source_asset_id, source_sha256, frame_time_sec,
             obs_utc_iso, observer_lat, observer_lon,
-            "Triangle pattern matching found no consistent WCS solution.",
+            NO_MATCH_WARNING,
             "Pixel position only: no catalog pattern matched, so no WCS places it on the sky.",
             triangle_solver_identity(catalog),
         )
@@ -994,7 +999,7 @@ def solve_and_verify_field(
                 *([f"{st.median_pc:.1f} pc [{st.lower_pc:.1f} to {st.upper_pc:.1f} pc]"] if st.has_distance else []),
             ]
             distance_limitation = (
-                f"Distance is {st.distance_source}, not measured from this image."
+                f"Distance is {st.distance_source}; not measured from this photo."
                 if st.has_distance
                 else "Its catalog row gives no distance, so none is shown."
             )

@@ -125,15 +125,21 @@ class CatalogStar:
 
     @property
     def distance_source(self) -> str | None:
-        """Where the distance and its interval come from, in words; None for a star without a distance."""
+        """Where the distance and its interval come from, in words; None for a star without a distance. In the design
+        lane's words (UIUX-enginewords-READY.md section 5, ruled 2026-11-30 05:21; solver-words-plain-one, by the
+        lead's leave for this file): the interval is the inverse parallax's error range for Hipparcos, and the 16th to
+        84th percentiles ("its likely range") for Bailer-Jones et al. (2021), whose figures the record keeps."""
         if not self.has_distance:
             return None
         if self.distance_method == INVERSE_PARALLAX:
-            return "1000/parallax from Hipparcos 2007, with the interval from the parallax error"
+            return "from the star's Hipparcos 2007 parallax, with the range its error allows"
         if self.distance_method == BAILER_JONES_PHOTOGEOMETRIC:
-            return "the Bailer-Jones et al. (2021) photogeometric estimate from Gaia DR3, with its 16th to 84th percentiles"
+            return (
+                "Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, colour and brightness, with "
+                "its likely range"
+            )
         if self.distance_method == BAILER_JONES_GEOMETRIC:
-            return "the Bailer-Jones et al. (2021) geometric estimate from Gaia DR3, with its 16th to 84th percentiles"
+            return "Bailer-Jones et al.'s (2021) estimate from the star's Gaia DR3 parallax, with its likely range"
         raise ValueError(f"{self.common_name} has no known distance method: {self.distance_method!r}")
 
     def to_catalog_reference_dict(self) -> dict:

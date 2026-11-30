@@ -136,9 +136,10 @@ FULL_FRAME_DIAGONAL_MM = math.hypot(36.0, 24.0)
 
 
 def magnitude_band_words(band: str) -> str:
-    """A matched or predicted star's brightness caution, in the design lane's C24 words (.lead/uiux/
-    UIUX-starplacewords-READY.md, decided 2026-11-19): its magnitude is the catalog's own band, not Johnson V."""
-    return f"Its brightness is the catalog's own {band} magnitude, not the usual V."
+    """A matched or predicted star's brightness caution, in the design lane's words (C24, UIUX-starplacewords-READY.md,
+    decided 2026-11-19; worded again in UIUX-enginewords-READY.md section 5, ruled 2026-11-30 05:21): its magnitude is
+    the catalog's own band, not Johnson V."""
+    return f"Its brightness is the catalog's own {band} measure, not the usual V magnitude."
 
 
 def diagonal_fov_deg_from_35mm_equivalent(focal_35mm_mm: float) -> float:
@@ -371,6 +372,11 @@ GATE_REFUSED_WARNING = (
     "A possible match was found, but the stars held back to check it did not land where it put them, so it was not kept."
 )
 TOO_FEW_STARS_WARNING = "The first possible match held too few stars to be checked."
+# In the design lane's words (UIUX-enginewords-READY.md section 1, ruled 2026-11-30 05:21; solver-words-plain-one):
+# a search that kept no pose (none found, or every swept pose refused), and a frame with too few points of light to
+# try a match, with no count of measured points (star-count-web-one)
+NO_MATCH_WARNING = "No possible match held up."
+TOO_FEW_POINTS_WARNING = "Too few points of light to match to stars."
 
 
 @dataclass(frozen=True)
@@ -1098,18 +1104,18 @@ def naming_margin(is_hipparcos, bp_rp, *, as_named: bool) -> np.ndarray:
     return np.where(hip, NAMING_MARGIN_HP_MAG,
                     np.where(np.isfinite(c), NAMING_MARGIN_COLOUR_MAG + beyond, NAMING_MARGIN_NO_COLOUR_MAG))
 # What a named fit star says: its agreement with the solution is by construction, and what its name rests on [the
-# lead's ruling of 06:46 on solver-12a, point 1]
+# lead's ruling of 06:46 on solver-12a, point 1; in the design lane's words, UIUX-enginewords-READY.md section 5,
+# ruled 2026-11-30 05:21]
 NAMING_FIT_STAR_NOTE = (
-    "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its "
-    "name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light "
-    "lying near it, and on its catalog brightness giving the light measured."
+    "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three "
+    "things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its "
+    "catalog brightness agreeing with the light measured."
 )
 # What a named held-out star says when the reported solution was refined on it after the check (the phone solver's
-# final polish on the fit stars and up to 18 held-out inliers)
+# final polish on the fit stars and up to 18 held-out inliers), in the same section's words
 NAMING_REFINE_STAR_NOTE = (
-    "Its position was used to refine this solution after the held-out check, so the reported solution agrees with it "
-    "partly by construction; the check itself stands, as it measured this star before the refinement against a fit "
-    "it had no part in."
+    "This star was used to fine-tune the match after the check, so it lines up partly because of that. The check "
+    "still stands: it measured this star first, against a match made without it."
 )
 # The plate solver's warning counts the names it refused by clause, in this order
 NAMING_REFUSAL_COUNTS = (
@@ -3197,7 +3203,7 @@ def _solve_phone_photo_with(
             obs_utc_iso,
             observer_lat,
             observer_lon,
-            f"Insufficient point sources ({len(detections)} detected) for independent WCS calibration.",
+            TOO_FEW_POINTS_WARNING,
             "Pixel position only: too few point sources for a verified WCS to place it on the sky.",
             noise_warnings,
         )
@@ -3338,7 +3344,7 @@ def _solve_phone_photo_with(
             obs_utc_iso,
             observer_lat,
             observer_lon,
-            "Phone-photo pattern matching found no consistent WCS solution.",
+            NO_MATCH_WARNING,
             "Pixel position only: no catalog pattern matched, so no WCS places it on the sky.",
             noise_warnings,
         )
@@ -3446,7 +3452,7 @@ def _solve_phone_photo_with(
                     angular_residual_arcsec=ang_res_arcsec,
                     verified_by_holdout=not is_train,
                     limitations=(
-                        f"Distance is {st.distance_source}, not measured from this image.",
+                        f"Distance is {st.distance_source}; not measured from this photo.",
                         *(
                             (magnitude_band_words(st.magnitude_band),)
                             if st.magnitude_band is not None

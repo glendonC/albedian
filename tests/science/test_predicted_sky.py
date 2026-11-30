@@ -631,4 +631,4 @@ def test_a_predicted_star_s_place_and_brightness_cautions_are_c24_s() -> None:
     )
     lent = ps.LentMoment("record", "record", 8.0, "full")
     assert ps._star_position_limitation(lent) == ps._star_position_limitation(None) == ps.STAR_POSITION_LIMITATION
-    assert ps.magnitude_band_words("Gaia G") == "Its brightness is the catalog's own Gaia G magnitude, not the usual V."
+    assert ps.magnitude_band_words("Gaia G") == "Its brightness is the catalog's own Gaia G measure, not the usual V magnitude."

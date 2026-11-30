@@ -2912,9 +2912,9 @@
       "catalogReferenceId": "star-betelgeuse",
       "angularResidualArcsec": 29.15966773500778,
       "pixelResidualPx": 0.13083051999639556,
-      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo."
       ],
       "verifiedByIndependentHoldout": true
      },
@@ -2987,10 +2987,10 @@
       "catalogReferenceId": "star-rigel",
       "angularResidualArcsec": 13.050116735294871,
       "pixelResidualPx": 0.05855188659926055,
-      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -3063,10 +3063,10 @@
       "catalogReferenceId": "star-aldebaran",
       "angularResidualArcsec": 5.469360985633938,
       "pixelResidualPx": 0.02453935169293505,
-      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -5245,9 +5245,9 @@
       "catalogReferenceId": "star-betelgeuse",
       "angularResidualArcsec": 29.15966773500778,
       "pixelResidualPx": 0.13083051999639556,
-      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo."
       ],
       "verifiedByIndependentHoldout": true
      },
@@ -5320,10 +5320,10 @@
       "catalogReferenceId": "star-rigel",
       "angularResidualArcsec": 13.050116735294871,
       "pixelResidualPx": 0.05855188659926055,
-      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -5396,10 +5396,10 @@
       "catalogReferenceId": "star-aldebaran",
       "angularResidualArcsec": 5.469360985633938,
       "pixelResidualPx": 0.02453935169293505,
-      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -5753,9 +5753,9 @@
       "catalogReferenceId": "star-betelgeuse",
       "angularResidualArcsec": 29.15966773500778,
       "pixelResidualPx": 0.13083051999639556,
-      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [135.5, 174.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo."
       ],
       "verifiedByIndependentHoldout": true
      },
@@ -5828,10 +5828,10 @@
       "catalogReferenceId": "star-rigel",
       "angularResidualArcsec": 13.050116735294871,
       "pixelResidualPx": 0.05855188659926055,
-      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -5904,10 +5904,10 @@
       "catalogReferenceId": "star-aldebaran",
       "angularResidualArcsec": 5.469360985633938,
       "pixelResidualPx": 0.02453935169293505,
-      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+      "distanceUncertaintyNote": "Distance interval [20.1, 20.8] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
       "limitations": [
-       "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-       "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+       "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+       "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
       ],
       "verifiedByIndependentHoldout": false
      },
@@ -7364,10 +7364,10 @@
        "catalogReferenceId": "star-rigel",
        "angularResidualArcsec": 13.050116735294871,
        "pixelResidualPx": 0.05855188659926055,
-       "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+       "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
        "limitations": [
-        "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-        "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+        "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+        "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
        ],
        "verifiedByIndependentHoldout": false
       },
@@ -7460,10 +7460,10 @@
        "catalogReferenceId": "star-rigel",
        "angularResidualArcsec": 13.050116735294871,
        "pixelResidualPx": 0.05855188659926055,
-       "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+       "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
        "limitations": [
-        "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-        "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+        "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+        "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
        ],
        "verifiedByIndependentHoldout": false
       },
@@ -10611,10 +10611,10 @@
      "catalogReferenceId": "star-rigel",
      "angularResidualArcsec": 13.050116735294871,
      "pixelResidualPx": 0.05855188659926055,
-     "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error",
+     "distanceUncertaintyNote": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows",
      "limitations": [
-      "Distance is 1000/parallax from Hipparcos 2007, with the interval from the parallax error, not measured from this image.",
-      "Its position was one of those this solution was fitted on, so it agrees with the solution by construction; its name rests on the held-out check of the whole solution, on no other catalog star giving a tenth of its light lying near it, and on its catalog brightness giving the light measured."
+      "Distance is from the star's Hipparcos 2007 parallax, with the range its error allows; not measured from this photo.",
+      "This star was one of those the match was fitted to, so it lines up because it was used. Its name rests on three things: the check of the whole match, no other catalog star at least a tenth as bright lying near it, and its catalog brightness agreeing with the light measured."
      ],
      "verifiedByIndependentHoldout": false
     },
@@ -10895,7 +10895,7 @@
        "evidence",
        "distanceUncertaintyNote"
       ],
-      "value": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error"
+      "value": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows"
      }
     ]
    },
@@ -11072,7 +11072,7 @@
        "evidence",
        "distanceUncertaintyNote"
       ],
-      "value": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error"
+      "value": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows"
      }
     ]
    }
@@ -11260,7 +11260,7 @@
        "evidence",
        "distanceUncertaintyNote"
       ],
-      "value": "Distance interval [242.7, 290.7] pc: 1000/parallax from Hipparcos 2007, with the interval from the parallax error"
+      "value": "Distance interval [242.7, 290.7] pc: from the star's Hipparcos 2007 parallax, with the range its error allows"
      }
     ],
     "reason": "a observed finding holding evidence.distanceUncertaintyNote",
