@@ -137,6 +137,8 @@ describe("the predicted sky's words", () => {
       note: 'Drawn or computed by the app; not measured in the source recording. Not lined up with your photo.',
       milkyWay: "Milky Way: ESO/S. Brunier's photograph with its own stars removed, placed for your photo's time and place. Not light your camera recorded.",
       facts: ['2031-08-30 03:01 UTC', '30.00° N · 40.00° W', 'Hipparcos 2007 · Gaia DR3'],
+      // predicted-sky-faces-body-one: a night sample has no day or civil twilight sentence
+      phase: null,
     });
   });
 
@@ -191,14 +193,16 @@ describe('the predicted sky in the app (laptop)', () => {
     expect([...container.querySelectorAll('.ask-bar button')].some((b) => b.textContent === 'Back to Moment')).toBe(true);
   });
 
-  it("opens facing D24's start, 30 degrees up on the laptop and 26 on the phone (decided 13:23)", async () => {
+  it("opens facing D24's start with neither the Moon nor the Sun up, 30 degrees up on the laptop and 26 on the phone (decided 13:23)", async () => {
     const { startPose } = await import('../alignPose.js');
     const { predictedSkyStart } = await import('../predictedSky.js');
     // The sample's sky with one bright predicted star given its altitude and azimuth, as the server computes them
     const base = predictedSky();
     const template = base.observationSolution!.findings.find((f) => f.evidenceClass === 'predicted')!;
     const vega = { ...template, id: 'finding-predicted-star-vega', title: 'Vega', skyPosition: { raDeg: 279.2, decDeg: 38.8, uncertaintyArcsec: 1, altDeg: 52, azDeg: 75 }, catalogRef: { id: 'vega', provider: 'Hipparcos', objectType: 'star', releaseVersion: 'Hipparcos 2007', catalogSourceId: 'HIP 91262', commonName: 'Vega', apparentMagnitude: 0.03 } } as unknown as typeof template;
-    const session = { ...base, observationSolution: { ...base.observationSolution!, findings: [...base.observationSolution!.findings, vega] } } as ObservationSession;
+    // predicted-sky-faces-body-one: the sample's Moon is up, so here it is set below the horizon
+    const down = base.observationSolution!.findings.map((f) => (f.id === 'finding-predicted-moon' ? { ...f, skyPosition: { ...f.skyPosition!, altDeg: -10 } } : f));
+    const session = { ...base, observationSolution: { ...base.observationSolution!, findings: [...down, vega] } } as ObservationSession;
     const start = startPose(session)!;
     expect(start.pose.azDeg).toBe(75);
     // The picture's field across (ruled 17:05): 100 degrees on the laptop, 64 on the phone
@@ -208,6 +212,21 @@ describe('the predicted sky in the app (laptop)', () => {
     renderViewport(session);
     for (let i = 0; i < 5; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)));
     expect(skyLooks.at(-1)).toEqual([start.pose.azDeg, 30, 100]);
+  });
+
+  it('opens facing the Moon when it is up, and Line it up yourself still starts on the brightest star (predicted-sky-faces-body-one)', async () => {
+    const { startPose } = await import('../alignPose.js');
+    const base = predictedSky();
+    const template = base.observationSolution!.findings.find((f) => f.evidenceClass === 'predicted')!;
+    const vega = { ...template, id: 'finding-predicted-star-vega', title: 'Vega', skyPosition: { raDeg: 279.2, decDeg: 38.8, uncertaintyArcsec: 1, altDeg: 52, azDeg: 75 }, catalogRef: { id: 'vega', provider: 'Hipparcos', objectType: 'star', releaseVersion: 'Hipparcos 2007', catalogSourceId: 'HIP 91262', commonName: 'Vega', apparentMagnitude: 0.03 } } as unknown as typeof template;
+    const session = { ...base, observationSolution: { ...base.observationSolution!, findings: [...base.observationSolution!.findings, vega] } } as ObservationSession;
+    const moon = session.observationSolution!.findings.find((f) => f.id === 'finding-predicted-moon')!;
+    expect(moon.skyPosition!.altDeg).toBeGreaterThan(0);
+    expect(startPose(session)!.pose.azDeg).toBe(75);
+    skyLooks.length = 0;
+    renderViewport(session);
+    for (let i = 0; i < 5; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)));
+    expect(skyLooks.at(-1)).toEqual([moon.skyPosition!.azDeg, 30, 100]);
   });
 
   it('words the Milky Way line from what the dome shows: the photograph until the glow is on (predsky-starless-one, 21:51)', async () => {

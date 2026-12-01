@@ -111,7 +111,7 @@ export const PredictedSkyScreen: React.FC<{
   // room. Decided from the whole status as laid out, once per window and words: undecided, the status stands whole
   const facts = phone ? phoneFacts(words) : words.facts;
   const restUpright = phone && !sideways && !phoneAboveCard;
-  const restKey = `${size.widthPx}x${size.heightPx}|${words.heading}|${words.note}|${words.milkyWay}|${facts.join('|')}`;
+  const restKey = `${size.widthPx}x${size.heightPx}|${words.heading}|${words.phase ?? ''}|${words.note}|${words.milkyWay}|${facts.join('|')}`;
   const [restForm, setRestForm] = useState<{ key: string; tagsOnly: boolean } | null>(null);
   const restTagsOnly = restUpright && restForm !== null && restForm.key === restKey && restForm.tagsOnly;
   const cardContent = phoneAboveCard || sideways || restTagsOnly;
@@ -255,6 +255,8 @@ export const PredictedSkyScreen: React.FC<{
           <EvidenceTag evidenceClass="simulated" />
         </div>
         {!cardContent && <p className="predsky-status__lead">{words.heading}</p>}
+        {/* predicted-sky-faces-body-one (items 8 and 11): a day or civil twilight photo's own sentence, under the heading */}
+        {!cardContent && words.phase !== null && <p className="predsky-status__phase">{words.phase}</p>}
         {!cardContent && <p className="predsky-status__note">{words.note}</p>}
         <p className="predsky-status__sky">{words.milkyWay}</p>
         {!cardContent && (

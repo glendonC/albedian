@@ -1,5 +1,7 @@
 import type { ObservationSession } from '@albedian/contracts';
 import { startPose } from './alignPose.js';
+import { skyBodyOf } from './predictedSkyMarks.js';
+import { onScreenWarning } from './revealStatus.js';
 
 /**
  * D33, the predicted sky that Show predicted sky opens (UIUX-predsky-READY.md, decided by the lead 12:45): the words of
@@ -20,13 +22,25 @@ export const PREDICTED_SKY_OPEN_ALT_DEG = { laptop: 30, phone: 26 } as const;
 export const PREDICTED_SKY_OPEN_ACROSS_DEG = { laptop: 100, phone: 64 } as const;
 
 /**
- * Where D33's sky opens (decided by the lead 13:23): facing D24's start (the file's compass heading, else the
- * brightest predicted star above the horizon), at the height above. None where D24 has no start.
+ * predicted-sky-faces-body-one (UIUX-predsky-body-READY.md item 6): the body the sky opens facing, with no heading in the
+ * file: the Moon when the predicted sky places it above the horizon, else the Sun when it is up. None with neither up.
+ */
+export function facedBody(session: ObservationSession): { title: string; azDeg: number } | null {
+  const up = (kind: 'moon' | 'sun') =>
+    session.observationSolution?.findings.find((f) => skyBodyOf(f) === kind && f.skyPosition?.altDeg !== undefined && f.skyPosition.altDeg > 0 && f.skyPosition.azDeg !== undefined);
+  const body = up('moon') ?? up('sun');
+  return body ? { title: body.title, azDeg: body.skyPosition!.azDeg! } : null;
+}
+
+/**
+ * Where D33's sky opens (decided by the lead 13:23): facing the Moon or the Sun when one is up (facedBody; no contract
+ * carries the file's heading yet), else D24's start (the brightest predicted star above the horizon), at the height
+ * above. None where neither gives one. Line it up yourself keeps D24's start as it is (item 7).
  */
 export function predictedSkyStart(session: ObservationSession, phone: boolean): { azDeg: number; altDeg: number; acrossDeg: number } | null {
-  const start = startPose(session);
+  const azDeg = facedBody(session)?.azDeg ?? startPose(session)?.pose.azDeg;
   const size = phone ? 'phone' : 'laptop';
-  return start ? { azDeg: start.pose.azDeg, altDeg: PREDICTED_SKY_OPEN_ALT_DEG[size], acrossDeg: PREDICTED_SKY_OPEN_ACROSS_DEG[size] } : null;
+  return azDeg !== undefined ? { azDeg, altDeg: PREDICTED_SKY_OPEN_ALT_DEG[size], acrossDeg: PREDICTED_SKY_OPEN_ACROSS_DEG[size] } : null;
 }
 
 /** The catalogues the app's star field draws (the There screen names the same two). */
@@ -42,7 +56,15 @@ export interface PredictedSkyWords {
   milkyWay: string;
   /** The time, the place and the catalogues, one per line, each only when the recording gives it. */
   facts: string[];
+  /**
+   * predicted-sky-faces-body-one (items 8 and 11): on a day or civil twilight photo, the column's own sentence for its
+   * sky (predicted_sky.py sky_phase), word for word as the reveal shows it; none in the darker phases or with none.
+   */
+  phase: string | null;
 }
+
+/** The Sun's sentence for a sky its light still fills: daytime or civil twilight (revealStatus.ts SUN_PHASE's form). */
+const LIGHT_PHASE = /^The Sun was [^:]+: (daytime|civil twilight), by the /;
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -77,11 +99,13 @@ export function predictedSkyWords(session: ObservationSession, starless = false)
   const place = solution?.observerLocation;
   if (place) facts.push(formatSkyPlace(place.latDeg, place.lonDeg));
   facts.push(PREDICTED_SKY_CATALOGUES);
+  const phase = solution?.warnings.find((warning) => LIGHT_PHASE.test(warning));
   return {
     heading: `The sky predicted for your ${kind}'s time and place.`,
     note: `Drawn or computed by the app; not measured in the source recording. Not lined up with your ${kind}.`,
     // predsky-starless-one: the line says what the dome shows: the copy with its stars removed once it is on, else the photograph
     milkyWay: `Milky Way: ESO/S. Brunier's photograph${starless ? ' with its own stars removed' : ''}, placed for your ${kind}'s time and place. Not light your camera recorded.`,
     facts,
+    phase: phase === undefined ? null : onScreenWarning(phase),
   };
 }

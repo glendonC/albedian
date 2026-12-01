@@ -2995,6 +2995,19 @@
   color: var(--look-ink-2);
 }
 
+/* predicted-sky-faces-body-one (UIUX-predsky-body-READY.md items 8, 9 and 11): a day or civil twilight photo's own
+   sentence for its sky, 12 px under the heading in D33's sentence style; the disclosure follows 8 px under it */
+.predsky-status__phase {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--look-ink-2);
+}
+
+.predsky-status__phase + .predsky-status__note {
+  margin-top: 8px;
+}
+
 .predsky-status__facts {
   margin-top: 14px;
   padding-top: 12px;

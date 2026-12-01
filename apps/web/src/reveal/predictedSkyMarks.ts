@@ -1,5 +1,5 @@
 import { raDecToUnitVector } from '@albedian/camera-rig';
-import type { ObservationSolution } from '@albedian/contracts';
+import type { CelestialFinding, ObservationSolution } from '@albedian/contracts';
 import { projectIcrsThroughPose } from '../components/skyPoseProjection.js';
 import type { CameraSkyPose } from '../spatial/cosmosRenderer.js';
 import { ALIGN_MAGNITUDE_LIMIT } from './alignPose.js';
@@ -50,9 +50,30 @@ export function properName(name: string | undefined): string | null {
   return trimmed;
 }
 
-/** Names placed by D20's rule over stars already on screen, brightest first. */
+/**
+ * predicted-sky-faces-body-one (UIUX-predsky-body-READY.md items 1 and 3): a body the predicted sky marks, as the solve
+ * writes it (services/science/predicted_sky.py): predicted, titled by its plain name, with no catalog reference and so no
+ * magnitude: the Sun, the Moon, and by name the four planets brighter than the stars' limit (Venus, Mars, Jupiter,
+ * Saturn), never Uranus. A planet that does carry a catalog reference is taken by its magnitude, 3.2 or brighter.
+ */
+const BRIGHT_PLANETS: ReadonlySet<string> = new Set(['Venus', 'Mars', 'Jupiter', 'Saturn']);
+export type SkyBody = 'sun' | 'moon' | 'planet';
+export function skyBodyOf(finding: CelestialFinding): SkyBody | null {
+  if (finding.evidenceClass !== 'predicted') return null;
+  const ref = finding.catalogRef;
+  if (ref === undefined) return finding.title === 'Sun' ? 'sun' : finding.title === 'Moon' ? 'moon' : BRIGHT_PLANETS.has(finding.title) ? 'planet' : null;
+  if (ref.objectType === 'moon') return 'moon';
+  return ref.objectType === 'planet' && ref.apparentMagnitude !== undefined && ref.apparentMagnitude <= ALIGN_MAGNITUDE_LIMIT ? 'planet' : null;
+}
+/** The order names are placed in (item 4): the Sun, the Moon, the planets, then the stars brightest first. */
+const PLACE_RANK: Record<SkyBody | 'star', number> = { sun: 0, moon: 1, planet: 2, star: 3 };
+
+/**
+ * Names placed by D20's rule over stars already on screen, brightest first. A body's name (item 4) yields only to an
+ * earlier name and to the screen's keep-clear places, never to a star's ring.
+ */
 export function placeSkyMarks(
-  stars: ReadonlyArray<{ id: string; name: string | null; xPx: number; yPx: number }>,
+  stars: ReadonlyArray<{ id: string; name: string | null; xPx: number; yPx: number; body?: boolean }>,
   widthPx: number,
   heightPx: number,
   fontPx: number,
@@ -79,7 +100,7 @@ export function placeSkyMarks(
       if (box.x0 < 2 || box.x1 > widthPx - 2) continue;
       if (names.some((n) => overlaps(box, n))) continue;
       if (clear.some((b) => overlaps(box, nameClearOf(b)))) continue;
-      if (rings.some((ring) => ring.id !== star.id && overlaps(box, ring.box))) continue;
+      if (!star.body && rings.some((ring) => ring.id !== star.id && overlaps(box, ring.box))) continue;
       names.push(box);
       return { ...unnamed, r: SKY_NAMED_RING_PX, name: star.name, nameOnLeft: left };
     }
@@ -102,7 +123,10 @@ export function skyLeaderPath(mark: SkyMark, viewportWidthPx: number, fontPx: nu
   return start < turn ? `${from}H${turn}${end}` : `${from}${end}`;
 }
 
-/** The predicted stars of magnitude 3.2 or brighter, through the renderer's camera now, named by D20's rule. */
+/**
+ * The predicted stars of magnitude 3.2 or brighter and the bodies (skyBodyOf), through the renderer's camera now, named
+ * by D20's rule, the bodies first by their own names.
+ */
 export function predictedSkyMarks(
   solution: ObservationSolution | undefined,
   pose: CameraSkyPose | null,
@@ -117,14 +141,18 @@ export function predictedSkyMarks(
     .flatMap((finding) => {
       const magnitude = finding.catalogRef?.apparentMagnitude;
       const sky = finding.skyPosition;
-      // Every predicted star by its kind, whatever its id ("star-", "hip-", "gaia-")
-      if (finding.evidenceClass !== 'predicted' || finding.catalogRef?.objectType !== 'star' || magnitude === undefined || magnitude > ALIGN_MAGNITUDE_LIMIT || !sky) return [];
+      const body = skyBodyOf(finding);
+      // Every predicted star by its kind, whatever its id ("star-", "hip-", "gaia-"), and every body
+      const star = finding.evidenceClass === 'predicted' && finding.catalogRef?.objectType === 'star' && magnitude !== undefined && magnitude <= ALIGN_MAGNITUDE_LIMIT;
+      if ((body === null && !star) || !sky) return [];
       const onScreen = projectIcrsThroughPose(raDecToUnitVector(sky.raDeg, sky.decDeg), pose, widthPx, heightPx);
       if (!onScreen?.visible) return [];
       // Named by the card's title, in the solve's title order (proper name, then Bayer, then Flamsteed), never a catalog
       // number, as the matched marks are (predsky-mark-title-one, DECIDED-BY-LEAD 18:49 on 24 Nov)
-      return [{ id: finding.id, name: properName(finding.title), xPx: onScreen.xPx, yPx: onScreen.yPx, magnitude }];
+      // A body by its own name, "Moon", "Sun", "Venus" (item 3)
+      if (body !== null) return [{ id: finding.id, name: finding.title, xPx: onScreen.xPx, yPx: onScreen.yPx, body: true, rank: PLACE_RANK[body], magnitude: 0 }];
+      return [{ id: finding.id, name: properName(finding.title), xPx: onScreen.xPx, yPx: onScreen.yPx, body: false, rank: PLACE_RANK.star, magnitude: magnitude! }];
     })
-    .sort((a, b) => a.magnitude - b.magnitude);
+    .sort((a, b) => a.rank - b.rank || a.magnitude - b.magnitude);
   return placeSkyMarks(stars, widthPx, heightPx, fontPx, clear, keepId);
 }
