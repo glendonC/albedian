@@ -61,8 +61,8 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
   you back to the view you left.
 - On a photo you uploaded, **Restore** makes a restored copy and leaves the original as it was: it keeps the
   centre of each star on its star list and of bright areas as the camera recorded it, blends their edges
-  into the sky, and smooths the rest with the grain, so here and there a point of light the original shows,
-  most often a faint star, is missing at full size; a check then refuses a restored photo that shows a point
+  into the sky, and smooths the rest with the grain, so a few faint stars or hot pixels the original shows,
+  on some photos dozens, are missing, seen only zoomed in; a check then refuses a restored photo that shows a point
   of light the original does not, or in which a measured star's light changed, and you keep the original. The
   wipe compares Original and Restored, and Download saves the restored file with its provenance record. Not
   every photo comes back restored: see What to expect.
