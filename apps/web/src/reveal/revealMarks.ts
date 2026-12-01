@@ -147,6 +147,59 @@ function throughSolve(
   return { xPx: shown.xPx, yPx: shown.yPx, xPct: (shown.xPx / viewportWidthPx) * 100, yPct: (shown.yPx / viewportHeightPx) * 100, visible: true };
 }
 
+/** One finding placed over the photo by the pass, before the arrival's shift moves the picked star. */
+export interface ProjectedFinding {
+  readonly finding: CelestialFinding;
+  readonly kind: RevealMarkKind;
+  readonly position: ReturnType<typeof projectFindingToViewport>;
+  readonly symbol: DeepSkySymbol | null;
+  readonly magnitude: number | null;
+}
+
+/**
+ * back-travel-marks-once-one (the lead's 09:14 line; MOTION-b2-catch-up-sizing-NOTE.md): the pass's part over every
+ * finding, which places each through the photo (or the solve, for a deep-sky object). It reads the solution, the picked
+ * finding, the photo and its crop, the view's mode and overlays (and the camera, in a view other than the photo's), the
+ * clip's time, the window, the deep-sky table and the part shown, so a caller can keep it while none of those change
+ * (RevealPhoto through Back to Moment's travel, where the session is renewed every frame).
+ */
+export function projectRevealFindings(
+  session: ObservationSession,
+  viewportWidthPx: number,
+  viewportHeightPx: number,
+  { deepSky = null, shownPx = null }: { deepSky?: DeepSkyTable | null; shownPx?: PhotoRect | null } = {}
+): readonly ProjectedFinding[] {
+  const solution = session.observationSolution;
+  if (!solution) return [];
+  const verified = solution.status === 'calibrated' && hasVerifiedWcs(solution);
+  const pickedId = session.selectedFindingId ?? null;
+  const shown = (xPx: number, yPx: number) =>
+    shownPx === null || (xPx >= shownPx.leftPx && xPx <= shownPx.leftPx + shownPx.widthPx && yPx >= shownPx.topPx && yPx <= shownPx.topPx + shownPx.heightPx);
+  return solution.findings.flatMap((finding): ProjectedFinding[] => {
+    const catalog = finding.evidenceClass === 'catalog_matched' && verified;
+    if (!catalog && finding.evidenceClass !== 'predicted') return [];
+    // A deep-sky object on a verified solve (D23): placed through the solve at its catalog centre, drawn only when it
+    // is no fainter than the naked-eye limit, or picked
+    if (verified && finding.evidenceClass === 'predicted' && isDeepSky(finding)) {
+      const row = deepSkyRowOf(finding, deepSky);
+      const magnitude = row ? decisionMagnitude(row) : null;
+      if (finding.id !== pickedId && (magnitude === null || magnitude > DEEP_SKY_LIMIT)) return [];
+      const through = throughSolve(finding, session, viewportWidthPx, viewportHeightPx);
+      if (!through || !shown(through.xPx, through.yPx)) return [];
+      return [{ finding, kind: 'predicted', position: through, symbol: row ? deepSkySymbol(row.type) : 'circle', magnitude }];
+    }
+    let position = projectFindingToViewport(finding, session, viewportWidthPx, viewportHeightPx);
+    // A predicted object picked on a photo matched to stars is placed through the photo's verified solve, drawn as
+    // predicted (INTERIM: .lead/uiux/UIUX-predicted-pick-QUESTION.md); otherwise it has a place over the photo only
+    // through a pose estimate, and without one it is not visible
+    if (!position.visible && finding.evidenceClass === 'predicted' && verified && finding.id === pickedId) {
+      position = throughSolve(finding, session, viewportWidthPx, viewportHeightPx) ?? position;
+    }
+    if (!position.visible || !shown(position.xPx, position.yPx)) return [];
+    return [{ finding, kind: catalog ? 'catalog' : 'predicted', position, symbol: null, magnitude: null }];
+  });
+}
+
 export function revealMarks(
   session: ObservationSession,
   viewportWidthPx: number,
@@ -159,6 +212,7 @@ export function revealMarks(
     pickedShiftPx = null,
     nameWidthPx,
     shownPx = null,
+    projected = null,
   }: {
     phone?: boolean;
     deepSky?: DeepSkyTable | null;
@@ -187,6 +241,11 @@ export function revealMarks(
      * ring or name stands where no picture is; it comes back when its place is shown. Null where all of the photo shows.
      */
     shownPx?: PhotoRect | null;
+    /**
+     * back-travel-marks-once-one: the pass's part over every finding, as projectRevealFindings gave it for this
+     * session, window, deep-sky table and shown part; worked here when none is handed in.
+     */
+    projected?: readonly ProjectedFinding[] | null;
   } = {}
 ): RevealMark[] {
   const spec = phone ? PHONE_NAMES : LAPTOP_NAMES;
@@ -196,35 +255,16 @@ export function revealMarks(
   const solution = session.observationSolution;
   const rect = sessionPhotoRect(session, viewportWidthPx, viewportHeightPx);
   if (!solution || !rect) return [];
-  const verified = solution.status === 'calibrated' && hasVerifiedWcs(solution);
   const pickedId = session.selectedFindingId ?? null;
-  const shown = (xPx: number, yPx: number) =>
-    shownPx === null || (xPx >= shownPx.leftPx && xPx <= shownPx.leftPx + shownPx.widthPx && yPx >= shownPx.topPx && yPx <= shownPx.topPx + shownPx.heightPx);
 
-  const placedAll = solution.findings.flatMap((finding) => {
-    const catalog = finding.evidenceClass === 'catalog_matched' && verified;
-    if (!catalog && finding.evidenceClass !== 'predicted') return [];
-    // A deep-sky object on a verified solve (D23): placed through the solve at its catalog centre, drawn only when it
-    // is no fainter than the naked-eye limit, or picked
-    if (verified && finding.evidenceClass === 'predicted' && isDeepSky(finding)) {
-      const row = deepSkyRowOf(finding, deepSky);
-      const magnitude = row ? decisionMagnitude(row) : null;
-      if (finding.id !== pickedId && (magnitude === null || magnitude > DEEP_SKY_LIMIT)) return [];
-      const through = throughSolve(finding, session, viewportWidthPx, viewportHeightPx);
-      if (!through || !shown(through.xPx, through.yPx)) return [];
-      return [{ finding, kind: 'predicted' as RevealMarkKind, position: through, symbol: row ? deepSkySymbol(row.type) : ('circle' as DeepSkySymbol), magnitude }];
-    }
-    let position = projectFindingToViewport(finding, session, viewportWidthPx, viewportHeightPx);
-    // A predicted object picked on a photo matched to stars is placed through the photo's verified solve, drawn as
-    // predicted (INTERIM: .lead/uiux/UIUX-predicted-pick-QUESTION.md); otherwise it has a place over the photo only
-    // through a pose estimate, and without one it is not visible
-    if (!position.visible && finding.evidenceClass === 'predicted' && verified && finding.id === pickedId) {
-      position = throughSolve(finding, session, viewportWidthPx, viewportHeightPx) ?? position;
-    }
-    if (!position.visible || !shown(position.xPx, position.yPx)) return [];
-    if (pickedShiftPx && finding.id === pickedId) position = { ...position, xPx: position.xPx + pickedShiftPx[0], yPx: position.yPx + pickedShiftPx[1] };
-    return [{ finding, kind: (catalog ? 'catalog' : 'predicted') as RevealMarkKind, position, symbol: null as DeepSkySymbol | null, magnitude: null as number | null }];
-  });
+  // The part over every finding (projectRevealFindings), handed in or worked here; then the arrival's shift moves the
+  // picked star's mark, a deep-sky object's excepted, as it always has
+  const all = projected ?? projectRevealFindings(session, viewportWidthPx, viewportHeightPx, { deepSky, shownPx });
+  const placedAll = all.map((one) =>
+    pickedShiftPx && one.symbol === null && one.finding.id === pickedId
+      ? { ...one, position: { ...one.position, xPx: one.position.xPx + pickedShiftPx[0], yPx: one.position.yPx + pickedShiftPx[1] } }
+      : one
+  );
   const roomOf = (x: number, y: number, symbol: DeepSkySymbol | null): Box => {
     const room = symbol === null ? MARK_ROOM_PX : DEEP_SKY_ROOM_PX;
     return { x0: x - room, x1: x + room, y0: y - room, y1: y + room };

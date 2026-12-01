@@ -19,7 +19,7 @@ import { RestoreCompare, RestorePhoneFoot, RestorePhoneStopped, RestorePhoneWait
 import type { Restoration } from './restoration.js';
 import { sessionPhotoRect, useViewportSize } from '../components/sourcePhotoRect.js';
 import { PhotoCorners } from './PhotoCorners.js';
-import { leaderPath, markArrivalRanks, revealMarks, type RevealMark } from './revealMarks.js';
+import { leaderPath, markArrivalRanks, projectRevealFindings, revealMarks, type RevealMark } from './revealMarks.js';
 import { revealMarksName, useMarkGroup } from './markKeys.js';
 import { StarCard } from './StarCard.js';
 import { AnswerPanel, type ShownAnswer } from './AnswerPanel.js';
@@ -723,7 +723,32 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // Real sky; There, the picked star's mark follows the star with the flight's view, not the photo. mark-in-fade-one:
   // and only where the slot's faded top and foot show at least half of a photo (phoneMarkRect)
   const shownPx = phone && !there && frame ? phoneMarkRect(frame, viewW, viewH, session.sourceAsset?.mediaKind) : null;
-  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth, shownPx }).filter((mark) => !there || mark.picked);
+  // back-travel-marks-once-one (the lead's 09:14 line; MOTION-b2-catch-up-sizing-NOTE.md): the pass's part over every
+  // finding is kept while nothing it reads changes, so Back to Moment's travel, which renews the session every frame,
+  // no longer works it every frame; the arrival's shift is still applied to the picked star each frame below
+  const markedMode = marked.spatialView?.mode ?? 'source_2d';
+  const projected = useMemo(
+    () => projectRevealFindings(marked, viewW, viewH, { deepSky, shownPx }),
+    // Keyed on what projectRevealFindings reads, not on the session object; outside the photo's view the camera too
+    [
+      marked.observationSolution,
+      marked.selectedFindingId,
+      marked.sourceAsset,
+      marked.cropTransform,
+      markedMode,
+      markedMode === 'source_2d' ? marked.spatialView?.activeOverlays : marked.spatialView,
+      marked.isPlaying,
+      marked.currentSourceTimeSec,
+      viewW,
+      viewH,
+      deepSky,
+      shownPx?.leftPx,
+      shownPx?.topPx,
+      shownPx?.widthPx,
+      shownPx?.heightPx,
+    ]
+  );
+  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth, shownPx, projected }).filter((mark) => !there || mark.picked);
   // The order the marks arrive in: brightest first (the motion record)
   // A deep-sky mark is not a matched mark: it takes no place in their arrival and appears without movement (D23)
   const arrivingMarks = marks.filter((mark) => mark.deepSky === null || mark.picked);
