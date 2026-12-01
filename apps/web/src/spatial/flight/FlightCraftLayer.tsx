@@ -203,6 +203,23 @@ interface HandedPose {
   forward: Vec3;
   up: Vec3;
   heading: Vec3;
+  /**
+   * suit-handover-lean-one (AUDIT-D's flight measure on main 5fe7afd71): the pose the chase adds about the craft's own
+   * axes (aliveRotation, row-major), none at rest. The suit leans 20 degrees even at rest speed, so it goes over with the
+   * rest of the hand-over; on main it came in whole on the chase's first frame (the suit hopped 34 px).
+   */
+  rotation: readonly number[] | null;
+}
+
+/** A rotation's rows as axes (none is no turn), for rowsBetween. */
+const rotationRows = (m: readonly number[] | null): WcsCameraRows =>
+  m ? { x: [m[0]!, m[1]!, m[2]!], y: [m[3]!, m[4]!, m[5]!], z: [m[6]!, m[7]!, m[8]!] } : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+
+/** suit-handover-lean-one: the rotation `share` of the way from `a` to `b` along the shortest turn; none where both are none. */
+function rotationBetween(a: readonly number[] | null, b: readonly number[] | null, share: number): readonly number[] | null {
+  if (!a && !b) return null;
+  const r = rowsBetween(rotationRows(a), rotationRows(b), share);
+  return [...r.x, ...r.y, ...r.z];
 }
 
 /**
@@ -268,7 +285,7 @@ function towardUnit(a: Vec3, b: Vec3, share: number): Vec3 {
  */
 function handedOver(shown: Shown, steered: boolean, asked: HandedPose | null, reduced: boolean, nowMs: number): HandedPose | null {
   const last = shown.lastDrawn;
-  if (asked && last && last.steered !== steered && !reduced) shown.handover = { framing: last.framing, forward: last.forward, up: last.up, heading: last.heading, atMs: nowMs };
+  if (asked && last && last.steered !== steered && !reduced) shown.handover = { framing: last.framing, forward: last.forward, up: last.up, heading: last.heading, rotation: last.rotation, atMs: nowMs };
   const h = shown.handover;
   if (!h || !asked || reduced) {
     if (reduced) shown.handover = undefined;
@@ -290,6 +307,7 @@ function handedOver(shown: Shown, steered: boolean, asked: HandedPose | null, re
     forward: turned.z,
     up: turned.y,
     heading: towardUnit(h.heading, asked.heading, 1 - left),
+    rotation: rotationBetween(h.rotation, asked.rotation, 1 - left),
   };
 }
 
@@ -440,11 +458,13 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   const forwardAsked = axes ? axes.forward : shown.craft.modelForward;
   const upAsked = axes ? axes.up : shown.craft.modelUp;
   const headingAsked = craftHeadingOf(camera, steer);
-  const handed = handedOver(shown, steered, risenFraming && headingAsked ? { framing: risenFraming, forward: forwardAsked, up: upAsked, heading: headingAsked } : null, steer?.reduced === true, performance.now());
+  const rotationAsked = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;
+  const handed = handedOver(shown, steered, risenFraming && headingAsked ? { framing: risenFraming, forward: forwardAsked, up: upAsked, heading: headingAsked, rotation: rotationAsked } : null, steer?.reduced === true, performance.now());
   const seen = { ...shown.craft, modelForward: handed ? handed.forward : forwardAsked, modelUp: handed ? handed.up : upAsked };
   const heading = handed ? handed.heading : headingAsked ?? undefined;
   let frameNow = handed ? handed.framing : risenFraming;
-  const rotation = alive && steer?.craftRows ? aliveRotation(shown.craft.kind, steer.craftRows, alive) : null;
+  // suit-handover-lean-one: the chase's added pose eased with the rest of the hand-over
+  const rotation = handed ? handed.rotation : rotationAsked;
   const fitParts = fitPartsOf(shown);
   const place = (f: CraftFraming | undefined) => {
     const s = craftSceneOf(camera, seen, shown.cached.centre, shown.cached.radius, steer, f, shown.frameRadius, heading);
@@ -513,7 +533,7 @@ function drawCraft(gpu: CraftGpu, shown: Shown, flightCamera: FlightCamera, cand
   }
   gpu.holder.matrix.fromArray(modelMatrix);
   // craft-handover-ease-one: where it was drawn, for a change of hands on a later frame to ease from
-  if (drawnFraming && heading) shown.lastDrawn = { framing: drawnFraming, forward: seen.modelForward, up: seen.modelUp, heading, steered };
+  if (drawnFraming && heading) shown.lastDrawn = { framing: drawnFraming, forward: seen.modelForward, up: seen.modelUp, heading, rotation, steered };
   gpu.lastBox = placed.box;
   gpu.lastDiameterPx = drawnFraming?.diameterPx ?? null;
   gpu.holder.matrixWorldNeedsUpdate = true;

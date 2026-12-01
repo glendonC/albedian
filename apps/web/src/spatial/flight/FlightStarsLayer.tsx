@@ -1116,9 +1116,26 @@ export const FlightStarsLayer: React.FC<{
     toldAt.current = loopNow.current;
     toldSteer.current?.(report);
   };
+  // back-figures-held-one (AUDIT-D's flight measure on main 5fe7afd71): through Back to Moment's way back the page keeps the
+  // figures it was last told, as the readout's words leave by words out as they stand (the motion record); on main it was
+  // told "none" as the way back began and showed the session's figure, a light year from the star, in that one frame. It
+  // hears "none" once the way back is over, a flight there begins again, or the layer leaves
+  // (told on a new steer only: `steer` holds the loop's first report, the frames telling the page themselves)
+  const backNowRef = useRef(travellingBack);
+  backNowRef.current = travellingBack;
   useEffect(() => {
+    if (!steer && backNowRef.current) return;
     tell(steer);
   }, [steer]);
+  useEffect(() => {
+    if (!travellingBack && !steer && toldKey.current !== '') tell(null);
+  }, [travellingBack, steer]);
+  useEffect(
+    () => () => {
+      if (toldKey.current !== '') toldSteer.current?.(null);
+    },
+    [],
+  );
   // A press on the sky (not a drag) in the flight view; while steering, a drag turns
   const sky = useRef<HTMLDivElement>(null);
   const toldPress = useRef(onPressSky);
