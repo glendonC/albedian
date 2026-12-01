@@ -135,16 +135,23 @@ export interface ArrivalStar {
   readonly tint: [number, number, number];
   /** near-star-light-one: the row's B-V (Hipparcos as it is, Gaia's BP-RP by the tint's own slope); none, no disc. */
   readonly bMinusV?: number;
+  /** arrival-own-row-one: how far the row stands from the finding's own row's place, radians (the nearest across every tile wins). */
+  readonly matchRad?: number;
 }
 
 /** How near a row must sit to the place flown to: about a minute of arc, and 3 percent of the distance. */
 export const ROW_MATCH_RAD = 3e-4;
 const SAME_DISTANCE_SHARE = 0.03;
 
-/** The picked star's row in a tile: a star placed at its catalog distance at the place the flight flies to. */
-export function arrivalStarOfTile(tile: CatalogStarCoreTile, referencePc: Vec3): ArrivalStar | null {
+/**
+ * The picked star's row in a tile: a star placed at its catalog distance at the place the flight flies to. The row is the
+ * one nearest `matchPc` (arrival-own-row-one: where the finding's own row stands at the tiles' epoch, arrivalRow.ts),
+ * within ROW_MATCH_RAD of it and 3 percent of the distance; `matchRad` says how near, so the nearest across every tile wins.
+ */
+export function arrivalStarOfTile(tile: CatalogStarCoreTile, referencePc: Vec3, matchPc: Vec3 = referencePc): ArrivalStar | null {
   const refPc = Math.hypot(referencePc[0], referencePc[1], referencePc[2]);
-  if (!(refPc > 0)) return null;
+  const matchLen = Math.hypot(matchPc[0], matchPc[1], matchPc[2]);
+  if (!(refPc > 0) || !(matchLen > 0)) return null;
   let best: ArrivalStar | null = null;
   let bestAngle = ROW_MATCH_RAD;
   for (let i = 0; i < tile.count; i++) {
@@ -154,13 +161,14 @@ export function arrivalStarOfTile(tile: CatalogStarCoreTile, referencePc: Vec3):
     const y = tile.directions[3 * i + 1] ?? 0;
     const z = tile.directions[3 * i + 2] ?? 0;
     const len = Math.hypot(x, y, z) || 1;
-    const cos = (x * referencePc[0] + y * referencePc[1] + z * referencePc[2]) / (len * refPc);
+    const cos = (x * matchPc[0] + y * matchPc[1] + z * matchPc[2]) / (len * matchLen);
     const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
     if (angle > bestAngle) continue;
     bestAngle = angle;
     best = {
       positionPc: [(x / len) * d, (y / len) * d, (z / len) * d],
       earthPc: d,
+      matchRad: angle,
       magnitude: tile.magnitude[i] ?? Number.NaN,
       tint: catalogStarTint(tile.colorIndex[i] ?? Number.NaN, usesBMinusV(tile.flags[i] ?? 0)),
       bMinusV: usesBMinusV(tile.flags[i] ?? 0) ? (tile.colorIndex[i] ?? Number.NaN) : (tile.colorIndex[i] ?? Number.NaN) / B_MINUS_V_TO_BP_RP,

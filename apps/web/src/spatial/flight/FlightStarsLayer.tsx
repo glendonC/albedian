@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ObservationSession } from '@albedian/contracts';
+import type { CatalogReference, ObservationSession } from '@albedian/contracts';
 import type { Vec3 } from '@albedian/camera-rig';
 import { MOTION_TOKENS } from '@albedian/design-system';
 import { CatalogStarTileLoader } from '../catalogStars/CatalogStarTileLoader.js';
@@ -9,6 +9,7 @@ import { usesBMinusV, type CatalogStarCoreTile } from '../catalogStars/tileCodec
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
 import { FLIGHT_DRAW_LIMIT_MAG, FLIGHT_LOAD_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
 import { ARRIVAL_BLOOM_FRAGMENT, ARRIVAL_BLOOM_VERTEX, FLIGHT_STAR_FRAGMENT, FLIGHT_STAR_VERTEX, flightStarUniforms } from './flightStarShader.js';
+import { nearerArrival, rowMotionOf, rowPlaceAtEpoch } from './arrivalRow.js';
 import { ROW_MATCH_RAD, arrivalBloomOf, arrivalGlareRadiusPx, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
 import type * as THREE from 'three';
 import { FlightCraftLayer, prepareCraftSky, type CraftDrawn, type CraftRenderer } from './FlightCraftLayer.js';
@@ -53,6 +54,8 @@ export interface FlightTileSource {
    * they come; settles when all are in. A source without it has given every tile it holds once it has opened.
    */
   loadFirst?(view: CatalogStarView): Promise<unknown>;
+  /** arrival-own-row-one: the tiles' epoch (the catalog loader's manifest, J2016.0), where each row stands. */
+  readonly manifest?: { readonly epochJulianYear: number };
 }
 
 export type OpenFlightTiles = (onTile: (tile: CatalogStarCoreTile) => void) => Promise<FlightTileSource>;
@@ -148,13 +151,11 @@ function createBloom(gl: WebGL2RenderingContext): NonNullable<Gpu['bloom']> | nu
   return { program, vao, uniforms };
 }
 
-/** The star flown to, from the first loaded tile that holds its row. */
-function arrivalStarOfTiles(gpu: Gpu, referencePc: Vec3): ArrivalStar | null {
-  for (const entry of gpu.tiles.values()) {
-    const star = arrivalStarOfTile(entry.tile, referencePc);
-    if (star) return star;
-  }
-  return null;
+/** The star flown to: its own row, the nearest to its own row's place across every loaded tile (arrival-own-row-one). */
+function arrivalStarOfTiles(gpu: Gpu, referencePc: Vec3, matchPc: Vec3): ArrivalStar | null {
+  let best: ArrivalStar | null = null;
+  for (const entry of gpu.tiles.values()) best = nearerArrival(best, arrivalStarOfTile(entry.tile, referencePc, matchPc));
+  return best;
 }
 
 /** flight-stars-finish-one: where the star flown to sits among the tiles (flightFinish.ts pickedRowOf). */
@@ -1153,6 +1154,12 @@ export const FlightStarsLayer: React.FC<{
   const [arrival, setArrival] = useState<ArrivalStar | null>(null);
   const arrivalRef = useRef(arrival);
   arrivalRef.current = arrival;
+  // arrival-own-row-one (cure two): the place flown to the row was found for, so a row found for another place is never kept
+  const arrivalFor = useRef('');
+  // and where the finding's own row stands in the tiles: its place moved by its own proper motion to the tiles' epoch
+  const flownRef = useRef<CatalogReference | undefined>(undefined);
+  flownRef.current = session.observationSolution?.findings.find((f) => f.id === session.selectedFindingId)?.catalogRef;
+  const matchOf = (referencePc: Vec3): Vec3 => rowPlaceAtEpoch(referencePc, rowMotionOf(flownRef.current), source.current?.manifest?.epochJulianYear ?? null);
   const bloom = useMemo(() => (!cone && arrival && view ? arrivalBloomOf(arrival, view) : null), [arrival, view, cone]);
   // craft-star-light-one: the key in the drawn row's colour, made once for each list and row (AUDIT-D: not on every render)
   const litCandidates = useMemo(() => withDrawnStarColour(keyCandidates, arrival), [keyCandidates, arrival]);
@@ -1213,10 +1220,15 @@ export const FlightStarsLayer: React.FC<{
       const key = `${tile.layer}/${tile.pix}`;
       const entry = uploadTile(g, tile, v.referencePc, g.tiles.get(key));
       if (!entry) return;
-      const found = arrivalStarOfTile(tile, v.referencePc);
+      // arrival-own-row-one (cure two): the row nearest the finding's own row's place across every tile, whichever loads
+      // first or last; a row this tile brings is taken only where it is nearer than the one kept for this place
+      const placeKey = keyOfReference(v.referencePc);
+      const found = arrivalStarOfTile(tile, v.referencePc, matchOf(v.referencePc));
+      const kept = arrivalFor.current === placeKey ? arrivalRef.current : null;
       // (star-row-in-time-one: in the flight's hands from this task on, not from the next render)
-      if (found) {
+      if (found && nearerArrival(kept, found) === found) {
         arrivalRef.current = found;
+        arrivalFor.current = placeKey;
         setArrival(found);
       }
       // The flight's orientation is fixed, so the sky-sphere stars on screen are counted once per tile
@@ -1298,8 +1310,9 @@ export const FlightStarsLayer: React.FC<{
   // A new star flown to: its row among the tiles already loaded, and the tiles that could hold it asked for first
   useEffect(() => {
     const g = gpu.current;
-    const found = g && camera ? arrivalStarOfTiles(g, camera.referencePc) : null;
+    const found = g && camera ? arrivalStarOfTiles(g, camera.referencePc, matchOf(camera.referencePc)) : null;
     arrivalRef.current = found;
+    arrivalFor.current = referenceKey;
     setArrival(found);
     if (source.current) askRow(source.current);
   }, [referenceKey]);
