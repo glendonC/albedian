@@ -24,7 +24,7 @@ import { backPoseAt, backShareOf, rowsCarriedWith } from './backFromFlight.js';
 import { STEER_START_SPEED_PC_S, SteerHands, steeringSpeedLine } from './steering.js';
 import { ALIVE_AT_REST, ALIVE_TAU, aliveAsk, aliveFrame, capLead, maxLeadRad, paceAsk, stepAlive, type AliveSignals } from './craftAlive.js';
 import { approachOrbitWeight, floorAliveWeight, floorOrbitRadPerS, floorRise } from './floorAlive.js';
-import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, approachTauS, nearStarFloorPc, nearStarOf, nearStarStep, onTheFloor, readoutDistance, startHandover, stepHandover, timeToHoverS, type NearStar } from './nearStar.js';
+import { HOVER_WITHIN_FLOORS, NEAR_STAR_TAU_S, READOUT_EVERY_MS, DEPARTURE_TAU_S, approachTauS, handoverShare, headingRows, nearStarFloorPc, nearStarOf, nearStarStep, onTheFloor, readoutDistance, startHandover, stepHandover, timeToHoverS, turnBetween, turnedRows, type NearStar } from './nearStar.js';
 import { frameShiftAt, handoverShiftError, restPointPx, screenThrough } from './heldStar.js';
 import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
 import { threeFigures } from '../../reveal/flightView.js';
@@ -494,6 +494,9 @@ export const FlightStarsLayer: React.FC<{
   // near-star-flight-one: the speed W and S set, which the star's distance paces
   const setSpeed = useRef(STEER_START_SPEED_PC_S);
   const pacedStar = useRef<NearStar | null>(null);
+  // fly-own-departure-one: Fly on your own pressed at the hover: the star it hovered by, the turn off its line so far
+  // (seconds and share, as the hand-over's) and whether that turn is made
+  const departure = useRef<{ starPc: Vec3; seconds: number; made: number; turned: boolean } | null>(null);
   // go-there-through-one: the flight's pace (nearStar.ts), the steering's 2.5 s or the approach's own, and whether the
   // page lets the flight fly on into the approach
   const tau = useRef(NEAR_STAR_TAU_S);
@@ -776,7 +779,38 @@ export const FlightStarsLayer: React.FC<{
             standing = true;
           }
         }
-        const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : setSpeed.current, star ? keysTurn : input, dt, star, tau.current);
+        // fly-own-departure-one: from the hover the free flight first turns off the star's line, at the hand-over's own
+        // turn and while it holds its place, until its heading stands square to the star (from there no straight path
+        // comes nearer the star than the hover); then it takes up speed from the hover as the approach slowed into it, its speed
+        // the distance over its own time constant (DEPARTURE_TAU_S), until the speed set. A key pressed in the turn steers at once.
+        // Under Reduce Motion the turn and the speed are taken at once, as the hand-over's turn is
+        let flySpeed = setSpeed.current;
+        const dep = departure.current;
+        if (dep && !star) {
+          const toStar: Vec3 = [dep.starPc[0] - from[0], dep.starPc[1] - from[1], dep.starPc[2] - from[2]];
+          const d = Math.hypot(toStar[0], toStar[1], toStar[2]);
+          if (!dep.turned && (input.yawRadPerS !== 0 || input.pitchRadPerS !== 0)) dep.turned = true;
+          if (!dep.turned && d > 0) {
+            dep.seconds += dt;
+            const share = handoverShare(dep.seconds, reducedRef.current);
+            const u: Vec3 = [toStar[0] / d, toStar[1] / d, toStar[2] / d];
+            const along = rows.z[0] * u[0] + rows.z[1] * u[1] + rows.z[2] * u[2];
+            // square to the star: the look's part across the star's line, or the view's right where it looks straight at it
+            const across: Vec3 = [rows.z[0] - u[0] * along, rows.z[1] - u[1] * along, rows.z[2] - u[2] * along];
+            const an = Math.hypot(across[0], across[1], across[2]);
+            const square = along > 0 ? headingRows(rows, an > 1e-9 ? across : rows.x) : null;
+            if (square) {
+              const left = turnBetween(rows, square);
+              const part = share >= 1 ? 1 : (share - dep.made) / (1 - dep.made);
+              rows = turnedRows(rows, left.axis, left.angleRad * part);
+            }
+            dep.made = share;
+            if (share >= 1 || !square) dep.turned = true;
+          }
+          flySpeed = !dep.turned ? 0 : reducedRef.current ? setSpeed.current : Math.min(setSpeed.current, d / DEPARTURE_TAU_S);
+          if (dep.turned && flySpeed >= setSpeed.current) departure.current = null;
+        }
+        const next = nearStarStep({ positionPc: from, rows }, holding ? 0 : flySpeed, star ? keysTurn : input, dt, star, tau.current);
         // (floor-turn-key-one: the camera's place, so a take or a test can measure the way round the star; approach-orbit-one:
         // last, the rate the flight's own orbit goes round it this frame, radians a second)
         const p = next.positionPc;
@@ -854,8 +888,17 @@ export const FlightStarsLayer: React.FC<{
   }, [flying]);
   // version three (AUDIT-D and the lead, 27 Nov 01:16): Fly on your own pressed while the person steers keeps the flight
   // where it is and drops only its star, in place: no hand-over turn from then on, no pacing, no floor
+  // fly-own-departure-one (the film's find, LOOK's measure; the lead 1 Dec 01:15): pressed at the hover, the camera left
+  // at the steering's start speed along the craft's heading, which points at the star, and passed through it in one
+  // frame. The star it hovers by is kept for the departure (the loop below): never through it
   useEffect(() => {
-    if (freeFlight) pacedStar.current = null;
+    if (!freeFlight) {
+      departure.current = null;
+      return;
+    }
+    const hovered = pacedStar.current;
+    departure.current = hovered && atFloor.current ? { starPc: hovered.positionPc, seconds: 0, made: 0, turned: false } : null;
+    pacedStar.current = null;
   }, [freeFlight]);
   const toldSteer = useRef(onSteer);
   toldSteer.current = onSteer;

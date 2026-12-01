@@ -15,6 +15,15 @@ import { MOTION_TOKENS } from '@albedian/design-system';
 export const NEAR_STAR_TAU_S = 2.5;
 /** The hand-over's turn to head at the star takes this long, seconds (MOTION: the camera's 0.75 s). */
 export const HANDOVER_SECONDS = 0.75;
+/**
+ * fly-own-departure-one (RULED by the lead 1 Dec 01:26): the time constant Fly on your own takes up speed by from the hover,
+ * seconds: its own, not the approach's, so the craft is moving off within about a second (the start speed reached within
+ * about one and a half seconds of the turn's end). MOTION's figure from frames at the film's size (1 Dec 01:38): 0.18 s,
+ * the start speed about 1.6 s after the turn's end from the 3.24 au hover (square to the star the distance grows as the
+ * hover times cosh(t / tau), so tau acosh(tau v / hover); MOTION's 1.48 s took the path straight out). LOOK's first
+ * estimate was 0.1 s.
+ */
+export const DEPARTURE_TAU_S = 0.18;
 /** One astronomical unit in parsecs (IAU 2012: 1 au = 149,597,870,700 m; 1 pc = 648,000 / pi au). */
 export const AU_PC = Math.PI / 648_000;
 /** The Sun's absolute visual magnitude. */
