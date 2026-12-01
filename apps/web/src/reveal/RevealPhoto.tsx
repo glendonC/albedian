@@ -579,8 +579,10 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // its own, the star layer telling its numbers as while steering
   const approaching = there && !cone && !steering && steered !== null;
   // What is only true from Earth (the panorama, the photo-frame marks) leaves in the cone view, while steering and while
-  // the flight flies on its own
-  const earthOnly = cone || steering || approaching;
+  // the flight flies on its own. back-free-flight-dissolve-one (the lead's 04:53 line; MOTION's note, LOOK's cuts trace
+  // B1): from Back to Moment's press it no longer counts as steering, so Real sky mounts at the press and the photo comes
+  // back through its own view dissolve from free flight as from the hover, never at full in one picture
+  const earthOnly = cone || ((steering || approaching) && !returning);
   // milkyway-flight-one: while steering the sky is the starless glow's dome, told by the star layer once it has drawn
   const [domeDrawn, setDomeDrawn] = useState(false);
   // ...and at a star the starless glow, told by the Real sky layer once it has drawn (AUDIT-D 18:18)
