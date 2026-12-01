@@ -149,6 +149,11 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
         '--port',
         String(webPort),
         '--strictPort',
+        // field-vite-quiet-one: at warn level, Vite's banner with its own Local and Network addresses stays off the
+        // screen, so the one address a judge sees is the ready line's, given once the sample night is made; Vite's
+        // banner came 47 s before it on a first start, and a page opened from it had Upload alone until a reload
+        '--logLevel',
+        'warn',
       ],
       // The dev server and preview both read the proxy targets from here (apps/web/vite.config.ts)
       env: {

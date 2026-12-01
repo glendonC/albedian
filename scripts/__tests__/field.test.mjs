@@ -1,5 +1,8 @@
+import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -693,4 +696,102 @@ describe('whose output the field start reads', () => {
       expect(cleared.length).toBe(step === plan.api ? 1 : 0);
     }
   });
+});
+
+// field-vite-quiet-one (PLATFORM's judge walk of main 5fe7afd71 on 1 Dec): Vite's own banner put
+// "Local: http://localhost:5173/" on the judge's screen 47 s before "Albedian is ready" on a first start, while the
+// sample night was still being made, and a page opened from it had Upload alone, with no Try a sample night until a
+// reload. The web step starts at warn level, so the one address the start prints is the ready line's, while Vite's
+// warnings and errors still print. The dev server is started here as the plan starts it, on a port of its own.
+async function freeLoopbackPort() {
+  const probe = net.createServer();
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+function accepts(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: 'localhost', port });
+    socket.once('connect', () => { socket.destroy(); resolve(true); });
+    socket.once('error', () => resolve(false));
+  });
+}
+
+/** What the web step's own Vite writes from its start until it is listening and a moment after, then stopped. */
+async function webStepScreen(args, env) {
+  const webRequire = createRequire(path.join(REPO_ROOT, 'apps/web/package.json'));
+  const viteBin = path.join(path.dirname(webRequire.resolve('vite/package.json')), 'bin/vite.js');
+  expect(args.slice(0, 4)).toEqual(['--filter', '@albedian/web', 'exec', 'vite']);
+  const child = spawn(process.execPath, [viteBin, ...args.slice(4)], {
+    cwd: path.join(REPO_ROOT, 'apps/web'),
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let screen = '';
+  child.stdout.on('data', (chunk) => { screen += chunk; });
+  child.stderr.on('data', (chunk) => { screen += chunk; });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  const port = Number(args[args.indexOf('--port') + 1]);
+  try {
+    const deadline = Date.now() + 50_000;
+    while (!(await accepts(port))) {
+      if (child.exitCode !== null || Date.now() > deadline) throw new Error(`the dev server never listened:\n${screen}`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    // Vite's CLI prints its banner as soon as the server listens; a moment more lets the pipe deliver it
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  } finally {
+    child.kill('SIGTERM');
+    await exited;
+  }
+  return screen;
+}
+
+describe("what the field start's screen holds before its ready line", () => {
+  it("puts no address of the web app on the screen but the ready line's: Vite starts at warn level", async () => {
+    const port = await freeLoopbackPort();
+    const plan = fieldPlan({ lan: false, env: {}, webPort: port });
+    const lan = fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {}, webPort: port });
+    for (const step of [plan.web, lan.web]) expect(step.args.slice(-2)).toEqual(['--logLevel', 'warn']);
+    // The same server at Vite's own level shows the banner in this harness, so the absence below is not a slow read
+    const asBefore = plan.web.args.slice(0, -2);
+    const before = await webStepScreen(asBefore, plan.web.env);
+    expect(before).toContain(`localhost:${port}`);
+    const screen = await webStepScreen(plan.web.args, plan.web.env);
+    expect(screen).not.toMatch(/https?:\/\/|Local:|Network:|press h/);
+    // The ready line names the address, once the API and the sample night are ready
+    expect(readyLines(plan, 'music').join('\n')).toContain(`http://localhost:${port}`);
+  }, 120_000);
+
+  it('still prints why the web app could not start, at warn level', async () => {
+    const holder = net.createServer();
+    await new Promise((resolve, reject) => {
+      holder.once('error', reject);
+      holder.listen(0, 'localhost', resolve);
+    });
+    const { port } = holder.address();
+    try {
+      const plan = fieldPlan({ lan: false, env: {}, webPort: port });
+      const webRequire = createRequire(path.join(REPO_ROOT, 'apps/web/package.json'));
+      const viteBin = path.join(path.dirname(webRequire.resolve('vite/package.json')), 'bin/vite.js');
+      const child = spawn(process.execPath, [viteBin, ...plan.web.args.slice(4)], {
+        cwd: path.join(REPO_ROOT, 'apps/web'),
+        env: { ...process.env, ...plan.web.env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let screen = '';
+      child.stdout.on('data', (chunk) => { screen += chunk; });
+      child.stderr.on('data', (chunk) => { screen += chunk; });
+      const code = await new Promise((resolve) => child.once('exit', resolve));
+      expect(code).not.toBe(0);
+      expect(screen).toContain(`Port ${port} is already in use`);
+    } finally {
+      await new Promise((resolve) => holder.close(resolve));
+    }
+  }, 120_000);
 });
