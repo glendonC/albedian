@@ -126,3 +126,18 @@ export function phoneSlotRect(photo: PhotoRect, viewportWidthPx: number, viewpor
   const bottom = Math.min(photo.topPx + photo.heightPx, slot.topPx + slot.heightPx);
   return { leftPx: left, topPx: top, widthPx: Math.max(0, right - left), heightPx: Math.max(0, bottom - top) };
 }
+
+/**
+ * mark-in-fade-one (UIUX-reveal-READY.md, its foot, RULED by the lead 00:12 on 1 Dec, on AUDIT-C's point): the part of the
+ * photo a mark may stand on at phone width. The slot's part (phoneSlotRect), less the outer half of the fade the slot
+ * draws over a photo's top and bottom (phoneEndsMask): a mark's centre at least 20 px inside the slot's top and foot,
+ * where the photo shows at least half. A clip is drawn with no fade, so its slot's part stands whole.
+ */
+export function phoneMarkRect(photo: PhotoRect, viewportWidthPx: number, viewportHeightPx: number = PHONE_DESIGN_HEIGHT_PX, mediaKind?: 'image' | 'video'): PhotoRect {
+  const shown = phoneSlotRect(photo, viewportWidthPx, viewportHeightPx);
+  if (mediaKind === 'video') return shown;
+  const slot = phoneSlotIn(viewportHeightPx, viewportWidthPx);
+  const top = Math.max(shown.topPx, slot.topPx + ENDS_FADE_PX / 2);
+  const bottom = Math.min(shown.topPx + shown.heightPx, slot.topPx + slot.heightPx - ENDS_FADE_PX / 2);
+  return { leftPx: shown.leftPx, topPx: top, widthPx: shown.widthPx, heightPx: Math.max(0, bottom - top) };
+}

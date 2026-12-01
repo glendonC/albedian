@@ -46,8 +46,9 @@ function sidewaysSession(selectedFindingId: string | null): ObservationSession {
   const findings: CelestialFinding[] = [
     // At (437, 60): up 34 is the shortest move
     star('star-high', 'Rigel', 218.5, 59.5),
-    // At (291, 277): the leading side's 87 is the shortest move
-    star('star-low', 'Bellatrix', 72.5, 276.5),
+    // At (291, 270): the leading side's 87 is the shortest move (22 px inside the foot: mark-in-fade-one leaves out a
+    // mark in the outer half of the slot's 40 px fade, and on its side the slot's foot is the window's)
+    star('star-low', 'Bellatrix', 72.5, 269.5),
     // At (230, 200): beside the sheet, never under it
     star('star-beside', 'Saiph', 11.5, 199.5),
     // At (437, 250): under the sheet

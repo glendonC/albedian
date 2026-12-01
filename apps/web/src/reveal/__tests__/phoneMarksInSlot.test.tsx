@@ -10,7 +10,7 @@ import { poseSession, sample } from '../../components/__tests__/poseSessions.js'
 import { sessionPhotoRect } from '../../components/sourcePhotoRect.js';
 import { buildSessionFromSampleAsset } from '../../services/apiClient.js';
 import { DEEP_SKY_CATALOG_URL, forgetDeepSkyTable } from '../deepSky.js';
-import { phoneSlotCrop, phoneSlotRect } from '../phoneSlot.js';
+import { phoneMarkRect, phoneSlotCrop, phoneSlotIn, phoneSlotRect } from '../phoneSlot.js';
 import { REVEAL_ARRIVAL_MS, RevealPhoto } from '../RevealPhoto.js';
 
 vi.mock('../RealSkyLayer.js', async (importOriginal) => {
@@ -44,8 +44,8 @@ const star = (id: string, title: string, yPx: number, magnitude: number): Celest
 // Each star's height on the photo, and so on screen at each window height (the photo's top at 28, -24 and -75.5)
 const STARS = [
   star('star-mid', 'Rigel', 300, 0.2), // 328, 276, 224.5: shown at every height
-  star('star-high', 'Bellatrix', 150, 1.6), // 178, 126, 74.5: above the slot at 637
-  star('star-low', 'Saiph', 600, 2.1), // 628, 576, 524.5: below the slot at 740 and 637
+  star('star-high', 'Bellatrix', 165, 1.6), // 193, 141, 89.5: above the slot at 637 (at 740 23 px inside, past the fade's half)
+  star('star-low', 'Saiph', 585, 2.1), // 613, 561, 509.5: below the slot at 740 and 637 (at 844 25 px inside)
   star('star-top', 'Mintaka', 50, 2.2), // 78: above the slot at 844; off the window at the others
   star('star-foot', 'Alnitak', 680, 1.7), // 708, 656, 604.5: under the slot's foot, over the foot block, at every height
 ];
@@ -219,3 +219,103 @@ describe('phone-marks-in-slot-one: a mark is drawn only where the slot shows its
     expect(tall.drawn.filter((m) => !shortIds.has(m.id)).some((m) => m.id.startsWith('finding-openngc-'))).toBe(true);
   });
 });
+
+// mark-in-fade-one (UIUX-reveal-READY.md, its foot, RULED by the lead 00:12 on 1 Dec, on AUDIT-C's point: one mark per
+// short window stood in the slot's 40 px fade where the photo shows 3 to 5 percent): a mark in the slot's faded top or
+// foot is drawn only where the photo shows at least half, its centre at least 20 px inside the slot's edge; past that it
+// is left out like a mark off the slot, and comes back when shown. A clip has no fade; the laptop is unchanged.
+describe('mark-in-fade-one: a mark in the slot\'s faded edge only where the photo shows at least half', () => {
+  it('leaves out a mark 8 px inside the slot\'s top or foot and keeps one 30 px inside, at 740 tall', () => {
+    // At 740 the photo's top is at -24 and the slot is 118 to 534
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const fade = [star('fade-top', 'Alnilam', 150, 1.0), star('kept-top', 'Mintaka', 172, 1.1), star('fade-foot', 'Saiph', 550, 1.2), star('kept-foot', 'Rigel', 528, 1.3)];
+    const session = { ...night(740), observationSolution: { ...base.observationSolution!, findings: fade } as ObservationSolution } as ObservationSession;
+    act(() => root!.render(createElement(RevealPhoto, { session, ...sent, phone: true, viewportWidthPx: W, viewportHeightPx: 740 })));
+    act(() => vi.advanceTimersByTime(REVEAL_ARRIVAL_MS + 2000));
+    expect(ids()).toEqual(['kept-foot', 'kept-top']);
+    const slot = phoneSlotIn(740, W);
+    for (const b of marks()) {
+      expect(placeOf(b).y).toBeGreaterThanOrEqual(slot.topPx + 20);
+      expect(placeOf(b).y).toBeLessThanOrEqual(slot.topPx + slot.heightPx - 20);
+    }
+    // In a taller window the slot's foot moves down, so the mark 8 px inside the foot at 740 is shown and comes back
+    act(() => root!.render(createElement(RevealPhoto, { session: { ...session, cropTransform: night(844).cropTransform } as ObservationSession, ...sent, phone: true, viewportWidthPx: W, viewportHeightPx: 844 })));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(ids()).toContain('fade-foot');
+  });
+
+  it('on the sample night leaves out the mark AUDIT-C saw in the fade at 637 and at 740, and every drawn mark stands 20 px inside', async () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const NIGHT = JSON.parse(fs.readFileSync(path.join(here, 'fixtures/rpb16NightMarks.json'), 'utf8')) as { asset: SampleAsset; solution: unknown };
+    const TABLE_FILE = fs.readFileSync(path.join(here, '../../../public/catalog/deepsky/openngc.json'), 'utf8');
+    const drawnAt = async (h: number) => {
+      const s0 = buildSessionFromSampleAsset(NIGHT.asset, ObservationSolutionSchema.parse(NIGHT.solution));
+      const session = { ...s0, cropTransform: { ...s0.cropTransform, ...phoneSlotCrop(NIGHT.asset.width, NIGHT.asset.height, W, h) } } as ObservationSession;
+      forgetDeepSkyTable();
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === DEEP_SKY_CATALOG_URL ? new Response(TABLE_FILE) : new Response('', { status: 404 }))));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      root = createRoot(container);
+      act(() => root!.render(createElement(RevealPhoto, { session, ...sent, phone: true, viewportWidthPx: W, viewportHeightPx: h })));
+      for (let i = 0; i < 5; i++) await act(async () => void (await Promise.resolve()));
+      act(() => vi.advanceTimersByTime(REVEAL_ARRIVAL_MS + 2000));
+      const drawn = marks().map((b) => ({ id: b.getAttribute('data-testid')!.replace(/^reveal-mark-/, ''), ...placeOf(b) }));
+      act(() => root!.unmount());
+      root = null;
+      vi.useRealTimers();
+      return drawn;
+    };
+    // AUDIT-C's two: y 119 at 637 (1 px inside the slot's top), y 532 at 740 (2 px inside its foot)
+    const audited = { 637: 'finding-gaia-dr3-4506929502678142336', 740: 'finding-hip-82396' } as const;
+    for (const h of [844, 740, 637] as const) {
+      const drawn = await drawnAt(h);
+      const slot = phoneSlotIn(h, W);
+      for (const m of drawn) {
+        expect(m.y, `${h} ${m.id}`).toBeGreaterThanOrEqual(slot.topPx + 20);
+        expect(m.y, `${h} ${m.id}`).toBeLessThanOrEqual(slot.topPx + slot.heightPx - 20);
+      }
+      if (h !== 844) expect(drawn.map((m) => m.id)).not.toContain(audited[h]);
+    }
+  });
+
+  it('keeps a clip\'s mark near the slot\'s edge, since a clip is drawn with no fade', () => {
+    // A clip 390 by 700 fits inside the slot at 637 (313 tall, from 118), so its top edge is the slot's
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const clip = poseSession(sample('plate_calibrated'), 'video');
+    const near = star('clip-near', 'Rigel', 20, 1.0); // about 9 px inside the slot's top
+    const session = {
+      ...clip,
+      sourceAsset: { ...clip.sourceAsset!, width: PHOTO.width, height: PHOTO.height, displayOrientation: { quarterTurnsClockwise: 0, mirrored: false } },
+      cropTransform: { ...clip.cropTransform, ...phoneSlotCrop(PHOTO.width, PHOTO.height, W, 637, 'video') },
+      observationSolution: { ...clip.observationSolution!, findings: [{ ...near, sourceDetection: { ...near.sourceDetection!, frameTimeSec: clip.observationSolution!.findings.find((f) => f.sourceDetection)?.sourceDetection?.frameTimeSec ?? 0 } }] },
+    } as ObservationSession;
+    act(() => root!.render(createElement(RevealPhoto, { session, ...sent, phone: true, viewportWidthPx: W, viewportHeightPx: 637 })));
+    act(() => vi.advanceTimersByTime(REVEAL_ARRIVAL_MS + 2000));
+    const slot = phoneSlotIn(637, W);
+    const drawn = marks().map((b) => ({ id: b.getAttribute('data-testid')!.replace(/^reveal-mark-/, ''), ...placeOf(b) }));
+    expect(drawn.map((m) => m.id)).toEqual(['clip-near']);
+    expect(drawn[0]!.y).toBeGreaterThanOrEqual(slot.topPx);
+    expect(drawn[0]!.y).toBeLessThan(slot.topPx + 20);
+  });
+
+  it('draws the line at half the fade on a photo, upright or on its side, and none on a clip (phoneMarkRect)', () => {
+    const photo = { leftPx: 0, topPx: -75.5, widthPx: 390, heightPx: 700 };
+    expect(phoneMarkRect(photo, 390, 637)).toEqual({ leftPx: 0, topPx: 138, widthPx: 390, heightPx: 273 });
+    expect(phoneMarkRect(photo, 390, 637, 'image')).toEqual(phoneMarkRect(photo, 390, 637));
+    // A clip is drawn with no fade: its slot's part whole
+    expect(phoneMarkRect(photo, 390, 637, 'video')).toEqual(phoneSlotRect(photo, 390, 637));
+    // On its side the slot is the whole window and its fade lies at the window's top and foot
+    const sideways = { leftPx: 160, topPx: 0, widthPx: 480, heightPx: 390 };
+    expect(phoneMarkRect(sideways, 844, 390)).toEqual({ leftPx: 160, topPx: 20, widthPx: 480, heightPx: 350 });
+    // A photo whose own edge lies inside the line keeps its own edge (the slot's part, then the line)
+    expect(phoneMarkRect({ leftPx: 0, topPx: 200, widthPx: 390, heightPx: 100 }, 390, 637)).toEqual({ leftPx: 0, topPx: 200, widthPx: 390, heightPx: 100 });
+  });
+});
+

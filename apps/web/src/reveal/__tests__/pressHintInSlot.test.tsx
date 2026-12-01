@@ -116,6 +116,18 @@ describe('press-hint-in-slot-one on the sample night, its boxes measured as draw
     expect(size.marks.find((m) => m.id === choice.id)!.name).toBe('Kaus Australis');
   });
 
+  it('390 by 637 with mark-in-fade-one: Shaula left out in the faded foot, the best fit by Kaus Australis, over one ring and no words', () => {
+    // The fixture was measured with Shaula drawn (17 px inside the slot's foot); mark-in-fade-one leaves it out, so Kaus
+    // Australis is the brightest candidate, with no clear place, and point 7's best fit on it is its name's side
+    const { size, candidates, hint, words, bounds } = measured(390, 637);
+    const shaula = size.marks.find((m) => m.name === 'Shaula')!;
+    expect(bounds.y1 - shaula.yPx).toBeLessThan(20);
+    const shaulaBoxes = new Set(boxesOf(shaula, true).map((b) => JSON.stringify(b)));
+    const left = candidates.filter((c) => c.id !== shaula.id).map((c) => ({ ...c, others: c.others.filter((o) => !shaulaBoxes.has(JSON.stringify(o))) }));
+    expect(left.map((c) => c.id)).toEqual(['finding-hip-90185']);
+    expect(hintChoice(left, hint, words, bounds)).toEqual({ id: 'finding-hip-90185', place: 'right' });
+  });
+
   it('390 by 844 and 1440 by 900: nothing moves, the hint by Altair in the place the reveal drew', () => {
     const CLASS = { right: 'reveal-hint', left: 'reveal-hint is-left', under: 'reveal-hint is-under', over: 'reveal-hint is-over' } as const;
     for (const [w, h] of [
@@ -208,8 +220,11 @@ function night(findings: CelestialFinding[]): ObservationSession {
     observationSolution: { ...base.observationSolution!, findings } as ObservationSolution,
   } as ObservationSession;
 }
-// In the slot's foot corner, as Shaula: every place leaves the slot (on screen 17, 414)
-const CORNERED = star('star-corner', 'Shaula', 17, 489.5, 1.6);
+// In the slot's foot corner, as Shaula: drawn (26 px inside the foot, past the fade's half line, mark-in-fade-one), and
+// every place leaves the slot (on screen about 17, 405)
+const CORNERED = star('star-corner', 'Shaula', 17, 480, 1.6);
+// In the outer half of the slot's faded foot (on screen about 17, 414): not drawn at all (mark-in-fade-one)
+const IN_FADE = star('star-in-fade', 'Shaula', 17, 489.5, 1.6);
 // Mid-slot (on screen 150, 250)
 const OPEN = star('star-open', 'Kaus Australis', 150, 325.5, 1.8);
 
@@ -248,6 +263,8 @@ const placeOf = (id: string) => {
 describe('press-hint-in-slot-one: the reveal at 390 by 637', () => {
   it('stands the hint by the next named star where the brightest has no place in the slot', () => {
     const hint = open([CORNERED, OPEN])!;
+    // The brightest is drawn: it is a candidate with no place, not a mark left out
+    expect(document.querySelector('[data-testid="reveal-mark-star-corner"]')).not.toBeNull();
     expect(hint).not.toBeNull();
     expect(hint.style.visibility).toBe('');
     expect(hint.hasAttribute('aria-hidden')).toBe(false);
@@ -255,10 +272,16 @@ describe('press-hint-in-slot-one: the reveal at 390 by 637', () => {
     expect(hint.className).toBe('reveal-hint');
   });
 
-  it('keeps the hint unseen, out of the reading order, where no drawn star has a place', () => {
+  it('keeps the hint unseen, out of the reading order, where a named star is drawn but none has a place', () => {
     const hint = open([CORNERED])!;
+    expect(document.querySelector('[data-testid="reveal-mark-star-corner"]')).not.toBeNull();
     expect(hint.style.visibility).toBe('hidden');
     expect(hint.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('makes no hint where no named star is drawn: its one star left out in the slot\'s faded foot', () => {
+    expect(open([IN_FADE])).toBeNull();
+    expect(document.querySelector('[data-testid="reveal-mark-star-in-fade"]')).toBeNull();
   });
 
   it('keeps clear of the photo\'s credit as of any mark', () => {

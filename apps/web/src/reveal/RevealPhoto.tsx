@@ -39,7 +39,7 @@ import { phoneSteerLine, restHintLine, steerLines, steeringSpeedLine } from '../
 import { CameraFlightSpeedLine } from '../spatial/flight/CameraFlightSpeedLine.js';
 import { readoutDistance } from '../spatial/flight/nearStar.js';
 import { placeFinding } from '../spatial/flight/flightFrame.js';
-import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
+import { isSideways, phoneMarkRect, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
 import { phonePillsFit } from './phonePillsRow.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
 import { hintChoice, markRingPx, pressedMark, type Box, type DrawnRing, type HintChoice, type HintPlace } from './markPress.js';
@@ -681,8 +681,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // names-drawn-width-one: the name rules run on each name's width as drawn here, measured in the reveal's own type
   const names = useNameWidth(phone);
   // phone-marks-in-slot-one: at phone width a mark stands only where the slot shows its place, over the photo and over
-  // Real sky; There, the picked star's mark follows the star with the flight's view, not the photo
-  const shownPx = phone && !there && frame ? phoneSlotRect(frame, viewW, viewH) : null;
+  // Real sky; There, the picked star's mark follows the star with the flight's view, not the photo. mark-in-fade-one:
+  // and only where the slot's faded top and foot show at least half of a photo (phoneMarkRect)
+  const shownPx = phone && !there && frame ? phoneMarkRect(frame, viewW, viewH, session.sourceAsset?.mediaKind) : null;
   const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth, shownPx }).filter((mark) => !there || mark.picked);
   // The order the marks arrive in: brightest first (the motion record)
   // A deep-sky mark is not a matched mark: it takes no place in their arrival and appears without movement (D23)
