@@ -60,11 +60,14 @@ export function suitReadoutTiming(reduced: boolean): { leaveMs: number; arriveMs
 /**
  * The block's classes for a shown state, each after a space, for the readout's className (MOTION's): `place-out` from the
  * leave's first frame until the arrive (its animations end out of sight and hold there), `place-in` from the arrive until
- * the next leave (taking it off would start the shade's own entrance again).
+ * the next leave (taking it off would start the shade's own entrance again). readout-leave-words-ease-one (the lead's
+ * 08:45 line): once gone (away), `place-gone` beside place-out stands the words still at nothing, their animations ended,
+ * so the arrive's words in starts afresh rather than going on from the leave.
  */
 export function suitReadoutClasses(shown: SuitReadoutShown): string {
   const by = shown.byCraft ? ' by-craft' : '';
-  if (shown.phase === 'leaving' || shown.phase === 'away') return `${by} place-out`;
+  if (shown.phase === 'leaving') return `${by} place-out`;
+  if (shown.phase === 'away') return `${by} place-out place-gone`;
   if (shown.phase === 'arriving' || shown.phase === 'placed') return `${by} place-in`;
   return by;
 }

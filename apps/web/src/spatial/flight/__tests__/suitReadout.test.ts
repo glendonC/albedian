@@ -259,7 +259,9 @@ describe('the suit readout, held form (suit-readout-place-one)', () => {
     expect(suitReadoutClasses(SUIT_READOUT_CORNER)).toBe('');
     expect(suitReadoutClasses({ byCraft: false, phase: 'leaving' })).toBe(' place-out');
     expect(suitReadoutClasses({ byCraft: true, phase: 'leaving' })).toBe(' by-craft place-out');
-    expect(suitReadoutClasses({ byCraft: true, phase: 'away' })).toBe(' by-craft place-out');
+    // readout-leave-words-ease-one: gone, the words stand still at nothing (place-gone) so the arrive's words in starts afresh
+    expect(suitReadoutClasses({ byCraft: true, phase: 'away' })).toBe(' by-craft place-out place-gone');
+    expect(suitReadoutClasses({ byCraft: false, phase: 'away' })).toBe(' place-out place-gone');
     expect(suitReadoutClasses({ byCraft: true, phase: 'arriving' })).toBe(' by-craft place-in');
     // place-in stays while it stands, by the craft or back in the corner
     expect(suitReadoutClasses({ byCraft: true, phase: 'placed' })).toBe(' by-craft place-in');
@@ -398,16 +400,45 @@ describe('version three: one place-again a stay at the hover, and no word shown 
     expect(s.settles).toBe(2);
   });
 
-  it('the leave takes the words out by a transition from where they stand, never an animation that starts from full', () => {
-    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/motion.css'), 'utf8');
-    const at = css.indexOf('.flight-readout.place-out > :not(.flight-readout__head),');
-    expect(at).toBeGreaterThan(-1);
-    const rule = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
-    const decls = rule.replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(decls).toMatch(/animation:\s*none;/);
-    expect(decls).toMatch(/opacity:\s*0;/);
-    expect(decls).toMatch(/transition:\s*opacity var\(--look-mo-dur-words-out\)/);
-    expect(decls).not.toMatch(/look-mo-words-out/);
+  // readout-leave-words-ease-one (the lead's 08:45 line, MOTION-film-eleven-for-VIDEO-NOTE.md): version two's transition
+  // never ran in Chrome, so every leave dropped the words in one frame; the words go out on words out again, from where
+  // each stands, over the words in it runs (asked of Chrome: .lanetools/job_compose.mjs in MOTION's worktree)
+  const motionCss = () => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/motion.css'), 'utf8');
+  /** The declarations of the rule whose selector list starts with `first`, comments out, spaces made single. */
+  const declsOf = (css: string, first: string) => {
+    const at = css.indexOf(`\n${first}`);
+    expect(at, first).toBeGreaterThan(-1);
+    return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at)).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+  };
+  const WORDS_IN = 'look-mo-words-in var(--look-mo-dur-words-in) var(--look-mo-ease-std) calc(var(--look-mo-delay-words-in) + var(--look-mo-stagger)) both';
+
+  it('the leave takes the words out on words out over the words in each runs, so each goes from where it stands', () => {
+    const decls = declsOf(motionCss(), '.flight-readout.place-out > :not(.flight-readout__head),');
+    expect(decls).toBe(`animation: ${WORDS_IN}, look-mo-words-out var(--look-mo-dur-words-out) var(--look-mo-ease-std) both;`);
+    expect(decls).not.toMatch(/transition|opacity:/);
+  });
+
+  it('the words in under the leave is the very one the words run standing, so it goes on and is never started again', () => {
+    const css = motionCss();
+    expect(declsOf(css, '.flight-readout > * {')).toBe(`animation: ${WORDS_IN};`);
+    expect(declsOf(css, '.flight-readout__head > :not([data-evidence-class]) {')).toBe(`animation: ${WORDS_IN};`);
+    expect(declsOf(css, '.flight-readout.place-in:not(.is-swapping) > :not(.flight-readout__head),')).toBe(`animation: ${WORDS_IN};`);
+  });
+
+  it('gone, the words stand still at nothing with no animation, after the leave\'s rules, so the arrive starts its words in afresh', () => {
+    const css = motionCss();
+    expect(declsOf(css, '.flight-readout.place-out.place-gone > :not(.flight-readout__head),')).toBe('animation: none; opacity: 0;');
+    expect(css.indexOf('\n.flight-readout.place-out.place-gone')).toBeGreaterThan(css.indexOf('\n.flight-readout.place-out.is-swapping'));
+    expect(css.indexOf('\n.flight-readout.place-out.is-swapping')).toBeGreaterThan(css.indexOf('\n.flight-readout.place-out > :not(.flight-readout__head),'));
+  });
+
+  it('a leave met mid swap lets the swap\'s own words out go on for the parts it takes out', () => {
+    const css = motionCss();
+    const swap = declsOf(css, '.flight-readout.is-swapping > :is(');
+    expect(declsOf(css, '.flight-readout.place-out.is-swapping > :is(')).toBe(swap);
+    // the same parts as the swap's own rule
+    const partsOf = (first: string) => css.slice(css.indexOf(`\n${first}`), css.indexOf('{', css.indexOf(`\n${first}`))).replace(/^[^(]*:is/, '').trim();
+    expect(partsOf('.flight-readout.place-out.is-swapping > :is(')).toBe(partsOf('.flight-readout.is-swapping > :is('));
   });
 
   it('the arrive\'s words rule stands aside while WEB-UX\'s words swap runs, so the swap takes the words out', () => {
