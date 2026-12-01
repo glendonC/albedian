@@ -2,16 +2,18 @@
 
 Albedian runs on your own laptop: a Python service and a web app, with no account and no sign-in. These are the
 README's Quick Start steps in the same order, with what to try once it is running. It was built and walked on
-macOS 26 on an Apple silicon Mac. On Linux it was walked once: README's install in an Ubuntu 24.04.5 x86-64
-container on that Mac, to the sample night, with the browser on the Mac; a Linux desktop browser, arm64 Linux and
-Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never the app).
+macOS 26 on an Apple silicon Mac. On Linux it was walked twice, on 30 November and on 1 December 2026: README's
+install in an Ubuntu 24.04.5 x86-64 container on that Mac, to the sample night, with the browser on the Mac; a Linux
+desktop browser, arm64 Linux and Windows have not been tried (CI runs the tests and the build on Ubuntu 24.04, never
+the app).
 
 ## 1. What you need
 
 Node 22 or later; pnpm 10.7.1 (without pnpm, `npm install -g pnpm@10.7.1` installs it);
 [uv](https://docs.astral.sh/uv/); ffmpeg with ffprobe on the `PATH` (7.1 or later for iPhone HEIC photos; JPEG works
 with any); a browser with WebGL 2. The app was tested in Chrome and in Safari on the iPhone simulator; desktop
-Safari was not tested.
+Safari was not tested. Ubuntu 24.04's own ffmpeg is 6.1.1, so there an iPhone HEIC photo is refused until a newer
+ffmpeg is installed; `pnpm field --check` says so.
 
 ## 2. Install and start
 
