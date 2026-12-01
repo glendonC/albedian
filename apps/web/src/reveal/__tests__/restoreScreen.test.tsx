@@ -7,8 +7,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import postcss from 'postcss';
 import { compareLabelTop, LOGO_FOOT_PX, RestoreSteps } from '../RestoreParts.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { orientedSize, type ObservationSolution, type UploadJob } from '@albedian/contracts';
-import { poseSession, sample } from '../../components/__tests__/poseSessions.js';
+import { orientedSize, type CelestialFinding, type ObservationSession, type ObservationSolution, type UploadJob } from '@albedian/contracts';
+import { poseSession, sample, starsOf } from '../../components/__tests__/poseSessions.js';
 import { RevealPhoto } from '../RevealPhoto.js';
 import { restorationRows, type Restoration } from '../restoration.js';
 import { resetDrawnPhotos } from '../drawnPhoto.js';
@@ -460,6 +460,14 @@ describe('D15: marks over the compare and zooming both pictures together (UIUX-r
     act(() => {
       compare().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, clientX, clientY }));
     });
+  // restore-compare-open-one: the compare opens at its largest zoom; a case that zooms from the whole photo goes there
+  // first with Esc
+  const toWhole = () => {
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+  };
 
   it('draws the original under the restored picture in the compare, both in a zoom layer of their own', () => {
     done();
@@ -489,6 +497,7 @@ describe('D15: marks over the compare and zooming both pictures together (UIUX-r
   it('adds up a burst of wheel steps in one frame, as a trackpad sends them', () => {
     done();
     place();
+    toWhole();
     act(() => {
       for (let i = 0; i < 4; i += 1) compare().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX: 200, clientY: 300 }));
     });
@@ -499,6 +508,7 @@ describe('D15: marks over the compare and zooming both pictures together (UIUX-r
   it('pans both with a drag while zoomed, leaving the line, and moves the line with a press', () => {
     done();
     place();
+    toWhole();
     wheel(-300);
     const before = layers()[0]!.style.transform;
     const split = compare().style.getPropertyValue('--split');
@@ -610,6 +620,157 @@ describe('D15: marks over the compare and zooming both pictures together (UIUX-r
   it('shows the photo bare while Original pixels is pressed: no compare', () => {
     show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation: { quarterTurnsClockwise: 0, mirrored: false } }, { originalPixels: true });
     expect(q('[data-testid="restore-compare"]')).toBeNull();
+  });
+});
+
+describe('restore-compare-open-one (UIUX-restore-compare-open-READY.md, ruling THREE): the compare opens where its change can be seen', () => {
+  // A photo far larger than its frame, as in D15's cases: its largest zoom (its real pixels) is well above whole
+  const big = (solution: ObservationSolution = sample('plate_calibrated') as ObservationSolution) => {
+    const session = poseSession(solution);
+    return { ...session, sourceAsset: { ...session.sourceAsset!, width: 9600, height: 5400 } };
+  };
+  const done = (session: ObservationSession, extra: Record<string, unknown> = {}) =>
+    show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation: { quarterTurnsClockwise: 0, mirrored: false } }, { session, ...extra });
+  const compare = () => q('[data-testid="restore-compare"]') as HTMLElement;
+  const layers = () => [...compare().querySelectorAll('.restore-compare__layer')] as HTMLElement[];
+  const parts = () => /^translate\((-?[\d.e-]+)px, (-?[\d.e-]+)px\) scale\(([\d.e-]+)\)$/.exec(layers()[0]!.style.transform)!.slice(1).map(Number);
+  const median = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  };
+  // The fixtures' solve is for a 960 by 540 frame, so its marks spread over the photo only at that size; in a 640 by
+  // 400 window that photo is drawn at two thirds of its real pixels, so its largest zoom is one and a half
+  const small = { viewportWidthPx: 640, viewportHeightPx: 400 };
+  /** Where the reveal draws the matched marks of `session` with no compare over it, in the window's pixels. */
+  const matchedMarks = (session: ObservationSession, extra: Record<string, unknown> = {}) => {
+    show({ phase: 'idle' } as Restoration, { session, ...extra });
+    return all('.reveal-mark.is-catalog').map((m) => ({ x: parseFloat((m as HTMLElement).style.left), y: parseFloat((m as HTMLElement).style.top) }));
+  };
+  /** The zoom the compare opens at: its largest, centred on (cx, cy) in the frame's pixels, held inside the photo. */
+  const opening = (cx: number, cy: number, asset = big().sourceAsset) => {
+    const w = parseFloat(compare().style.width);
+    const h = parseFloat(compare().style.height);
+    const z = orientedSize(asset.width, asset.height, asset.displayOrientation).widthPx / w;
+    return { w, h, z, tx: Math.min(0, Math.max(w * (1 - z), w / 2 - cx * z)), ty: Math.min(0, Math.max(h * (1 - z), h / 2 - cy * z)) };
+  };
+
+  it('opens at its largest zoom, centred on the median place of the matched marks, the marks stepped aside', () => {
+    const session = poseSession(sample('plate_calibrated') as ObservationSolution);
+    const marks = matchedMarks(session, small);
+    expect(marks.length).toBeGreaterThan(2);
+    done(session, small);
+    const left = parseFloat(compare().style.left);
+    const top = parseFloat(compare().style.top);
+    const cx = median(marks.map((m) => m.x)) - left;
+    const cy = median(marks.map((m) => m.y)) - top;
+    const want = opening(cx, cy, session.sourceAsset!);
+    expect(want.z).toBeGreaterThan(1);
+    // Centred, not held at an edge, so the centre itself is what is read
+    expect(want.tx).toBeCloseTo(want.w / 2 - cx * want.z, 6);
+    expect(want.ty).toBeCloseTo(want.h / 2 - cy * want.z, 6);
+    expect(want.tx).toBeLessThan(0);
+    expect(want.ty).toBeLessThan(0);
+    const [tx, ty, z] = parts();
+    expect(z).toBeCloseTo(want.z, 6);
+    expect(tx).toBeCloseTo(want.tx, 6);
+    expect(ty).toBeCloseTo(want.ty, 6);
+    // Both pictures together, and the marks aside while zoomed (D15)
+    expect(layers()[1]!.style.transform).toBe(layers()[0]!.style.transform);
+    expect(q('[data-testid="reveal-marks"]')).toBeNull();
+  });
+
+  it('takes the matched marks alone: a predicted mark drawn elsewhere does not move where it opens', () => {
+    // A predicted star, picked, is drawn through the verified solve away from the matched three
+    const solution = sample('plate_calibrated') as ObservationSolution;
+    // A predicted star as the fixtures write one (the pose sample's), placed inside this photo's sky
+    const star = starsOf(sample('pose_moon_level_head'))[0]!;
+    const predicted = { ...star, observationSolutionId: solution.id, skyPosition: { ...star.skyPosition, raDeg: 70, decDeg: -5 } } as CelestialFinding;
+    const session = { ...poseSession({ ...solution, findings: [...solution.findings, predicted] }), selectedFindingId: predicted.id };
+    show({ phase: 'idle' } as Restoration, { session, ...small });
+    expect(all('.reveal-mark.is-predicted')).toHaveLength(1);
+    const marks = all('.reveal-mark.is-catalog').map((m) => ({ x: parseFloat((m as HTMLElement).style.left), y: parseFloat((m as HTMLElement).style.top) }));
+    expect(marks).toHaveLength(3);
+    done(session, small);
+    const cx = median(marks.map((m) => m.x)) - parseFloat(compare().style.left);
+    const cy = median(marks.map((m) => m.y)) - parseFloat(compare().style.top);
+    const want = opening(cx, cy, session.sourceAsset!);
+    expect(want.tx).toBeCloseTo(want.w / 2 - cx * want.z, 6);
+    expect(want.ty).toBeCloseTo(want.h / 2 - cy * want.z, 6);
+    const [tx, ty, z] = parts();
+    expect(z).toBeCloseTo(want.z, 6);
+    expect(tx).toBeCloseTo(want.tx, 6);
+    expect(ty).toBeCloseTo(want.ty, 6);
+  });
+
+  it('opens on the photo\'s middle when no matched mark is drawn', () => {
+    const solution = sample('plate_calibrated') as ObservationSolution;
+    const noMatched = { ...solution, findings: solution.findings.filter((f) => f.evidenceClass !== 'catalog_matched') };
+    expect(matchedMarks(big(noMatched))).toEqual([]);
+    done(big(noMatched));
+    const want = opening(parseFloat(compare().style.width) / 2, parseFloat(compare().style.height) / 2);
+    const [tx, ty, z] = parts();
+    expect(z).toBeCloseTo(want.z, 6);
+    expect(tx).toBeCloseTo(want.tx, 6);
+    expect(ty).toBeCloseTo(want.ty, 6);
+  });
+
+  it('returns to the whole photo on Esc, the marks back, and on a second visit opens the same way again', async () => {
+    done(big());
+    const first = layers()[0]!.style.transform;
+    expect(first).not.toBe('translate(0px, 0px) scale(1)');
+    await untilSplit(compare, '50%');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(q('[data-testid="reveal-marks"]')).not.toBeNull();
+    // Leaving the compare (Original pixels shows the photo bare) and coming back is a second visit
+    done(big(), { originalPixels: true });
+    expect(q('[data-testid="restore-compare"]')).toBeNull();
+    done(big());
+    expect(layers()[0]!.style.transform).toBe(first);
+  });
+
+  it('returns to the whole photo on a second press of the current label', async () => {
+    done(big());
+    await untilSplit(compare, '50%');
+    const original = [...container.querySelectorAll('.restore-compare__label')].find((b) => b.textContent === 'Original') as HTMLButtonElement;
+    act(() => original.click());
+    expect(compare().style.getPropertyValue('--split')).toBe('100%');
+    expect(layers()[0]!.style.transform).not.toBe('translate(0px, 0px) scale(1)');
+    act(() => original.click());
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+  });
+
+  it('takes the median place of the marks, in the frame\'s own pixels, or the frame\'s middle with none', async () => {
+    const { compareOpenAt } = await import('../RestoreParts.js');
+    const frame = { leftPx: 100, topPx: 40, widthPx: 800, heightPx: 450 };
+    // Odd: the middle value of each axis on its own, not the middle mark
+    expect(compareOpenAt([{ xPx: 900, yPx: 50 }, { xPx: 120, yPx: 400 }, { xPx: 300, yPx: 60 }], frame)).toEqual({ xPx: 200, yPx: 20 });
+    // Even: halfway between the two middle values
+    expect(compareOpenAt([{ xPx: 100, yPx: 40 }, { xPx: 500, yPx: 90 }, { xPx: 300, yPx: 70 }, { xPx: 900, yPx: 490 }], frame)).toEqual({ xPx: 300, yPx: 40 });
+    expect(compareOpenAt([], frame)).toEqual({ xPx: 400, yPx: 225 });
+  });
+
+  it('opens whole where the largest zoom is whole: a photo drawn at its real pixels or larger, and a clip', async () => {
+    // The sample's own 960 by 540 photo in a 1440 by 900 window is drawn above its real pixels
+    show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation: { quarterTurnsClockwise: 0, mirrored: false } });
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(q('[data-testid="reveal-marks"]')).not.toBeNull();
+    // A clip's compare does not zoom (D34), whatever point it is given
+    const { RestoreCompare } = await import('../RestoreParts.js');
+    const rect = { leftPx: 0, topPx: 100, widthPx: 800, heightPx: 450 };
+    act(() => root.render(createElement(RestoreCompare, { rect, src: '/v.mp4', originalSrc: '/o.mp4', maxZoom: 4, openAt: { xPx: 100, yPx: 100 }, clipParent: null })));
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+    // A still given no point opens whole, as the phone's compare does
+    act(() => root.render(createElement(RestoreCompare, { key: 'still', rect, src: '/v.png', originalSrc: '/o.png', maxZoom: 4 })));
+    expect(layers()[0]!.style.transform).toBe('translate(0px, 0px) scale(1)');
+    // Given a point, at its largest zoom about it, held inside the photo
+    act(() => root.render(createElement(RestoreCompare, { key: 'open', rect, src: '/v.png', originalSrc: '/o.png', maxZoom: 4, openAt: { xPx: 100, yPx: 100 } })));
+    expect(layers()[0]!.style.transform).toBe('translate(0px, -175px) scale(4)');
+    act(() => root.render(createElement(RestoreCompare, { key: 'mid', rect, src: '/v.png', originalSrc: '/o.png', maxZoom: 4, openAt: { xPx: 400, yPx: 225 } })));
+    expect(layers()[0]!.style.transform).toBe('translate(-1200px, -675px) scale(4)');
   });
 });
 

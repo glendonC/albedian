@@ -15,7 +15,7 @@ import { blockLeaveMs, linesLeaveMs, reducedMotion, useLeaving, useWordsSwap } f
 import { useEasedFade } from '../hooks/useEasedFade.js';
 import { EvidenceTag, LookIcon, Logo, MainAction, SecondAction } from '../look/index.js';
 import { SIDE_FADE } from '../components/SourcePhotoStage.js';
-import { RestoreCompare, RestorePhoneFoot, RestorePhoneStopped, RestorePhoneWait, RestoreSteps, RestoreVersionRow, RestoreVersions, RestoreWhy } from './RestoreParts.js';
+import { compareOpenAt, RestoreCompare, RestorePhoneFoot, RestorePhoneStopped, RestorePhoneWait, RestoreSteps, RestoreVersionRow, RestoreVersions, RestoreWhy } from './RestoreParts.js';
 import type { Restoration } from './restoration.js';
 import { sessionPhotoRect, useViewportSize } from '../components/sourcePhotoRect.js';
 import { PhotoCorners } from './PhotoCorners.js';
@@ -1728,6 +1728,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           orientation={shownVersion && shownVersion.id !== restoration.job.variantId ? shownVersion.orientation : restoration.orientation}
           maxZoom={asset.mediaKind === 'video' ? 1 : uprightWidth / Math.max(1, frame.widthPx)}
           onZoomed={setCompareZoomed}
+          openAt={compareOpenAt(marks.filter((mark) => mark.kind === 'catalog'), frame)}
           clipParent={asset.mediaKind === 'video' ? clipVideo : undefined}
           labelHost={compareLabelHost}
         />

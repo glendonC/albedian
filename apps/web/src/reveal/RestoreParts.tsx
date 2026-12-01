@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { elapsedWords, useElapsedRows } from './elapsedRows.js';
 import { drawableVersion, standsAlone, type ListedVersion } from './firstNeedCopies.js';
@@ -206,6 +206,40 @@ const PRESS_SLOP_PX = 3;
 type Zoom = { z: number; tx: number; ty: number };
 const WHOLE: Zoom = { z: 1, tx: 0, ty: 0 };
 
+/** A point in the compare's frame, in the frame's own pixels. */
+export type FramePoint = { xPx: number; yPx: number };
+
+/**
+ * restore-compare-open-one (UIUX-restore-compare-open-READY.md, ruling THREE): where the compare opens, in the frame's
+ * own pixels: the median place of the reveal's drawn matched marks (median x, median y), which keeps the centre off a
+ * lamp, the Moon or the ground; with no matched mark, the frame's middle. `marks` are in the window's pixels.
+ */
+export function compareOpenAt(marks: readonly FramePoint[], frame: PhotoRect): FramePoint {
+  if (marks.length === 0) return { xPx: frame.widthPx / 2, yPx: frame.heightPx / 2 };
+  const median = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  };
+  return { xPx: median(marks.map((m) => m.xPx)) - frame.leftPx, yPx: median(marks.map((m) => m.yPx)) - frame.topPx };
+}
+
+/** A zoom held inside the photo: the frame never shows past the picture's edges. */
+function clampedIn(rect: PhotoRect, next: Zoom): Zoom {
+  return {
+    z: next.z,
+    tx: Math.min(0, Math.max(rect.widthPx * (1 - next.z), next.tx)),
+    ty: Math.min(0, Math.max(rect.heightPx * (1 - next.z), next.ty)),
+  };
+}
+
+/** The compare's largest zoom (the photo's real pixels) centred on `at`, held inside the photo; whole where that is 1. */
+function openedAt(rect: PhotoRect, maxZoom: number, at: FramePoint): Zoom {
+  const z = Math.max(1, maxZoom);
+  if (z <= 1) return WHOLE;
+  return clampedIn(rect, { z, tx: rect.widthPx / 2 - at.xPx * z, ty: rect.heightPx / 2 - at.yPx * z });
+}
+
 /**
  * The compare (D10; CMP_CSS and the page's script in .cache/uiux/restore): in the photo's own frame, the restored
  * picture over the original, cut at the line. The line starts at the right edge and glides to the middle; a press
@@ -232,6 +266,12 @@ export const RestoreCompare: React.FC<{
   /** Told whether the compare is zoomed in, so the marks can step aside. */
   onZoomed?: (zoomed: boolean) => void;
   /**
+   * restore-compare-open-one (ruling THREE): a still's compare given this point opens already at its largest zoom,
+   * centred on it (frame pixels, compareOpenAt), with no zoom-in move; unset, or on a clip, it opens whole. Read once, as
+   * the compare first stands.
+   */
+  openAt?: FramePoint;
+  /**
    * A clip (D34): the stage's own playing original, the parent of the one clock. The restored clip is drawn over it,
    * muted, cut at the line, following it by Topaz's rule (clipSync.ts); the original is not drawn again, and the clip
    * does not zoom.
@@ -254,7 +294,7 @@ export const RestoreCompare: React.FC<{
    * drawn. A version switch keeps a restored picture drawn throughout (clipswap-1), so it stays true.
    */
   onRestoredDrawn?: (drawn: boolean) => void;
-}> = ({ rect, src, originalSrc, originalOrientation, fade, orientation = { quarterTurnsClockwise: 0, mirrored: false }, maxZoom = 1, onZoomed, clipParent, slot, labelHost = null, onRestoredDrawn }) => {
+}> = ({ rect, src, originalSrc, originalOrientation, fade, orientation = { quarterTurnsClockwise: 0, mirrored: false }, maxZoom = 1, onZoomed, openAt, clipParent, slot, labelHost = null, onRestoredDrawn }) => {
   const clip = clipParent !== undefined;
   const boxRect = slot ?? rect;
   // compare-music-1 (DECIDED-BY-LEAD 12:41 on 24 Nov): the compare's arrival counts as a reveal for the music; it is
@@ -293,12 +333,13 @@ export const RestoreCompare: React.FC<{
   const down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [split, setSplit] = useState(100);
   const [drag, setDrag] = useState(false);
-  const [zoom, setZoom] = useState<Zoom>(WHOLE);
+  const [zoom, setZoom] = useState<Zoom>(() => (clip || !openAt ? WHOLE : openedAt(rect, maxZoom, openAt)));
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const zoomed = zoom.z > 1;
   useEffect(() => afterPaint(() => setSplit(50)), []);
-  useEffect(() => onZoomed?.(zoomed), [zoomed, onZoomed]);
+  // Before the first paint, so a compare that opens zoomed is never drawn with the marks still over it
+  useLayoutEffect(() => onZoomed?.(zoomed), [zoomed, onZoomed]);
 
   // Points in the frame's own pixels, whatever size it is drawn at
   const local = (clientX: number, clientY: number) => {
@@ -309,11 +350,7 @@ export const RestoreCompare: React.FC<{
       fraction: Math.max(0, Math.min(100, (100 * (clientX - r.left)) / Math.max(1, r.width))),
     };
   };
-  const clamped = (next: Zoom): Zoom => ({
-    z: next.z,
-    tx: Math.min(0, Math.max(rect.widthPx * (1 - next.z), next.tx)),
-    ty: Math.min(0, Math.max(rect.heightPx * (1 - next.z), next.ty)),
-  });
+  const clamped = (next: Zoom): Zoom => clampedIn(rect, next);
   const limit = Math.max(1, maxZoom);
 
   useEffect(() => {

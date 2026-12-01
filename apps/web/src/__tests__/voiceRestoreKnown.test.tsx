@@ -224,6 +224,10 @@ describe('a stored restoration, known from the records', () => {
     await waitUntil(() => expect(q('[data-testid="reveal-marks"]')).not.toBeNull());
     await typeAndSend('make the sky clearer');
     await waitUntil(() => expect(compareShown()).toBe(true));
+    // restore-compare-open-one: the compare opens at its largest zoom with the marks aside (D15); Esc brings the whole
+    // photo and its marks back
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await waitUntil(() => expect(q('[data-testid="reveal-marks"]')).not.toBeNull());
     // A star's card open, then Original pixels pressed on it: the photo whole, the compare gone
     const mark = q('[data-testid^="reveal-mark-"]') as HTMLButtonElement;
     await act(async () => mark.click());
