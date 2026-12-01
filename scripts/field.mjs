@@ -112,11 +112,14 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
     // field-start-fast-one: the web package's own build (apps/web/package.json) without its typecheck, which changes
     // nothing the build serves and took 8.8 s of a 15.4 s field build with no line printed [tested, discovery walk];
     // it stays in pnpm typecheck, the package's own build and CI's gates
+    // lan-build-lines-one: nor the public folder's check as a step of its own, since the web app's Vite config runs the
+    // same check as a plugin at build start and refuses the build itself (scripts/verify-public-tracked.mjs); and the
+    // vite build at error level, so a judge's first screen holds no table of built files, no advice on chunk sizes and
+    // no OK line twice, while a failing build still prints why
     build: lan
       ? {
           steps: [
-            { command: process.execPath, args: ['scripts/verify-public-tracked.mjs'] },
-            { command: 'pnpm', args: ['--filter', '@albedian/web', 'exec', 'vite', 'build'] },
+            { command: 'pnpm', args: ['--filter', '@albedian/web', 'exec', 'vite', 'build', '--logLevel', 'error'] },
             { command: process.execPath, args: ['scripts/check-built-page.mjs', 'apps/web/dist'] },
           ],
           // phone-code-home-one (UIUX-phone-code-READY.md Q3): the phone's address, baked into this start's build, for the

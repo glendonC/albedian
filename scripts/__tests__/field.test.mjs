@@ -80,11 +80,7 @@ describe('field start plan', () => {
 
   it('with --lan builds the web app first and serves only that build with vite preview', () => {
     const plan = fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: { KEEP: '1' } });
-    expect(plan.build.steps.map(asPackageStep)).toEqual([
-      'node ../../scripts/verify-public-tracked.mjs',
-      'vite build',
-      'node ../../scripts/check-built-page.mjs dist',
-    ]);
+    expect(plan.build.steps.map(asPackageStep)).toEqual(['vite build --logLevel error', 'node ../../scripts/check-built-page.mjs dist']);
     expect(plan.build.env.KEEP).toBe('1');
     // phone-code-home-one (UIUX-phone-code-READY.md Q3, the lead's line of 22:20 on 27 Nov): the build made at this start
     // carries the phone's address for the laptop's home to offer as a code; the plain start makes no build and has none
@@ -192,8 +188,34 @@ describe('the --lan build', () => {
       'node ../../scripts/check-built-page.mjs dist',
     ]);
     const plan = fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {} });
-    expect(plan.build.steps.map(asPackageStep)).toEqual(packageSteps.filter((step) => step !== 'tsc --noEmit'));
+    // lan-build-lines-one: nor the public folder's check as a step of its own, which the vite build runs again at
+    // build start (the next test); and the vite build speaks only to say why it failed
+    const asField = (step) => (step === 'vite build' ? 'vite build --logLevel error' : step);
+    const kept = packageSteps.filter((step) => step !== 'tsc --noEmit' && step !== 'node ../../scripts/verify-public-tracked.mjs');
+    expect(plan.build.steps.map(asPackageStep)).toEqual(kept.map(asField));
     for (const step of plan.build.steps) expect([step.command, ...step.args].join(' ')).not.toMatch(/tsc|typecheck/);
+  });
+
+  // lan-build-lines-one (the lead's yes at 23:25 on 30 Nov): the walk of 30 Nov saw the public folder's OK line twice on
+  // a judge's first screen, from the step and again from the vite build, and Vite's own advice on chunk sizes under a
+  // table of built files. The check stays in the build itself, and a failing build still says why
+  it('checks the public folder once, inside the vite build, and keeps only what says why a build failed', () => {
+    const plan = fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {} });
+    const lines = plan.build.steps.map((step) => [step.command, ...step.args].join(' '));
+    expect(lines.filter((line) => line.includes('verify-public-tracked'))).toEqual([]);
+    // The web app's Vite config runs the same check as a plugin at build start and refuses the build on a file git does
+    // not track (verify-public-tracked.test.mjs loads every Vite config and builds the app's own to show it); its OK line
+    // goes through Vite's logger, so error level drops it while a refusal, thrown, still prints
+    const viteConfig = fs.readFileSync(path.join(REPO_ROOT, 'apps/web/vite.config.ts'), 'utf8');
+    expect(viteConfig).toMatch(/import \{ verifyPublicTracked \} from '\.\.\/\.\.\/scripts\/verify-public-tracked\.mjs'/);
+    expect(viteConfig).toMatch(/plugins: \[[^\]]*verifyPublicTracked\(\)/);
+    const vite = plan.build.steps.find((step) => step.args.includes('vite'));
+    expect(vite.args.slice(-3)).toEqual(['build', '--logLevel', 'error']);
+    // Every other step prints as it did: the built page's check says OK or why it refused
+    expect(plan.build.steps.filter((step) => step.args.includes('--logLevel'))).toEqual([vite]);
+    expect(lines.at(-1)).toBe(`${process.execPath} scripts/check-built-page.mjs apps/web/dist`);
+    // The plain start makes no build at all
+    expect(fieldPlan({ lan: false, env: {} }).build).toBeNull();
   });
 
   it('runs its steps in order from the repository with the build environment, and stops at the first that fails', () => {
@@ -206,7 +228,7 @@ describe('the --lan build', () => {
       };
       return { why: runBuild(build, '/repo', run), calls };
     };
-    const passed = outcome([{ status: 0 }, { status: 0 }, { status: 0 }]);
+    const passed = outcome([{ status: 0 }, { status: 0 }]);
     expect(passed.why).toBeNull();
     expect(passed.calls.map((c) => [c.command, ...c.args])).toEqual(build.steps.map((s) => [s.command, ...s.args]));
     for (const call of passed.calls) {
@@ -214,13 +236,17 @@ describe('the --lan build', () => {
       expect(call.env).toBe(build.env);
       expect(call.stdio).toBe('inherit');
     }
-    const second = outcome([{ status: 0 }, { status: 3 }, { status: 0 }]);
+    const first = outcome([{ status: 1 }, { status: 0 }]);
+    expect(first.why).toBe('exit code 1');
+    expect(first.calls).toHaveLength(1);
+    const second = outcome([{ status: 0 }, { status: 3 }]);
     expect(second.why).toBe('exit code 3');
     expect(second.calls).toHaveLength(2);
     expect(outcome([{ status: null, signal: 'SIGTERM' }]).why).toBe('SIGTERM');
-    const missing = outcome([{ status: 0 }, { status: 0 }, { error: new Error('spawn pnpm ENOENT'), status: null }]);
+    // The vite build, run by pnpm, is the first step
+    const missing = outcome([{ error: new Error('spawn pnpm ENOENT'), status: null }, { status: 0 }]);
     expect(missing.why).toBe('spawn pnpm ENOENT');
-    expect(missing.calls).toHaveLength(3);
+    expect(missing.calls).toHaveLength(1);
     // spawnSync's own failure is the reason even beside a status of 0 or the signal it killed the step with
     expect(outcome([{ error: new Error('spawnSync node ENOBUFS'), status: 0 }]).why).toBe('spawnSync node ENOBUFS');
     expect(outcome([{ error: new Error('spawnSync node ETIMEDOUT'), status: null, signal: 'SIGTERM' }]).why).toBe('spawnSync node ETIMEDOUT');
