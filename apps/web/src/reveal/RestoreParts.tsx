@@ -555,6 +555,20 @@ export const RestorePhoneFoot: React.FC<{
 );
 
 /**
+ * The phone's one row while a clip's steps work together (ruling FOUR, UIUX-clipphone-row-READY.md, as amended by the
+ * lead at 13:58 on 1 Dec; phone-clip-row-one): Restoring while it is at work, since a worker counts each frame as it
+ * finishes it while Opened and Encoding move in the pool's runs of frames, else the furthest step at work. The first
+ * step at work stood still while Restoring counted unseen (longest still on the walk's records: 38 s at 1080p and 115 s
+ * at 4K; the furthest step 97 s and 115 s; this rule 8 s and 23 s once Restoring began). That step alone is handed
+ * on, so the row's seconds (useElapsedRows) are its own. A still has one step at work at most, so its row is as before;
+ * the laptop draws every row.
+ */
+function shownAtWork(rows: readonly RestoreRow[]): RestoreRow[] {
+  const shown = rows.find((row) => row.stage === 'restore' && row.state === 'now') ?? rows.findLast((row) => row.state === 'now');
+  return shown === undefined ? [] : [shown];
+}
+
+/**
  * D38 items 2 and 3 at phone width (UIUX-restorephone-READY.md, UIUX-clipphone-READY.md section 4; rp-clip): while the
  * restoration works, D2's phone row in the counts' place (or at top 590 px above D16's player on a clip) with the step
  * the job is on in D10's words, or "Queued" and the jobs ahead; Cancel where Ask out loud sat, held pressed from the
@@ -566,7 +580,7 @@ export const RestorePhoneWait: React.FC<{ job: UploadJob; onCancel: () => Promis
   clip = false,
   inert = false,
 }) => {
-  const rows = useElapsedRows(restorationRows(job), job.id);
+  const rows = useElapsedRows(shownAtWork(restorationRows(job)), job.id);
   const now = rows.find((row) => row.state === 'now') ?? null;
   const [asked, setAsked] = useState(false);
   useEffect(() => setAsked(false), [job.id]);
