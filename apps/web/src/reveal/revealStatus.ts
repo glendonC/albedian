@@ -103,6 +103,30 @@ export function isSunPhaseWarning(warning: string): boolean {
   return SUN_PHASE.test(warning);
 }
 
+/**
+ * The solve warnings that say where a body stood in the sky from the ephemeris alone, so predicted figures as the Sun's
+ * sentence is (moon-line-predicted-one; AUDIT-C's evidence sweep of the film's draft nine; UIUX-warning-tags-NOTE.md,
+ * 01:11 on 1 Dec, taken as given at the lead's order of 01:08). Told by their starts, word for word:
+ * - the Moon's height, pose_estimate.py MOON_NOT_UP;
+ * - the Sun up by day, pose_estimate.py DAYTIME;
+ * - the Sun too low, sun_pose.py SUN_LOW, its first sentence (the one on screen).
+ * The two that compare the picture with the prediction (the camera's clock, the skyline) keep no tag, so their measured
+ * half is not called predicted.
+ */
+const PREDICTED_FIGURE_STARTS: readonly string[] = [
+  'The sky is not lined up over the picture: the Moon was not more than ',
+  "The sky is not lined up over the picture: the Sun was above the horizon at the frame's moment",
+  "The sky is not lined up over the picture: the Sun was too low at the photo's time to line it up with.",
+];
+
+/**
+ * Whether a warning holds a figure worked out from the ephemeris or the catalog, so the Predicted tag stands over it
+ * wherever the reveal draws it (StatusWarning.tsx): the Sun's band sentence and the three starts above.
+ */
+export function isPredictedFigureWarning(warning: string): boolean {
+  return isSunPhaseWarning(warning) || PREDICTED_FIGURE_STARTS.some((start) => warning.startsWith(start));
+}
+
 /** A text's first sentence, cut at its first ". " (C5's rule), or the whole text when it has one sentence. */
 export function firstSentenceOf(text: string): string {
   const end = text.indexOf('. ');
