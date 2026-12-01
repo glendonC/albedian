@@ -186,6 +186,8 @@ function tileTints(tile: CatalogStarCoreTile): Float32Array {
 }
 
 const keyOfReference = (r: Vec3) => r.join(',');
+/** arrival-row-keyed-one: the row known for every place, where no catalog can bring one (no GL, no catalog). */
+const ROW_KNOWN_EVERYWHERE = '*';
 
 /**
  * back-floor-no-jump-one: the drawn camera as a take or a test reads it (data-drawn): where it stands, parsecs, the way
@@ -527,8 +529,14 @@ export const FlightStarsLayer: React.FC<{
     if (autopilotRef.current && raise) setSpeed.current = Math.max(STEER_START_SPEED_PC_S, d / tau.current);
   };
   // star-row-in-time-one (the lead's order of 29 Nov; LOOK's goflight-check-one.md section 1): whether the tiles that
-  // could hold the star flown to's own row are all in (askRow, below), so a star still on its bare place has no row
-  const rowKnown = useRef(false);
+  // could hold the star flown to's own row are all in (askRow, below), so a star still on its bare place has no row.
+  // arrival-row-keyed-one (AUDIT-C's verdict on arrival-own-row-two; the lead's 09:39 line): known for one place only, the
+  // place it was settled for (ROW_KNOWN_EVERYWHERE where no catalog can bring a row), so a new place starts unknown
+  const rowKnownFor = useRef<string | null>(null);
+  const placeKeyNow = (): string => (cameraRef.current ? keyOfReference(cameraRef.current.referencePc) : '');
+  const rowKnownHere = (): boolean => rowKnownFor.current === ROW_KNOWN_EVERYWHERE || rowKnownFor.current === placeKeyNow();
+  // and the place the paced star was chosen for, so a second Go there while the flight flies starts with no pace of the first
+  const pacedFor = useRef<string | null>(null);
   const freeRef = useRef(freeFlight);
   freeRef.current = freeFlight;
   // phone-star-open-one: the photo's frame on the window while steering (heldStar.ts): the arrival's own shift at the
@@ -741,10 +749,11 @@ export const FlightStarsLayer: React.FC<{
     // flown to; the aim, the pacing and the readout all go by it, so the flight never aims at one and is paced by another
     // version two (DECIDED-BY-LEAD 26 Nov 23:54): free flight has no star, so no hand-over turn, no pacing and no floor
     pacedStar.current = freeRef.current ? null : nearStarOf(rowInHand(), cameraRef.current.referencePc);
+    pacedFor.current = placeKeyNow();
     // star-row-in-time-one: the approach never flies on a bare place while its row may yet come. Its pace is taken once
     // the row is in hand (taken up in the loop whenever it comes, steering or not) or its tiles are in with none for it
     // (the record's "else the place flown to", a floor of 1 AU); until then a flight flying on its own holds at its rest
-    let paceTaken = !(bareStar(pacedStar.current) && !rowKnown.current);
+    let paceTaken = !(bareStar(pacedStar.current) && !rowKnownHere());
     // (version two: how long this flight's pace has waited on the row, held at its rest or steered)
     let waitedS = 0;
     // reduce-motion-floor-one: under Reduce Motion a flight flying on its own is placed at its star's floor, nothing
@@ -847,7 +856,10 @@ export const FlightStarsLayer: React.FC<{
       const steeringNow = steeringRef.current;
       const was = steerNow.current;
       if (wasSteering && !steeringNow && was) {
-        if (!freeRef.current && !pacedStar.current && cameraRef.current) pacedStar.current = nearStarOf(rowInHand(), cameraRef.current.referencePc);
+        if (!freeRef.current && !pacedStar.current && cameraRef.current) {
+          pacedStar.current = nearStarOf(rowInHand(), cameraRef.current.referencePc);
+          pacedFor.current = placeKeyNow();
+        }
         hands.current = new SteerHands(() => reducedRef.current);
         setSpeed.current = STEER_START_SPEED_PC_S;
         if (pacedStar.current) pacePaced(was.positionPc, pacedStar.current, tau.current === NEAR_STAR_TAU_S && autopilotRef.current);
@@ -855,10 +867,23 @@ export const FlightStarsLayer: React.FC<{
         taken.current = false;
       }
       wasSteering = steeringNow;
+      // arrival-row-keyed-one (AUDIT-C's verdict on arrival-own-row-two): a new place asked while the flight flies (a
+      // second Go there) starts with no pace of the star before and no row known, as the flight's start does: its own row
+      // if known, else its bare place waited on, its own wait; taken up as a late row is, turned to and paced from where
+      // the camera stands (the floor's and the orbit's state ease on as when a row is taken up late)
+      if (was && pacedStar.current && !freeRef.current && pacedFor.current !== placeKeyNow() && cameraRef.current) {
+        pacedStar.current = nearStarOf(rowInHand(), cameraRef.current.referencePc);
+        pacedFor.current = placeKeyNow();
+        paceTaken = !(bareStar(pacedStar.current) && !rowKnownHere());
+        waitedS = 0;
+        placeDue = !paceTaken;
+        handover = startHandover({ positionPc: was.positionPc, rows: was.rows }, pacedStar.current);
+        if (autopilotRef.current && paceTaken && pacedStar.current) pacePaced(was.positionPc, pacedStar.current, true, !steeringNow);
+      }
       // star-row-in-time-one: the row taken up whenever it comes, with the turn to its own direction and the approach's
       // pace from where the camera stands; with none, the pace taken once its tiles are in; version two: or once it has
       // waited STAR_ROW_WAIT_S, the row's request given up as a failed one is (a row it brings later still taken up)
-      if (waitedS >= STAR_ROW_WAIT_S && !rowKnown.current) settleRow();
+      if (waitedS >= STAR_ROW_WAIT_S && !rowKnownHere()) settleRow();
       const flownTo = pacedStar.current;
       if (was && flownTo && !freeRef.current) {
         // arrival-own-row-two: the row in hand once it is known (at once where it is the one the finding names), never a
@@ -867,11 +892,12 @@ export const FlightStarsLayer: React.FC<{
         const row = rowInHand();
         if (row && row !== flownTo) {
           pacedStar.current = row;
+          pacedFor.current = placeKeyNow();
           handover = startHandover({ positionPc: was.positionPc, rows: was.rows }, row);
           placeDue = true;
           if (autopilotRef.current) pacePaced(was.positionPc, row, true, !steeringNow);
           paceTaken = true;
-        } else if (!row && bareStar(flownTo) && !paceTaken && rowKnown.current) {
+        } else if (!row && bareStar(flownTo) && !paceTaken && rowKnownHere()) {
           if (autopilotRef.current) pacePaced(was.positionPc, flownTo, true, !steeringNow);
           paceTaken = true;
         }
@@ -1056,6 +1082,7 @@ export const FlightStarsLayer: React.FC<{
     const hovered = pacedStar.current;
     departure.current = hovered && atFloor.current ? { starPc: hovered.positionPc, seconds: 0, made: 0, turned: false } : null;
     pacedStar.current = null;
+    pacedFor.current = null;
   }, [freeFlight]);
   const toldSteer = useRef(onSteer);
   toldSteer.current = onSteer;
@@ -1187,7 +1214,7 @@ export const FlightStarsLayer: React.FC<{
   };
   /** The row is known, found or not: the nearest held back is the arrival unless the own row came. */
   const settleRow = () => {
-    rowKnown.current = true;
+    rowKnownFor.current = placeKeyNow();
     const held = heldNearest.current;
     heldNearest.current = null;
     if (held) offerArrival(held.star, held.key);
@@ -1195,7 +1222,7 @@ export const FlightStarsLayer: React.FC<{
   /** The row in hand for the pace: once known, or at once where it is the row the finding names. */
   const rowInHand = (): ArrivalStar | null => {
     const row = arrivalRef.current;
-    return row && (rowKnown.current || row.ownRow) ? row : null;
+    return row && arrivalFor.current === placeKeyNow() && (rowKnownHere() || row.ownRow) ? row : null;
   };
   /** A tile with a row in the window: its detail asked once for this place, and its row with the finding's id offered. */
   const askOwnRow = (src: FlightTileSource, tile: CatalogStarCoreTile, placeKey: string, own: OwnRowId) => {
@@ -1237,7 +1264,7 @@ export const FlightStarsLayer: React.FC<{
    * the row is known, found or not. Nothing to wait for with no star at a distance, or a source that gives all at once.
    */
   const askRow = (src: FlightTileSource) => {
-    rowKnown.current = false;
+    rowKnownFor.current = null;
     const reference = cameraRef.current?.referencePc;
     const around = reference ? rowViewOf(reference) : null;
     if (!around) {
@@ -1277,7 +1304,7 @@ export const FlightStarsLayer: React.FC<{
     const made = el ? createGpu(el, (c, gl) => (finishMaker.current ?? createFlightFinish)(c, gl, viewportWidthPx, viewportHeightPx, dpr)) : null;
     if (!made) {
       // (star-row-in-time-one: no catalog is asked here, so no row can come: the flight flies the place flown to)
-      rowKnown.current = true;
+      rowKnownFor.current = ROW_KNOWN_EVERYWHERE;
       setState('failed');
       return undefined;
     }
@@ -1304,7 +1331,7 @@ export const FlightStarsLayer: React.FC<{
       const src = source.current;
       const own = src && inWindow ? ownIdFor(src) : null;
       let found: ArrivalStar | null = null;
-      if (inWindow && own && !rowKnown.current) {
+      if (inWindow && own && !rowKnownHere()) {
         const held = heldNearest.current?.key === placeKey ? heldNearest.current.star : null;
         heldNearest.current = { star: nearerArrival(held, inWindow)!, key: placeKey };
       } else if (inWindow && offerArrival(inWindow, placeKey)) {
@@ -1358,7 +1385,7 @@ export const FlightStarsLayer: React.FC<{
       () => {
         // No stand-in stars: an unavailable catalog leaves the panorama alone rather than invented stars over it
         if (!current) return;
-        rowKnown.current = true;
+        rowKnownFor.current = ROW_KNOWN_EVERYWHERE;
         setState('unavailable');
       }
     );

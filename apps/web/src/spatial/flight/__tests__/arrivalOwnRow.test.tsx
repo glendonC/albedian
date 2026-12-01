@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
+import { Fragment, act, createElement, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ObservationSession } from '@albedian/contracts';
@@ -10,6 +10,7 @@ import { FlightStarsLayer, STAR_ROW_WAIT_S, type OpenFlightTiles } from '../Flig
 import { flightCameraOf } from '../flightFrame.js';
 import { nearStarFloorPc } from '../nearStar.js';
 import { rowPlaceAtEpoch } from '../arrivalRow.js';
+import { ROW_MATCH_RAD } from '../arrival.js';
 import type { CatalogStarCoreTile } from '../../catalogStars/tileCodec.js';
 import type { CatalogStarDetailTile } from '../../catalogStars/codec/tileTypes.js';
 
@@ -452,5 +453,177 @@ describe('arrival-own-row-two: Go there arrives at the row the finding names by 
     await fly(3);
     expect(floorFlown() / floorA).toBeCloseTo(1, 5);
     expect(layer().getAttribute('data-bloom-px')).not.toBe(bloomB);
+  });
+});
+
+// arrival-row-keyed-one (AUDIT-C's verdict on arrival-own-row-two, "the open gap"; the lead's 09:39 line): a second Go
+// there while the flight still flies (the reducer takes a second space.enter in space, and the flight's loop runs on)
+// must not leave the pace's star or the known-row flag on the first star: the distance the flight is paced by, and the
+// readout's "to the star", would be the first star's under the second's name. Both are keyed to their place, so a new
+// place starts with neither.
+describe('arrival-row-keyed-one: a second Go there mid-flight starts the new star with no row known and no pace of the first', () => {
+  /** The flight to Sirius (named HIP 32349, or as given), and the same session asked to Go there to another star while in space. */
+  function hop(id: string | null = 'HIP 32349') {
+    const first = there(false, id);
+    const second = first.observationSolution!.findings.find((f) => f.evidenceClass === 'catalog_matched' && f.inferredDistancePc && f.id !== first.selectedFindingId)!;
+    const asked = dispatchAlbedianAction(first, { type: 'space.enter', requestId: 'go-again', expectedViewRevision: first.viewRevision, findingId: second.id, distancePolicy: 'measured_or_estimated' } as never).session;
+    const next = { ...asked, spatialView: { ...asked.spatialView, transitionPhase: 'at_space', transitionProgress: 1 } } as ObservationSession;
+    return { first, next, placeTwo: flightCameraOf(next, 1440, 900)!.referencePc };
+  }
+
+  /** The paced distance and the camera's place, from the layer's own record of the frame. */
+  const nearNow = () => {
+    const f = layer().getAttribute('data-near')!.split(' ').map(Number);
+    return { distancePc: f[0]!, p: [f[4]!, f[5]!, f[6]!] as Vec3 };
+  };
+  const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  /** A source as pairSource, whose first loadFirst settles when the tiles come and every later one only when let. */
+  function twoPlaceSource(tiles: CatalogStarCoreTile[], detail: (layer: number, pix: number, order: number) => Promise<CatalogStarDetailTile>) {
+    const src = pairSource(tiles, true, detail);
+    const secondAsk = later<void>();
+    let asks = 0;
+    const openTiles: OpenFlightTiles = async (onTile) => {
+      const opened = await src.openTiles(onTile);
+      return { ...opened, loadFirst: (view) => (asks++ === 0 ? opened.loadFirst!(view) : secondAsk.promise) };
+    };
+    return { ...src, openTiles, letSecond: () => act(async () => secondAsk.settle()) };
+  }
+
+  it('the two stars stand apart, and the second is asked in space', () => {
+    const { first, next, placeTwo } = hop();
+    expect(next.selectedFindingId).not.toBe(first.selectedFindingId);
+    const { a, ref } = thePair();
+    expect(dist(placeTwo, ref)).toBeGreaterThan(0.1);
+    expect(angle(placeTwo, a)).toBeGreaterThan(ROW_MATCH_RAD);
+  });
+
+  it('from the frame the second star is asked, the flight is paced by its distance, never by the first star\'s row', async () => {
+    const { first, next, placeTwo } = hop();
+    const { tileA, tileB, floorA, given, a, ref } = namedPair();
+    const rowA: Vec3 = [a[0] * Math.hypot(...ref), a[1] * Math.hypot(...ref), a[2] * Math.hypot(...ref)];
+    const src = twoPlaceSource([tileA, tileB], given);
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: first, ...props(src.openTiles) } as never)));
+    await fly(1);
+    await src.come();
+    await fly(5);
+    expect(floorFlown() / floorA).toBeCloseTo(1, 5);
+    // Go there again, to the second star, while the flight flies
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: next, ...props(src.openTiles) } as never)));
+    for (let i = 0; i < 6; i++) {
+      await fly(1);
+      const { distancePc, p } = nearNow();
+      expect(Math.abs(distancePc - dist(p, placeTwo)) / distancePc).toBeLessThan(1e-6);
+      expect(Math.abs(distancePc - dist(p, rowA)) / distancePc).toBeGreaterThan(1e-3);
+    }
+    // no row of the first place stands as known for the second: the pace waits on the second's own tiles
+    expect(layer().getAttribute('data-row')).toBe('waiting');
+    await src.letSecond();
+    await fly(3);
+    expect(layer().getAttribute('data-row')).toBe('none');
+    const { distancePc, p } = nearNow();
+    expect(Math.abs(distancePc - dist(p, placeTwo)) / distancePc).toBeLessThan(1e-6);
+    // and the flight closes on the second star
+    await fly(240);
+    expect(dist(nearNow().p, placeTwo)).toBeLessThan(distancePc * 0.9);
+  });
+
+  it('asked while the person steers (no orbit holds the look): the hand-over turns the view to the second star', async () => {
+    const { first, next, placeTwo } = hop();
+    const { tileA, tileB, given } = namedPair();
+    const src = twoPlaceSource([tileA, tileB], given);
+    const steered = { ...props(src.openTiles), autopilot: false, steering: true };
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: first, ...steered } as never)));
+    await fly(1);
+    await src.come();
+    await fly(5);
+    const lookAt = () => {
+      const f = layer().getAttribute('data-drawn')!.split(',').map(Number);
+      const p: Vec3 = [f[0]!, f[1]!, f[2]!];
+      return angle([f[3]!, f[4]!, f[5]!], [placeTwo[0] - p[0], placeTwo[1] - p[1], placeTwo[2] - p[2]]);
+    };
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: next, ...steered } as never)));
+    await fly(1);
+    const offAtAsk = lookAt();
+    expect(offAtAsk).toBeGreaterThan(0.2);
+    await src.letSecond();
+    await fly(240);
+    expect(lookAt()).toBeLessThan(offAtAsk / 4);
+  });
+
+  it('a frame the browser runs between the second Go there\'s render and its place\'s own effect: already the second star, waited on', async () => {
+    const { first, next, placeTwo } = hop();
+    const { tileA, tileB, floorA, given } = namedPair();
+    const src = twoPlaceSource([tileA, tileB], given);
+    // a frame run in a layout effect: after the commit that brings the second star, before the passive effects that clear
+    // the first star's arrival and ask for the second's row (the order a browser may take; act keeps it from other tests)
+    const seen: { distancePc: number; p: Vec3; row: string | null }[] = [];
+    const FrameInCommit = ({ on }: { on: boolean }) => {
+      useLayoutEffect(() => {
+        if (!on) return;
+        now += 1000 / 60;
+        for (const cb of frames.splice(0)) cb(now);
+        seen.push({ ...nearNow(), row: layer().getAttribute('data-row') });
+      });
+      return null;
+    };
+    const tree = (session: ObservationSession, on: boolean) => createElement(Fragment, null, createElement(FlightStarsLayer, { session, ...props(src.openTiles) } as never), createElement(FrameInCommit, { on }));
+    await act(async () => root.render(tree(first, false)));
+    await fly(1);
+    await src.come();
+    await fly(5);
+    expect(floorFlown() / floorA).toBeCloseTo(1, 5);
+    await act(async () => root.render(tree(next, true)));
+    expect(seen.length).toBeGreaterThan(0);
+    const inCommit = seen[0]!;
+    expect(Math.abs(inCommit.distancePc - dist(inCommit.p, placeTwo)) / inCommit.distancePc).toBeLessThan(1e-6);
+    expect(inCommit.row).toBe('waiting');
+  });
+
+  it('a first flight that waited out STAR_ROW_WAIT_S: the second star waits on its own row again, the first wait not carried', async () => {
+    const { first, next } = hop(null);
+    const { tileA, tileB } = thePair();
+    const src = twoPlaceSource([], () => Promise.reject(new Error('no detail')));
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: first, ...props(src.openTiles) } as never)));
+    await fly(1);
+    // the first place's tiles come, but its request never says they are all in: the pace waits out the wait
+    await src.more(tileB);
+    await src.more(tileA);
+    await fly(3);
+    expect(layer().getAttribute('data-row')).toBe('waiting');
+    await fly(Math.ceil(STAR_ROW_WAIT_S * 60) + 6);
+    expect(layer().getAttribute('data-row')).toBe('row');
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: next, ...props(src.openTiles) } as never)));
+    await fly(3);
+    expect(layer().getAttribute('data-row')).toBe('waiting');
+  });
+
+  it('the readout\'s "to the star" told after the second Go there is the distance to the second star, never to the first\'s row', async () => {
+    const { first, next, placeTwo } = hop();
+    const { tileA, tileB, given, a, ref } = namedPair();
+    const rowA: Vec3 = [a[0] * Math.hypot(...ref), a[1] * Math.hypot(...ref), a[2] * Math.hypot(...ref)];
+    const src = twoPlaceSource([tileA, tileB], given);
+    // each figure the page is told, with where the camera stood on the layer's record as it was told
+    const told: { toStarPc: number; p: Vec3 }[] = [];
+    const onSteer = (s: { toStarPc: number } | null) => {
+      // (the first figure is told as the flight begins, before its first frame's record)
+      if (s && layer()?.getAttribute('data-near')) told.push({ toStarPc: s.toStarPc, p: nearNow().p });
+    };
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: first, ...props(src.openTiles), onSteer } as never)));
+    await fly(1);
+    await src.come();
+    await fly(5);
+    const before = told.length;
+    expect(before).toBeGreaterThan(0);
+    // to Sirius A: the first flight's figures are its row's
+    expect(told.at(-1)!.toStarPc / dist(told.at(-1)!.p, rowA)).toBeCloseTo(1, 2);
+    await act(async () => root.render(createElement(FlightStarsLayer, { session: next, ...props(src.openTiles), onSteer } as never)));
+    await fly(30);
+    const after = told.slice(before);
+    expect(after.length).toBeGreaterThan(0);
+    for (const t of after) {
+      expect(t.toStarPc / dist(t.p, placeTwo)).toBeCloseTo(1, 2);
+      expect(Math.abs(t.toStarPc / dist(t.p, rowA) - 1)).toBeGreaterThan(0.5);
+    }
   });
 });
