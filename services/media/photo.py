@@ -29,11 +29,12 @@ NOTE_DISSOLVED = "Points the original does not confirm were dissolved before the
 NOTE_CLIPPED = "Clipped regions were left out of the gate."
 # The gate measured no star's light, so its flux check did not run (UIUX's words, gate-flux-floor-one)
 NOTE_FLUX_NOT_CHECKED = "No star could be measured, so the gate did not check how bright the stars stayed."
-# A ready restoration that moved under a quarter of its picture by two display codes or more says its photo had
-# little grain (little-grain-note-one, ordered by the lead at 16:01 on 1 Dec). Measured on the 38 public photos
+# A ready restoration that moved under a quarter of its picture by two display codes or more says little of it
+# changed, and names no cause (little-grain-note-one, ordered by the lead at 16:01 on 1 Dec, words ruled at 18:12:
+# a photo whose noise could not be measured moves little with all its grain). Measured on the 38 public photos
 # main's restore passes: the 16 where nothing a person sees changes where the compare opens moved at most 0.21 of
 # the whole picture, the 22 others 0.32 or more [tested: RESTORE-PHOTO-no-change-NOTE.md]
-NOTE_LITTLE_GRAIN = NOTE_LITTLE_GRAIN_PHOTO
+NOTE_LITTLE_CHANGE = NOTE_LITTLE_GRAIN_PHOTO
 SEEN_CHANGE_CODES = 2.0  # [tested: by eye at real pixels, 15 % moved looks the same and 41 % plain]
 LITTLE_CHANGE_SHARE = 0.25  # [tested: between 0.21 and 0.32 on the 38, above]
 DESIGN_7 = "Proposed in design section 7."
@@ -470,7 +471,7 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
         notes.append(NOTE_FLUX_NOT_CHECKED)
     ready = verdict.gate["passed"]
     if ready and moved_share(codes, top, read_back) < LITTLE_CHANGE_SHARE:
-        notes.append(NOTE_LITTLE_GRAIN)
+        notes.append(NOTE_LITTLE_CHANGE)
     measured["notes"] = notes
     rejection = None if ready else ("unconfirmed_points" if verdict.unconfirmed else "star_flux_changed")
     return StillRestoration("ready" if ready else "rejected", data if ready else None, read_back, measured,

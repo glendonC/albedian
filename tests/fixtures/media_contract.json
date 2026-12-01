@@ -228,7 +228,7 @@
       "No playback copy could be made within its gate, so this restoration has none.",
       "No star could be measured, so the gate did not check how bright the stars stayed.",
       "On frames where no star could be measured, the gate did not check how bright the stars stayed.",
-      "This photo had little grain, so the restored version looks almost the same."
+      "The restore changed little in this photo, so the two sides look almost the same."
     ],
     "assumptionReasons": [
       {

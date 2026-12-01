@@ -1263,32 +1263,55 @@ def test_the_share_moved_counts_the_display_luma_moved_two_codes_or_more_either_
     short[:20, :, 1] += round(2.7 * 257)
     assert photo.moved_share(codes, 255.0, green) == pytest.approx(0.5)
     assert photo.moved_share(codes, 255.0, short) == 0.0
+    # Red and blue alone, each by its own weight: 9.5 codes of red is 2.02 of luma and 9.3 is 1.98; 27.8 codes of blue
+    # is 2.007 and 27.5 is 1.986
+    for channel, over, below in ((0, 9.5, 9.3), (2, 27.8, 27.5)):
+        moved, kept = same.copy(), same.copy()
+        moved[:10, :, channel] += round(over * 257)
+        kept[:10, :, channel] += round(below * 257)
+        assert photo.moved_share(codes, 255.0, moved) == pytest.approx(0.25), channel
+        assert photo.moved_share(codes, 255.0, kept) == 0.0, channel
     # A 16 bit original on its own scale, and the row bands add up to the whole
     assert photo.moved_share(same, 65535.0, up) == pytest.approx(0.3)
     assert photo.moved_share(codes, 255.0, up, rows=7) == photo.moved_share(codes, 255.0, up)
     assert photo.moved_share(codes, 255.0, down, rows=39) == photo.moved_share(codes, 255.0, down)  # a last band of one row
 
 
-def test_the_little_grain_line_is_the_measured_one_and_its_note_the_contracts() -> None:
+def test_the_little_change_line_is_the_measured_one_and_its_note_the_contracts() -> None:
     # Under a quarter of the picture moved two codes: on the 38 public photos the 16 where nothing a person sees
     # changes moved at most 0.21 of the whole, the 22 others 0.32 or more
     assert (photo.SEEN_CHANGE_CODES, photo.LITTLE_CHANGE_SHARE) == (2.0, 0.25)
-    assert photo.NOTE_LITTLE_GRAIN in contracts.NOTES
-    assert photo.NOTE_LITTLE_GRAIN == contracts.NOTE_LITTLE_GRAIN_PHOTO == contracts.NOTES[-1]
+    assert photo.NOTE_LITTLE_CHANGE in contracts.NOTES
+    assert photo.NOTE_LITTLE_CHANGE == contracts.NOTE_LITTLE_GRAIN_PHOTO == contracts.NOTES[-1]
+    # It says what happened and names no cause, so it is true however little moved (UIUX's words at 18:14 on 1 Dec,
+    # after AUDIT's grainy photo whose noise could not be measured)
+    assert photo.NOTE_LITTLE_CHANGE == "The restore changed little in this photo, so the two sides look almost the same."
 
 
-def test_a_ready_restoration_that_moved_little_of_its_picture_says_its_photo_had_little_grain(tmp_path, honest) -> None:
+def test_a_ready_restoration_that_moved_little_of_its_picture_says_so(tmp_path, honest) -> None:
     # A sky near 60 display codes with faint grain: the restore passes and the lift leaves it, so almost nothing moves
     scene = star_field(11, size=200, count=12, sky=0.045, noise_sigma=0.0008)
     result = photo.restore_still(still_of(scene.codes, tmp_path))
     assert result.status == "ready", result.gate
     assert photo.moved_share(scene.codes, 65535.0, result.picture) < photo.LITTLE_CHANGE_SHARE
-    assert photo.NOTE_LITTLE_GRAIN in result.measured["notes"]
+    assert photo.NOTE_LITTLE_CHANGE in result.measured["notes"]
     contracts.RestorationMeasurements.model_validate(result.measured)
     # The honest scene (the fixture's own, made again from its seed): its grain and lift moved its sky, no such note
     codes = star_field(11, size=320, count=24, noise_sigma=0.0015, peaks=(0.01, 0.2)).codes
     assert photo.moved_share(codes, 65535.0, honest.picture) >= photo.LITTLE_CHANGE_SHARE
-    assert photo.NOTE_LITTLE_GRAIN not in honest.measured["notes"]
+    assert photo.NOTE_LITTLE_CHANGE not in honest.measured["notes"]
+
+
+def test_a_grainy_photo_whose_noise_is_not_measured_is_told_only_that_little_changed(tmp_path) -> None:
+    # AUDIT's photo: plain grain of 20 codes on a strip too narrow to measure its noise, so nothing denoises it and
+    # little moves; the note says that, which is true, and says nothing of its grain
+    rng = np.random.default_rng(5)
+    codes = np.clip(np.round((110.0 + rng.normal(0.0, 20.0, (48, 320, 3))) * 257), 0, 65535).astype(np.uint16)
+    result = photo.restore_still(still_of(codes, tmp_path))
+    assert result.status == "ready", result.gate
+    assert result.measured["noiseNotMeasured"]
+    assert photo.moved_share(codes, 65535.0, result.picture) < photo.LITTLE_CHANGE_SHARE
+    assert photo.NOTE_LITTLE_CHANGE in result.measured["notes"]
 
 
 @pytest.mark.parametrize("share, noted", [(0.25 - 1e-9, True), (0.25, False), (1.0, False)])
@@ -1297,10 +1320,10 @@ def test_the_note_stands_only_under_the_line(tmp_path, monkeypatch, share, noted
     scene = star_field(11, size=200, count=12, sky=0.045, noise_sigma=0.0008)
     result = photo.restore_still(still_of(scene.codes, tmp_path))
     assert result.status == "ready", result.gate
-    assert (photo.NOTE_LITTLE_GRAIN in result.measured["notes"]) is noted
+    assert (photo.NOTE_LITTLE_CHANGE in result.measured["notes"]) is noted
 
 
-def test_a_rejected_restoration_never_says_its_photo_had_little_grain(tmp_path, monkeypatch) -> None:
+def test_a_rejected_restoration_never_says_little_changed(tmp_path, monkeypatch) -> None:
     # The bump of the dissolve test, with every picture taken as moved by nothing: the ready run says it, the run
     # the gate refuses keeps no file and no such note
     monkeypatch.setattr(photo, "moved_share", lambda *args, **kwargs: 0.0)
@@ -1316,6 +1339,6 @@ def test_a_rejected_restoration_never_says_its_photo_had_little_grain(tmp_path, 
 
     monkeypatch.setattr(gate, "smooth_first_scale", with_a_bump)
     ready = photo.restore_still(still)
-    assert ready.status == "ready" and photo.NOTE_LITTLE_GRAIN in ready.measured["notes"]
+    assert ready.status == "ready" and photo.NOTE_LITTLE_CHANGE in ready.measured["notes"]
     refused = photo.restore_still(still, max_passes=0)
-    assert refused.status == "rejected" and photo.NOTE_LITTLE_GRAIN not in refused.measured["notes"]
+    assert refused.status == "rejected" and photo.NOTE_LITTLE_CHANGE not in refused.measured["notes"]

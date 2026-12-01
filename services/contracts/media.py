@@ -355,8 +355,9 @@ NOTES = (
     "No star could be measured, so the gate did not check how bright the stars stayed.",
     "On frames where no star could be measured, the gate did not check how bright the stars stayed.",
     # A ready photo restoration that moved little of its picture (little-grain-note-one, ordered by the lead at 16:01 on
-    # 1 Dec; UIUX's words): the compare would show two sides alike with nothing saying why
-    "This photo had little grain, so the restored version looks almost the same.",
+    # 1 Dec; UIUX's words of 18:14): the compare would show two sides alike with nothing saying why. It says what
+    # happened and names no cause, since a photo whose noise could not be measured moves little too (AUDIT, 17:50)
+    "The restore changed little in this photo, so the two sides look almost the same.",
 )
 NOTE_FLUX_NOT_CHECKED_PHOTO, NOTE_FLUX_NOT_CHECKED_CLIP = NOTES[9], NOTES[10]
 NOTE_LITTLE_GRAIN_PHOTO = NOTES[11]
