@@ -15,9 +15,11 @@ Safari was not tested.
 
 ## 2. Install and start
 
-Clone the repository and, in it, run in order:
+Run in order:
 
 ```bash
+git clone https://github.com/glendonC/albedian.git
+cd albedian
 pnpm install
 uv sync --compile-bytecode
 uv run python scripts/prepare_api.py
@@ -36,6 +38,11 @@ pnpm field
   on 127.0.0.1:5199. A start that does not yet have the app's sample night solved by this version fetches and
   solves it before it says it is ready, for at most 7 minutes (the solve's own time limit); past that it is ready
   with Upload alone until the sample is made.
+- What it downloads, measured from empty caches on the build Mac on 1 December 2026: the clone about 859 MB, pnpm's
+  packages 167 MB, the Python packages 154 MB, the music 262 MB and the 5 MB sample photo, which the first
+  `pnpm field` fetches; about 1.4 GB in all. uv uses Python 3.14 (`.python-version`) and fetches it during
+  `uv sync` if the computer does not have it. After the clone, the install to `pnpm field --check` took 167 s,
+  130 s of it the music, and the first `pnpm field` was ready in 51 s with the sample night made.
 
 ## 3. Try a sample night, or your own photo
 
