@@ -264,7 +264,8 @@ describe('the Sound circle above phone width, after the home', () => {
     const { AUDIO_CONTROL_SELECTOR } = await import('../../audio/engine/audioLifecycle.js');
     renderViewport();
     clickAudio();
-    const marked = container.querySelectorAll(AUDIO_CONTROL_SELECTOR);
+    // upload-frame-out-one: the home left from is inert while it leaves, its own Sound circle with it
+    const marked = [...container.querySelectorAll(AUDIO_CONTROL_SELECTOR)].filter((e) => !e.closest('[data-testid="home-screen-leaving"]'));
     expect(marked).toHaveLength(1);
     expect(marked[0]).toBe(audioButton());
     expect(volume()!.closest(AUDIO_CONTROL_SELECTOR)).toBeNull();
@@ -380,7 +381,8 @@ describe('the music beside the Audio control', () => {
     const { AUDIO_CONTROL_SELECTOR } = await import('../../audio/engine/audioLifecycle.js');
     asPhone();
     renderViewport();
-    const marked = container.querySelectorAll(AUDIO_CONTROL_SELECTOR);
+    // upload-frame-out-one: the home left from is inert while it leaves, its own Sound circle with it
+    const marked = [...container.querySelectorAll(AUDIO_CONTROL_SELECTOR)].filter((e) => !e.closest('[data-testid="home-screen-leaving"]'));
     expect(marked).toHaveLength(1);
     expect(marked[0]).toBe(audioButton());
     // The volume bar's stand-in and the Music select are not marked: a tap there still resumes

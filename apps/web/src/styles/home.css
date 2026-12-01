@@ -2,7 +2,8 @@
    iPhone the same day). The controls are the approved parts in look.css; these rules only place them. The values at
    1440 by 900 are the mockup's; the rules for narrower and shorter windows are [proposed], since the mockup is drawn
    at 1440 by 900 only. What moves here moves by the motion record (.lead/uiux/motion/MOTION-READY-web.md): the drop
-   overlay's frame and words, a refused upload's words, and the Credits page's frame, title and rows. */
+   overlay's frame and words, a refused upload's words, the Credits page's frame, title and rows, and the home itself
+   as it leaves. */
 
 .home-screen {
   position: fixed;
@@ -12,6 +13,15 @@
   background: var(--look-field);
   color: var(--look-ink);
   font-family: var(--look-font-sans);
+}
+
+/* upload-frame-out-one (LEAD ANSWER 1 Dec 04:36; MOTION-READY-web section 2, steps 2 and 3; LOOK's trace of film ten's
+   cut at 0:14.1): a photo or clip chosen, the home leaves whole on its own frame out (300 ms), standing above the working
+   screen while the photo frames in beneath it, where it was taken off in one frame and the photo framed in from black;
+   it takes no pointer while it goes. Under reduced motion the tokens make it the 270 ms dissolve */
+.home-screen.is-leaving {
+  pointer-events: none;
+  animation: look-mo-frame-out var(--look-mo-dur-frame-out) var(--look-mo-ease-frame-out) both;
 }
 
 /* The crop of the panorama keeps its 1.6 shape and covers the window, as the mockup's background does */

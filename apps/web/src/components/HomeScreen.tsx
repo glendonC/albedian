@@ -37,6 +37,12 @@ export interface HomeScreenProps {
    * for none: no Connect phone and nothing takes its place.
    */
   phoneAddress?: string | null;
+  /**
+   * upload-frame-out-one (MOTION-READY-web section 2, steps 2 and 3): the home is leaving on its own frame out, over the
+   * working screen or the photo framing in beneath it; inert and hidden from assistive technology while it goes, and
+   * taking no drop.
+   */
+  leaving?: boolean;
 }
 
 /**
@@ -54,6 +60,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   refusal = null,
   onTrySample,
   phoneAddress,
+  leaving = false,
 }) => {
   const offered = phoneAddress === undefined ? servedPhoneAddress() : phoneAddress;
   // P2: there from the first frame when the sample answered before the home was drawn; when it answers later, the pill
@@ -87,9 +94,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   chosen.current = onFileChosen;
 
   // Anywhere on the window takes a dropped photo while the home shows (approved 2026-11-12); a drag that holds no
-  // file is left to the browser. Credits stands in the home's place, so it takes none
+  // file is left to the browser. Credits stands in the home's place, so it takes none, nor does a home leaving
   useEffect(() => {
-    if (pageOpen) return undefined;
+    if (pageOpen || leaving) return undefined;
     const close = () => {
       entered.current = 0;
       setGoneAtOnce(true);
@@ -131,7 +138,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       window.removeEventListener('drop', onDrop);
       close();
     };
-  }, [pageOpen]);
+  }, [pageOpen, leaving]);
 
   // refusal-credit-gap-one (UIUX-homecredit-READY.md, its last addition): the credit stays whole where it is and a
   // refused upload's message ends 22 px before it, so the credit's drawn width goes onto the home for the message's
@@ -188,7 +195,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     {/* credits-no-black-one (LEAD ANSWER 30 Nov 05:02, on MOTION's walk): the home stays beneath a page that stands in its
         place, inert and hidden from assistive technology, so the page frames in over the Milky Way and leaves over it
         whole, never over black (0.1 to 0.2 s of black on the laptop before it opened, a dip to luma 2.7 as it left) */}
-    <div className="home-screen" data-testid="home-screen" data-hud-interactive="true" ref={home} inert={pageOpen} aria-hidden={pageOpen || undefined}>
+    {/* upload-frame-out-one: a home leaving is no longer the home a test or a person finds (its own test id) */}
+    <div
+      className={leaving ? 'home-screen is-leaving' : 'home-screen'}
+      data-testid={leaving ? 'home-screen-leaving' : 'home-screen'}
+      data-hud-interactive="true"
+      ref={home}
+      inert={pageOpen || leaving}
+      aria-hidden={pageOpen || leaving || undefined}
+    >
       <div className="home-sky" style={homeBackdropStyle()} aria-hidden="true" />
       <div className="home-shade" style={homeShadeStyle()} aria-hidden="true" />
       <div className="home-top">

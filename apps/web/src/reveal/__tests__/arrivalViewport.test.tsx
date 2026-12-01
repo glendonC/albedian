@@ -344,7 +344,8 @@ describe('the viewport shows the approved reveal over the photo, above phone wid
     expect(q(LABEL)).toBeNull();
     expect(mask()).toContain('56px');
     expect(q('.alb-lusion-brand-btn')).toBeNull();
-    expect(container.querySelectorAll('.look-logo')).toHaveLength(1);
+    // upload-frame-out-one: the home chosen from is still leaving on its frame out over the reveal, its logo with it
+    expect([...container.querySelectorAll('.look-logo')].filter((e) => !e.closest('[data-testid="home-screen-leaving"]'))).toHaveLength(1);
   });
 
   it('draws the phone reveal over a matched photo on a phone: the photo covering its slot, the phone marks and counts, the close circle and the views (iPhone 1)', () => {

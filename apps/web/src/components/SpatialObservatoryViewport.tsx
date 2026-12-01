@@ -402,6 +402,15 @@ export const SpatialObservatoryViewport: React.FC<
     if (uploadRefusal) setEntryStageActive(true);
   }, [uploadRefusal]);
 
+  // upload-frame-out-one (LEAD ANSWER 1 Dec 04:36; MOTION-READY-web section 2, steps 2 and 3; LOOK's trace of film
+  // ten's cut at 0:14.1): the home that stood on screen leaves on its own frame out, above the working screen or the
+  // photo framing in beneath it, where it was taken off in one frame and the photo framed in from black. A home never
+  // drawn (a page opened at an upload's address) has nothing to leave; one shown again while leaving is taken back. The
+  // sample's press still leaves at once into open-direct's black with the logo, its panorama dropped with it
+  // (sample-press-line-one, ruled 29 Nov): while that black stands no home is drawn, leaving or not
+  const homeOpen = entryStageActive && !opening;
+  const homeShown = useLeaving(homeOpen, opening ? 0 : resolveMotionTokens(reducedMotion()).frameOutMs);
+
   // home-return-no-black-one (LEAD ANSWER 30 Nov 05:02, on MOTION's walk): a press back to the home waits for the
   // home's Milky Way to be decoded, so the home's first frame draws it whole; the screen left stays until then (on the
   // laptop one near-black frame stood between the reveal and the home). Where there is nothing to wait for, at once
@@ -874,8 +883,9 @@ export const SpatialObservatoryViewport: React.FC<
           alone over the photo while it frames in; at phone width the black alone */}
       {(opening || (photoEntering && !arrival)) && <OpenWait black={opening} phone={phone} />}
 
-      {entryStageActive && !opening && (
+      {homeShown.mounted && !opening && (
         <HomeScreen
+          leaving={homeShown.leaving}
           soundOn={soundEnabled}
           onToggleSound={handleToggleSound}
           onUploadPressed={() => {
