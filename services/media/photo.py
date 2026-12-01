@@ -34,8 +34,8 @@ NOTE_FLUX_NOT_CHECKED = "No star could be measured, so the gate did not check ho
 # main's restore passes: the 16 where nothing a person sees changes where the compare opens moved at most 0.21 of
 # the whole picture, the 22 others 0.32 or more [tested: RESTORE-PHOTO-no-change-NOTE.md]
 NOTE_LITTLE_GRAIN = NOTE_LITTLE_GRAIN_PHOTO
-SEEN_CHANGE_CODES = 2.0
-LITTLE_CHANGE_SHARE = 0.25
+SEEN_CHANGE_CODES = 2.0  # [tested: by eye at real pixels, 15 % moved looks the same and 41 % plain]
+LITTLE_CHANGE_SHARE = 0.25  # [tested: between 0.21 and 0.32 on the 38, above]
 DESIGN_7 = "Proposed in design section 7."
 # The share of the photo's own finest noise the sky keeps after the first-scale smoothing (`kept_grain`): with none a
 # restored sky posterises at 8 and 10 bits and each kept star wears a collar of the original's grain; less of the

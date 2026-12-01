@@ -31,7 +31,7 @@
    "services/media/frame_pool.py",
    "services/media/temporal.py"
   ],
-  "digest": "d52a98ca23655399810c5c68ba4d8b1bcbae55951ca8ad42d3c66d10ffdcc67b"
+  "digest": "2976c730035e0d6d1af138a1425c6faeb830f7da960823b4a20feb753eb0fa69"
  },
  "albedian.solve_chain": {
   "revision": 45,
