@@ -120,7 +120,9 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
       ? {
           steps: [
             { command: 'pnpm', args: ['--filter', '@albedian/web', 'exec', 'vite', 'build', '--logLevel', 'error'] },
-            { command: process.execPath, args: ['scripts/check-built-page.mjs', 'apps/web/dist'] },
+            // field-music-quiet-one: the check says OK on stdout, a long line a judge need not read, and why it refused
+            // on stderr, which stays on the screen with the build's own failure line after it
+            { command: process.execPath, args: ['scripts/check-built-page.mjs', 'apps/web/dist'], stdio: ['inherit', 'ignore', 'inherit'] },
           ],
           // phone-code-home-one (UIUX-phone-code-READY.md Q3): the phone's address, baked into this start's build, for the
           // laptop's home to offer as a code at its own host (apps/web/src/components/phoneAddress.ts)
@@ -171,8 +173,11 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
       // Straight to the terminal: no pipe of its own that this script would have to drain
       stdio: 'inherit',
     },
-    // serveSources.mjs binds 127.0.0.1 itself; only the web app's /music-sources/ proxy reaches it
-    music: { command: process.execPath, args: [MUSIC_SERVER, '--port', String(musicPort)], env: { ...env }, stdio: 'inherit' },
+    // serveSources.mjs binds 127.0.0.1 itself; only the web app's /music-sources/ proxy reaches it.
+    // field-music-quiet-one: its one stdout line is its own address, which opens an empty 404, before the ready line
+    // (whose music line says whether the files are there), so stdout is dropped; stderr, where a start that fails says
+    // why, comes through this script like the API's, the waiting line cleared first
+    music: { command: process.execPath, args: [MUSIC_SERVER, '--port', String(musicPort)], env: { ...env }, stdio: ['inherit', 'ignore', 'pipe'] },
     healthUrl: `http://${API_HOST}:${apiPort}/api/health`,
     laptopUrl: `http://localhost:${webPort}`,
     phoneUrl,
@@ -183,7 +188,7 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
  * terminal; null once every step has passed, or why the first that failed did (and the steps after it never run). */
 export function runBuild(build, cwd, run = spawnSync) {
   for (const step of build.steps) {
-    const result = run(step.command, step.args, { cwd, env: build.env, stdio: 'inherit' });
+    const result = run(step.command, step.args, { cwd, env: build.env, stdio: step.stdio ?? 'inherit' });
     if (result.error || result.status !== 0) return result.error?.message ?? result.signal ?? `exit code ${result.status}`;
   }
   return null;

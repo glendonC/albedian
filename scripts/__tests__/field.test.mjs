@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -237,8 +237,10 @@ describe('the --lan build', () => {
     for (const call of passed.calls) {
       expect(call.cwd).toBe('/repo');
       expect(call.env).toBe(build.env);
-      expect(call.stdio).toBe('inherit');
     }
+    // field-music-quiet-one: the vite build on the terminal; the built page's check with its OK line dropped and its
+    // refusals kept (it says OK on stdout and why it refused on stderr)
+    expect(passed.calls.map((c) => c.stdio)).toEqual(['inherit', ['inherit', 'ignore', 'inherit']]);
     const first = outcome([{ status: 1 }, { status: 0 }]);
     expect(first.why).toBe('exit code 1');
     expect(first.calls).toHaveLength(1);
@@ -668,11 +670,12 @@ describe('waiting for the API', () => {
 // C1): only the API's output comes through this script, which clears the waiting line before each piece of it; the
 // web app and the music server write straight to the terminal, so no pipe of theirs can fill and stall them.
 describe('whose output the field start reads', () => {
-  it('plans a pipe for the API\'s stdout and stderr and the terminal itself for the other two, with --lan or not', () => {
+  it('plans a pipe for the API\'s stdout and stderr, the music server\'s stderr alone, and the terminal for the web app', () => {
     for (const plan of [fieldPlan({ lan: false, env: {} }), fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {} })]) {
       expect(plan.api.stdio).toEqual(['inherit', 'pipe', 'pipe']);
       expect(plan.web.stdio).toBe('inherit');
-      expect(plan.music.stdio).toBe('inherit');
+      // field-music-quiet-one: its one stdout line is its address; why it could not start comes on stderr
+      expect(plan.music.stdio).toEqual(['inherit', 'ignore', 'pipe']);
     }
   });
 
@@ -681,8 +684,10 @@ describe('whose output the field start reads', () => {
     for (const step of [plan.api, plan.web, plan.music]) {
       const calls = [];
       const child = new EventEmitter();
-      child.stdout = new EventEmitter();
-      child.stderr = new EventEmitter();
+      // As spawn gives them: a stream only where the plan asks for a pipe
+      const piped = (fd) => Array.isArray(step.stdio) && step.stdio[fd] === 'pipe';
+      child.stdout = piped(1) ? new EventEmitter() : null;
+      child.stderr = piped(2) ? new EventEmitter() : null;
       const cleared = [];
       const out = { write: (chunk) => calls.push(['out', String(chunk)]) };
       const started = startStep(step, '/repo', { clear: () => cleared.push(true) }, {
@@ -691,10 +696,100 @@ describe('whose output the field start reads', () => {
       });
       expect(started).toBe(child);
       expect(calls[0]).toEqual(['spawn', step.command, step.args, '/repo', step.env, step.stdio]);
-      child.stdout.emit('data', 'a line\n');
-      expect(calls.length > 1).toBe(step === plan.api);
-      expect(cleared.length).toBe(step === plan.api ? 1 : 0);
+      child.stdout?.emit('data', 'a line\n');
+      child.stderr?.emit('data', 'why\n');
+      const through = calls.slice(1).map((c) => c[1]);
+      expect(through).toEqual(step === plan.api ? ['a line\n', 'why\n'] : step === plan.music ? ['why\n'] : []);
+      expect(cleared.length).toBe(through.length);
     }
+  });
+});
+
+// field-music-quiet-one (the lead's order at 14:11 on 1 Dec, from FIELD's walk of main 52ed7a77b): the music server's
+// one stdout line, "music sources on http://127.0.0.1:5199/ ...", came before the ready line, an address that opens an
+// empty 404; the ready line already says whether the music's files are there. Its stdout is dropped and its stderr
+// passed through, so a start that fails still says why. The server is started here as the plan starts it.
+describe('the music server on the field start\'s screen', () => {
+  function loopbackAccepts(port) {
+    return new Promise((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port });
+      socket.once('connect', () => { socket.destroy(); resolve(true); });
+      socket.once('error', () => resolve(false));
+    });
+  }
+
+  /** What reaches this terminal from the music step started by startStep, until it listens and a moment after. */
+  async function musicScreen(step) {
+    // A stdout left on the terminal itself would reach the screen unread here
+    expect(step.stdio === 'inherit' || step.stdio[1] === 'inherit').toBe(false);
+    const written = [];
+    const out = { write: (chunk) => written.push(String(chunk)) };
+    const child = startStep(step, REPO_ROOT, { clear: () => {} }, { out, err: out });
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    const port = Number(step.args[step.args.indexOf('--port') + 1]);
+    try {
+      const deadline = Date.now() + 30_000;
+      while (!(await loopbackAccepts(port))) {
+        if (child.exitCode !== null || Date.now() > deadline) throw new Error(`the music server never listened: ${written.join('')}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } finally {
+      child.kill('SIGTERM');
+      await exited;
+    }
+    return written.join('');
+  }
+
+  it('puts nothing on the screen once it listens, where at stdout\'s own place it names its address', async () => {
+    const port = await freeLoopbackPort();
+    const plan = fieldPlan({ lan: false, env: process.env, musicPort: port });
+    // The same server with its stdout piped shows the line in this harness, so the absence below is not a slow read
+    const before = await musicScreen({ ...plan.music, stdio: ['inherit', 'pipe', 'pipe'] });
+    expect(before).toContain(`music sources on http://127.0.0.1:${port}/`);
+    expect(await musicScreen(plan.music)).toBe('');
+  }, 60_000);
+
+  it('still says why when it cannot start, and stops with an exit code', async () => {
+    const holder = net.createServer();
+    await new Promise((resolve, reject) => {
+      holder.once('error', reject);
+      holder.listen(0, '127.0.0.1', resolve);
+    });
+    const { port } = holder.address();
+    try {
+      const plan = fieldPlan({ lan: false, env: process.env, musicPort: port });
+      const written = [];
+      const out = { write: (chunk) => written.push(String(chunk)) };
+      const child = startStep(plan.music, REPO_ROOT, { clear: () => {} }, { out, err: out });
+      const code = await new Promise((resolve) => child.once('exit', resolve));
+      expect(code).not.toBe(0);
+      expect(written.join('')).toContain('EADDRINUSE');
+    } finally {
+      await new Promise((resolve) => holder.close(resolve));
+    }
+  }, 60_000);
+
+  it("drops the --lan check's OK line and keeps its refusals: it says OK on stdout and why it refused on stderr", () => {
+    const plan = fieldPlan({ lan: true, lanAddress: '192.168.1.20', env: {} });
+    const check = plan.build.steps.find((step) => step.args.some((arg) => arg.endsWith('check-built-page.mjs')));
+    expect(check.stdio).toEqual(['inherit', 'ignore', 'inherit']);
+    const run = (html) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'field-check-'));
+      try {
+        fs.writeFileSync(path.join(dir, 'index.html'), html);
+        const result = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts/check-built-page.mjs'), dir], { encoding: 'utf8' });
+        return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const ok = run('<!doctype html><html><head><title>t</title></head><body></body></html>');
+    expect(ok).toMatchObject({ status: 0, stderr: '' });
+    expect(ok.stdout).toContain('[check-built-page] OK');
+    const refused = run('<!doctype html><html><head><script src="https://elsewhere.example/a.js"></script></head></html>');
+    expect(refused).toMatchObject({ status: 1, stdout: '' });
+    expect(refused.stderr).toContain('[check-built-page] 1 address(es)');
   });
 });
 
