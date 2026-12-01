@@ -23,6 +23,24 @@ function boxOf(el: Element | null | undefined): PlaceBox | null {
   return r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
 }
 
+
+/**
+ * The first-use drag hint's line in the laptop readout (RevealPhoto's dragHintShown, at the floor until used): 18 px
+ * words on a 24 px line, 12 px under the last line (UIUX-suit-readout-READY.md item 5). LOOK's flow at 1440 by 900 on
+ * the follow's first build: the line joined at the floor, the block grew 36 px down, and its foot stood on the controls
+ * for a frame, so the guard took it out (SPATIAL's take, 05:04).
+ */
+export const SUIT_READOUT_REST_LINE_PX = 24 + 12;
+
+/** Whether the first-use drag hint may still join the readout: not yet used on this device (RevealPhoto's own key). */
+export function restLineToCome(el: HTMLElement): boolean {
+  if (el.querySelector('[data-testid="drag-hint"]')) return false;
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem('albedian.hint.dragLook') !== 'used';
+  } catch {
+    return true;
+  }
+}
 /** The keys card's box while it is open, or null. */
 export function keysCardBox(): PlaceBox | null {
   return boxOf(document.querySelector('.keys-help__card'));
@@ -41,10 +59,12 @@ export function detailsOpen(el: HTMLElement): boolean {
  * The place's ask, measured under `.by-craft` (the block's own size there; a transform does not change offsetWidth or
  * offsetHeight), or 'unready' while the class has not reached the page.
  */
-export function suitAskOf(el: HTMLElement, craftBox: PlaceBox, starPx: readonly [number, number] | null, glare: SuitReadoutAsk['glare'], windowWidthPx: number, windowHeightPx: number): SuitReadoutAsk | 'unready' {
-  if (!el.classList.contains('by-craft')) return 'unready';
+export function suitAskOf(el: HTMLElement, craftBox: PlaceBox, starPx: readonly [number, number] | null, glare: SuitReadoutAsk['glare'], windowWidthPx: number, windowHeightPx: number, reservePx = 0, anyClass = false): SuitReadoutAsk | 'unready' {
+  if (!anyClass && !el.classList.contains('by-craft')) return 'unready';
   const widthPx = el.offsetWidth;
-  const heightPx = el.offsetHeight;
+  // with room below for a line still to come (reservePx: the first-use drag hint, before the floor), so the block is
+  // placed for its tallest form and its foot never steps into the controls' 28 px the frame the line joins
+  const heightPx = el.offsetHeight + Math.max(0, reservePx);
   const at = el.getBoundingClientRect();
   // the head line's text: from its first part's start (the tag pill) to its last part's end (the craft's name)
   const headRow = el.querySelector('.flight-readout__head');

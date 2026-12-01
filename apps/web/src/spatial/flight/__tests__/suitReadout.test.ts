@@ -15,6 +15,9 @@ import {
   suitReadoutTiming,
   type SuitLinesSay,
   type SuitStay,
+  SUIT_READOUT_FOLLOW_TAU_S,
+  SUIT_READOUT_LOOP_LOST_MS,
+  suitBobPx,
   type SuitReadoutFrame,
   type SuitReadoutState,
 } from '../suitReadout.js';
@@ -95,7 +98,7 @@ describe('the suit readout, held form (suit-readout-place-one)', () => {
     expect(arriving.sinceMs - 1000).toBeLessThan(LEAVE + 3 * 16);
   });
 
-  it('held: placed once, it does not follow the craft while it stays eligible', () => {
+  it('held where the frame gives no follow: placed once, it stands while the craft moves', () => {
     const { state } = run(suitReadoutStart(0), 0, 2000, () => ({}));
     expect(state.shown.phase).toBe('placed');
     const placedAt = state.place;
@@ -103,6 +106,55 @@ describe('the suit readout, held form (suit-readout-place-one)', () => {
     const after = run(state, 2016, 4000, () => ({ measure: () => moved })).state;
     expect(after.shown.phase).toBe('placed');
     expect(after.place).toBe(placedAt);
+  });
+
+  it('the follow: toward the place by the box as drawn now, on the bank\'s 0.15 s, translation only, on the kept side', () => {
+    expect(SUIT_READOUT_FOLLOW_TAU_S).toBe(0.15);
+    const placed = run(suitReadoutStart(0), 0, 2000, () => ({})).state;
+    const x0 = placed.place!.leftPx;
+    const y0 = placed.place!.topPx;
+    // the suit rises 30 px and moves 30 px to the right
+    const moved = { left: 490, top: 290, right: 710, bottom: 550 };
+    const say = (dtS: number) => ({ follow: { ask: { ...ASK, craftBox: moved, starPx: [800, 300] as [number, number] }, dtS } });
+    // one 16 ms frame: 1 less e to the minus 0.016 over 0.15 of the way
+    const one = run(placed, 2016, 2016, () => say(0.016)).state;
+    const k = 1 - Math.exp(-0.016 / 0.15);
+    expect(one.place!.leftPx - x0).toBeCloseTo(30 * k, 6);
+    expect(one.place!.topPx - y0).toBeCloseTo(-30 * k, 6);
+    // 0.15 s on, about 63 percent; a second on, all but a hair
+    const tau = run(placed, 2016, 2016 + 16 * 9, () => say(0.016)).state;
+    expect((tau.place!.leftPx - x0) / 30).toBeGreaterThan(0.6);
+    expect((tau.place!.leftPx - x0) / 30).toBeLessThan(0.66);
+    const later = run(placed, 2016, 3016, () => say(0.016)).state;
+    expect(later.place!.leftPx).toBeCloseTo(x0 + 30, 1);
+    // its hairline's block end goes with it, the side held, and it stays placed by the craft
+    expect(later.place!.hairline.to[0] - later.place!.leftPx).toBeCloseTo(placed.place!.hairline.to[0] - x0, 6);
+    expect(later.place!.side).toBe('left');
+    expect(later.shown).toEqual({ byCraft: true, phase: 'placed' });
+  });
+
+  it('the follow from the arrive\'s first frame, so the block never trails and then catches up', () => {
+    const arriving = run(suitReadoutStart(0), 0, LEAVE + 48, () => ({})).state;
+    expect(arriving.shown.phase).toBe('arriving');
+    const moved = { left: 490, top: 290, right: 710, bottom: 550 };
+    const next = stepSuitReadout(arriving, { nowMs: LEAVE + 64, eligible: true, handoverEndsAtMs: null, key: 'k', roomKey: 'k|', measure: () => ASK, follow: { ask: { ...ASK, craftBox: moved }, dtS: 0.016 } });
+    expect(next.shown.phase).toBe('arriving');
+    expect(next.place!.leftPx).toBeGreaterThan(arriving.place!.leftPx);
+  });
+
+  it('the follow where the frame gives no place on the kept side: it holds where it stands, and the guard alone takes it out', () => {
+    const placed = run(suitReadoutStart(0), 0, 2000, () => ({})).state;
+    // the suit high over the block's place: no room on its left any more, and clear of the block, which holds
+    const edge = { left: 300, top: 30, right: 380, bottom: 300 };
+    const held = run(placed, 2016, 2200, () => ({ follow: { ask: { ...ASK, craftBox: edge }, dtS: 0.016 } })).state;
+    expect(held.place!.leftPx).toBe(placed.place!.leftPx);
+    expect(held.shown.phase).toBe('placed');
+    // the suit over the block: the guard says so, and it leaves to be placed again, or the corner
+    const over = { left: 60, top: 320, right: 300, bottom: 580 };
+    const { seen, state } = run(placed, 2016, 3200, () => ({ holds: false, follow: { ask: { ...ASK, craftBox: over }, dtS: 0.016 }, measure: () => ({ ...ASK, craftBox: over, keepOut: [{ left: 0, top: 0, right: 1440, bottom: 900 }] }) }));
+    expect(seen[0]!.shown).toEqual({ byCraft: true, phase: 'leaving' });
+    expect(state.shown).toEqual({ byCraft: false, phase: 'placed' });
+    expect(state.roomless).toBe(true);
   });
 
   it('measured under by-craft: the class goes on first, and the place waits while the page has not taken it', () => {
@@ -212,6 +264,72 @@ describe('the suit readout, held form (suit-readout-place-one)', () => {
     // place-in stays while it stands, by the craft or back in the corner
     expect(suitReadoutClasses({ byCraft: true, phase: 'placed' })).toBe(' by-craft place-in');
     expect(suitReadoutClasses({ byCraft: false, phase: 'placed' })).toBe(' place-in');
+  });
+});
+
+describe('the follow, version two (the lead\'s 05:35 line)', () => {
+  it('the corner block leaves only for a place found: a frame whose measure finds none changes nothing, however often it comes', () => {
+    const start = suitReadoutStart(0);
+    const { seen } = run(start, 0, 3000, () => ({ placeable: false }));
+    // every frame the same state: no leave, no arrive, no class switched
+    for (const s of seen) expect(s).toBe(start);
+    // the frame a place is found, it leaves
+    const next = stepSuitReadout(start, { nowMs: 3016, eligible: true, handoverEndsAtMs: null, key: 'k', roomKey: 'k|', placeable: true, measure: () => ASK });
+    expect(next.shown).toEqual({ byCraft: false, phase: 'leaving' });
+    // and a frame loop that does not say (the held form's callers) leaves as before
+    expect(stepSuitReadout(start, { nowMs: 3016, eligible: true, handoverEndsAtMs: null, key: 'k', roomKey: 'k|', measure: () => ASK }).shown.phase).toBe('leaving');
+  });
+
+  it('a slow frame is not a stopped loop: the watch takes over only after 0.6 s with no frame of the loop\'s own', () => {
+    // slowed four times the loop's frames come about 0.2 s apart, and at most a stall of a few frames is not a stop
+    expect(SUIT_READOUT_LOOP_LOST_MS).toBe(600);
+  });
+
+  it('at the hover, once caught up, it holds through the suit\'s bob; it follows again only when the place moves by more than the bob', () => {
+    const placed = run(suitReadoutStart(0), 0, 2000, () => ({})).state;
+    expect(placed.shown).toEqual({ byCraft: true, phase: 'placed' });
+    const x0 = placed.place!.leftPx;
+    const y0 = placed.place!.topPx;
+    const lifted = (dy: number) => ({ ...ASK, craftBox: { ...ASK.craftBox, top: ASK.craftBox.top - dy, bottom: ASK.craftBox.bottom - dy } });
+    // the bob's whole reach on a 900 px window: 2 x 0.01925 x 900, and two pixels more
+    expect(suitBobPx(900)).toBeCloseTo(2 * 0.035 * 1.1 * 0.5 * 900 + 2, 6);
+    const bob = suitBobPx(900);
+    // the suit going up and down within the bob at the hover: the block stands still
+    const still = run(placed, 2016, 4216, (t) => ({ follow: { ask: lifted((bob - 1) * Math.sin(t / 350)), dtS: 0.016, atHover: true } }));
+    for (const s of still.seen) expect([s.place!.leftPx, s.place!.topPx]).toEqual([x0, y0]);
+    // the same moves out of the hover (the cruise, the approach) are followed every frame
+    const cruising = run(placed, 2016, 2016, () => ({ follow: { ask: lifted(5), dtS: 0.016, atHover: false } })).state;
+    expect(y0 - cruising.place!.topPx).toBeCloseTo(5 * (1 - Math.exp(-0.016 / 0.15)), 6);
+    // caught up in the cruise, it still follows into the hover until it has caught the place there up
+    const cruised = run(placed, 2016, 4016, () => ({ follow: { ask: lifted(5), dtS: 0.016, atHover: false } })).state;
+    expect(cruised.place!.topPx).toBeCloseTo(y0 - 5, 1);
+    expect(cruised.following).toBe(true);
+    const entered = run(cruised, 4032, 4032, () => ({ follow: { ask: lifted(15), dtS: 0.016, atHover: true } })).state;
+    expect(cruised.place!.topPx - entered.place!.topPx).toBeGreaterThan(0.5);
+    // the place moved by more than the bob: it follows, and goes on following once inside the bob, until caught up
+    const far = bob + 10;
+    const one = run(placed, 2016, 2016, () => ({ follow: { ask: lifted(far), dtS: 0.016, atHover: true } })).state;
+    expect(y0 - one.place!.topPx).toBeCloseTo(far * (1 - Math.exp(-0.016 / 0.15)), 6);
+    expect(one.following).toBe(true);
+    const caught = run(one, 2032, 4032, () => ({ follow: { ask: lifted(far), dtS: 0.016, atHover: true } }));
+    const inside = caught.seen.findIndex((s) => y0 - far - s.place!.topPx > -bob);
+    expect(inside).toBeGreaterThanOrEqual(0);
+    expect(caught.seen[inside]!.following).toBe(true);
+    expect(caught.state.place!.topPx).toBeCloseTo(y0 - far, 0);
+    expect(caught.state.following).toBe(false);
+    // caught up, it holds again through the bob about the new place
+    const settled = caught.state.place!;
+    const again = run(caught.state, 4048, 6048, (t) => ({ follow: { ask: lifted(far + (bob - 1) * Math.sin(t / 350)), dtS: 0.016, atHover: true } }));
+    for (const s of again.seen) expect(s.place).toBe(settled);
+  });
+
+  it('the arrive starts held: at the hover it does not take up the bob from its first frame', () => {
+    const arriving = run(suitReadoutStart(0), 0, LEAVE + 48, () => ({})).state;
+    expect(arriving.shown.phase).toBe('arriving');
+    expect(arriving.following).toBe(false);
+    const lifted = { ...ASK, craftBox: { ...ASK.craftBox, top: ASK.craftBox.top - 20, bottom: ASK.craftBox.bottom - 20 } };
+    const next = stepSuitReadout(arriving, { nowMs: LEAVE + 64, eligible: true, handoverEndsAtMs: null, key: 'k', roomKey: 'k|', measure: () => ASK, follow: { ask: lifted, dtS: 0.016, atHover: true } });
+    expect(next.place).toBe(arriving.place);
   });
 });
 

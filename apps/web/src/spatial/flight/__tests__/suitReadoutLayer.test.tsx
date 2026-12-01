@@ -66,6 +66,8 @@ let root: Root;
 let frames: Map<number, FrameRequestCallback>;
 let frameId = 0;
 let now = 10_000;
+/** The time between the loop's frames: 60 a second, or slowed. */
+let stepMs = 1000 / 60;
 let readout: HTMLElement;
 /** The classes told, which React writes on the readout only after its render and commit: here two frames on, as under load. */
 let pendingClass: string | null = null;
@@ -92,7 +94,8 @@ function standIn(): HTMLElement {
   el.append(head, trip);
   // React's own size for the block: 320 in today's corner, UIUX's 368 under by-craft
   Object.defineProperty(el, 'offsetWidth', { configurable: true, get: () => (el.classList.contains('by-craft') ? 368 : 320) });
-  Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => 385 });
+  // 36 px taller once the first-use drag hint joins (its line and margin)
+  Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => 385 + (el.querySelector('[data-testid="drag-hint"]') ? 36 : 0) });
   el.getBoundingClientRect = () => rect(0, 0, 368, 385);
   head.getBoundingClientRect = () => rect(0, 0, 368, 24);
   tag.getBoundingClientRect = () => rect(0, 2, 92, 22);
@@ -114,6 +117,7 @@ beforeEach(() => {
   told = [];
   pendingClass = null;
   pillsTop = H - 80;
+  stepMs = 1000 / 60;
   readout = standIn();
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
     frames.set(++frameId, cb);
@@ -149,7 +153,7 @@ const hairline = () => container.querySelector<SVGSVGElement>('[data-testid="sui
 
 async function fly(n: number, each?: () => void) {
   for (let r = 0; r < n; r++) {
-    now += 1000 / 60;
+    now += stepMs;
     const due = [...frames.values()];
     frames.clear();
     await act(async () => {
@@ -163,10 +167,10 @@ async function fly(n: number, each?: () => void) {
   }
 }
 
-type Props = { reduced?: boolean; phone?: boolean; cone?: boolean; craft?: unknown; told?: boolean; steering?: boolean; free?: boolean; load?: () => Promise<THREE.Group> };
+type Props = { reduced?: boolean; phone?: boolean; cone?: boolean; craft?: unknown; told?: boolean; steering?: boolean; free?: boolean; autopilot?: boolean; load?: () => Promise<THREE.Group> };
 const tree = (s: ObservationSession, p: Props = {}) =>
   createElement(FlightStarsLayer, {
-    session: s, viewportWidthPx: W, viewportHeightPx: H, phone: p.phone ?? false, cone: p.cone ?? false, openTiles, steering: p.steering ?? false, freeFlight: p.free ?? false, autopilot: true, onPressSky: () => {},
+    session: s, viewportWidthPx: W, viewportHeightPx: H, phone: p.phone ?? false, cone: p.cone ?? false, openTiles, steering: p.steering ?? false, freeFlight: p.free ?? false, autopilot: p.autopilot ?? true, onPressSky: () => {},
     craft: p.craft === undefined ? CRAFTS['voyager-1']! : p.craft, craftLoad: p.load ?? craftLoad, makeCraftRenderer,
     ...(p.told === false ? {} : { onSuitReadout }),
   } as never);
@@ -191,10 +195,13 @@ async function arrive(p: Props = {}): Promise<number> {
 const phases = () => told.map((t) => t.shown.phase);
 
 describe('the readout carried by the craft, held form (suit-readout-place-one)', () => {
-  it('at MOTION\'s timings: leaves as the hand-over starts, arrives beside the craft as it settles, held there', async () => {
+  it('at MOTION\'s timings: leaves as the hand-over starts, arrives beside the craft as it settles, then follows it', async () => {
     const chaseAt = await arrive();
     expect(chaseAt).toBeGreaterThan(0);
-    await fly(Math.round(((HANDOVER_EASE_S * 1000 + suitReadoutTiming(false).arriveMs) / 1000) * 60) + 6);
+    // each frame: the craft's box and the block's place as written
+    const seen: { box: number[] | null; at: [number, number] | null }[] = [];
+    const record = () => seen.push({ box: box(), at: at() });
+    await fly(Math.round(((HANDOVER_EASE_S * 1000 + suitReadoutTiming(false).arriveMs) / 1000) * 60) + 6, record);
     const leave = told.find((t) => t.shown.phase === 'leaving')!;
     expect(leave.atMs - chaseAt).toBeLessThanOrEqual(1000 / 60 + 1e-6);
     const arrival = told.find((t) => t.shown.phase === 'arriving')!;
@@ -203,30 +210,37 @@ describe('the readout carried by the craft, held form (suit-readout-place-one)',
     expect(arrival.atMs - chaseAt).toBeLessThan(HANDOVER_EASE_S * 1000 + 3 * (1000 / 60));
     expect(phases().slice(-1)[0]).toBe('placed');
     expect(readout.className).toBe('flight-readout by-craft place-in');
-    // beside the craft's box as drawn when it settled, 40 px off it, on the side away from the star
-    // the box and the star as drawn on the frame the place was taken
-    const b = arrival.box!;
-    const place = at()!;
+    // on the arrive's frame: 40 px off the box as drawn then, on the side away from the star
+    const first = seen.find((s) => s.at !== null)!;
+    const b = first.box!;
     const starX = Number(arrival.starPx!.split(',')[0]);
     const awayLeft = starX >= (b[0]! + b[2]!) / 2;
-    if (awayLeft) expect(b[0]! - (place[0] + 368)).toBeCloseTo(SUIT_READOUT_GAP_PX, 0);
-    else expect(place[0] - b[2]!).toBeCloseTo(SUIT_READOUT_GAP_PX, 0);
-    // the hairline drawn, ending 14 px off the head line's near end at its middle
+    const gapOf = (s: { box: number[] | null; at: [number, number] | null }) => (awayLeft ? s.box![0]! - (s.at![0] + 368) : s.at![0] - s.box![2]!);
+    expect(gapOf(first)).toBeCloseTo(SUIT_READOUT_GAP_PX, 0);
+    // then a second at the hover, following the box as the suit rises and settles: never more than a few px behind
+    // the place by the box as drawn, and no frame a hop by AUDIT-D's measure (3 px beyond the larger move either side)
+    const from = seen.length;
+    const toldFrom = told.length;
+    await fly(60, record);
+    const following = seen.slice(from);
+    for (const s of following) expect(Math.abs(gapOf(s) - SUIT_READOUT_GAP_PX)).toBeLessThan(4);
+    const moves = following.slice(1).map((s, i) => Math.hypot(s.at![0] - following[i]!.at![0], s.at![1] - following[i]!.at![1]));
+    for (let i = 1; i < moves.length - 1; i++) expect(moves[i]!).toBeLessThanOrEqual(Math.max(moves[i - 1]!, moves[i + 1]!) + 3);
+    // and it follows, standing: the suit's rise moves the block with no leave in between (held, it stood still)
+    expect(told.slice(toldFrom).some((t) => t.shown.phase === 'leaving')).toBe(false);
+    expect(Math.hypot(following.at(-1)!.at![0] - following[0]!.at![0], following.at(-1)!.at![1] - following[0]!.at![1])).toBeGreaterThan(0.5);
+    expect(phases().slice(-1)[0]).toBe('placed');
+    // the hairline drawn, its block end 14 px past the head line's text with the block, its backpack end on the box now
     const line = hairline()!.querySelector('line')!;
     expect(hairline()!.getAttribute('data-place')).toBe('in');
-    expect(Number(line.getAttribute('x2'))).toBeCloseTo(awayLeft ? place[0] + 262 + 14 : place[0] - 14, 0);
-    expect(Number(line.getAttribute('y2'))).toBeCloseTo(place[1] + 12, 0);
-    // held: a second on, at the hover, the place stands where it was put
-    await fly(60);
-    expect(at()).toEqual(place);
-    expect(phases().slice(-1)[0]).toBe('placed');
-    // while the hairline's backpack end follows the box as drawn now (a line has no words to hop), its block end stays
-    const nowBox = box()!;
-    const pack = backpackOf({ left: nowBox[0]!, top: nowBox[1]!, right: nowBox[2]!, bottom: nowBox[3]! }, awayLeft ? 'left' : 'right');
+    const now = following.at(-1)!;
+    expect(Number(line.getAttribute('x2'))).toBeCloseTo(awayLeft ? now.at![0] + 262 + 14 : now.at![0] - 14, 0);
+    expect(Number(line.getAttribute('y2'))).toBeCloseTo(now.at![1] + 12, 0);
+    const pack = backpackOf({ left: now.box![0]!, top: now.box![1]!, right: now.box![2]!, bottom: now.box![3]! }, awayLeft ? 'left' : 'right');
     expect(Number(line.getAttribute('x1'))).toBeCloseTo(pack[0], 0);
     expect(Number(line.getAttribute('y1'))).toBeCloseTo(pack[1], 0);
-    expect(Number(line.getAttribute('y2'))).toBeCloseTo(place[1] + 12, 0);
   });
+
 
   it('under Reduce Motion it never leaves the corner', async () => {
     await arrive({ reduced: true });
@@ -410,31 +424,49 @@ describe('the readout carried by the craft, held form (suit-readout-place-one)',
     else expect(told.slice(-1)[0]!.shown.byCraft).toBe(false);
   });
 
-  it('version two: placed in the cruise, it is placed again as the flight settles at the hover (LOOK\'s eye, 03:51)', async () => {
+  it('the follow: placed in the cruise, it follows into the hover with no leave at the settling, every rule kept', async () => {
     await arrive();
     const floorNow = () => container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-autopilot') === 'floor';
-    // by the craft before the floor: the cruise
     let placedBeforeFloor = false;
-    let floorAt = -1;
     let floorMs = -1;
-    for (let i = 0; i < 1200 && floorAt < 0; i++) {
+    for (let i = 0; i < 1200 && floorMs < 0; i++) {
       await fly(1);
-      if (floorNow()) {
-        floorAt = told.length;
-        floorMs = now;
-      }
+      if (floorNow()) floorMs = now;
       else if (told.slice(-1)[0]?.shown.phase === 'placed' && told.slice(-1)[0]?.shown.byCraft) placedBeforeFloor = true;
     }
     expect(placedBeforeFloor).toBe(true);
-    expect(floorAt).toBeGreaterThan(0);
-    // at the floor: one leave and one arrive by the craft again
+    expect(floorMs).toBeGreaterThan(0);
     await fly(90);
-    const after = told.slice(floorAt - 1).map((t) => t.shown);
-    expect(after.some((s) => s.phase === 'leaving' && s.byCraft)).toBe(true);
-    // on the settling's own frame, not on some later change
-    expect(told.find((t) => t.atMs >= floorMs && t.shown.phase === 'leaving')!.atMs).toBe(floorMs);
+    // no leave on the settling's frame: the follow has kept it to the craft already
+    expect(told.some((t) => t.atMs === floorMs && t.shown.phase === 'leaving')).toBe(false);
     expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
   });
+  it('the follow: a corner taken for want of room is tried again at the next settling at the hover, not before', async () => {
+    await arrive();
+    await fly(120);
+    expect(readout.className).toBe('flight-readout by-craft place-in');
+    // the controls risen so high no place keeps 28 px over them: the corner
+    pillsTop = 200;
+    await fly(90);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: false, phase: 'placed' });
+    // the room back, but nothing it watches for has changed: it stays
+    pillsTop = H - 80;
+    await fly(60);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: false, phase: 'placed' });
+    // steered, given back, and settled at the hover again: tried again, and by the craft
+    await act(async () => root.render(tree(arriving(1), { steering: true })));
+    await fly(60);
+    await act(async () => root.render(tree(arriving(1), { steering: false })));
+    const floorNow = () => container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-autopilot') === 'floor';
+    let settled = false;
+    for (let i = 0; i < 900 && !(settled && told.slice(-1)[0]?.shown.phase === 'placed' && told.slice(-1)[0]?.shown.byCraft); i++) {
+      await fly(1);
+      if (floorNow()) settled = true;
+    }
+    expect(settled).toBe(true);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+  });
+
 
   it('the craft picked at the hover: its lines join the block only at the arrive by it, never the corner block it leaves (MOTION, 04:05)', async () => {
     await arrive({ craft: null });
@@ -463,11 +495,197 @@ describe('the readout carried by the craft, held form (suit-readout-place-one)',
     expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed', linesFor: 'voyager-1' });
   });
 
+  it('the follow: the first-use drag hint joining at the floor does not send the block out, placed for its tallest form', async () => {
+    // the controls high, so the block's foot is held by their 28 px line
+    pillsTop = 600;
+    await arrive();
+    const floorNow = () => container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-autopilot') === 'floor';
+    let placedBeforeFloor = false;
+    for (let i = 0; i < 1200 && !floorNow(); i++) {
+      await fly(1);
+      if (told.slice(-1)[0]?.shown.phase === 'placed' && told.slice(-1)[0]?.shown.byCraft) placedBeforeFloor = true;
+    }
+    expect(placedBeforeFloor).toBe(true);
+    // placed with room for the hint's line below it
+    const before = at()!;
+    expect(before[1] + 385 + 36).toBeLessThanOrEqual(600 - 28 + 1e-6);
+    // the hint joins at the floor, a few frames after the flight's own floor, as it does live (after the readout hears)
+    const fromFloor = told.length;
+    await fly(10);
+    const hint = document.createElement('p');
+    hint.setAttribute('data-testid', 'drag-hint');
+    readout.appendChild(hint);
+    await fly(60);
+    expect(told.slice(fromFloor).some((t) => t.shown.phase === 'leaving')).toBe(false);
+    const after = at()!;
+    expect(after[1] + 385 + 36).toBeLessThanOrEqual(600 - 28 + 1e-6);
+  });
+
+  it('the follow: a drag hint already shown is not reserved for twice', async () => {
+    pillsTop = 600;
+    const hint = document.createElement('p');
+    hint.setAttribute('data-testid', 'drag-hint');
+    readout.appendChild(hint);
+    await arrive();
+    await fly(120);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+    // held by the controls' line (less the 8 px placing margin): 421 px tall with the hint, no more room taken
+    expect(at()![1]).toBeCloseTo(600 - 28 - 8 - 421, 0);
+  });
+
   it('the layer leaving while the block stands by the craft tells the corner', async () => {
     await arrive();
     await fly(120);
     expect(readout.className).toBe('flight-readout by-craft place-in');
     await act(async () => root.render(createElement('div')));
     expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: false, phase: 'corner' });
+  });
+});
+
+describe('the follow, version two (the lead\'s 05:35 line)', () => {
+  const floorNow = () => container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-autopilot') === 'floor';
+  /** Each leave from the corner and where its arrive went: by the craft, or back to the corner. */
+  const cornerLeaves = () =>
+    told.flatMap((t, i) => {
+      if (t.shown.phase !== 'leaving' || t.shown.byCraft) return [];
+      const arrive = told.slice(i + 1).find((n) => n.shown.phase === 'arriving');
+      return [{ atMs: t.atMs, toCraft: arrive ? arrive.shown.byCraft : null }];
+    });
+
+  it('slowed four times (0.2 s frames) through the hand-over and the approach: the corner is left once, for the place by the craft, and never comes back', async () => {
+    stepMs = 200;
+    await arrive();
+    for (let i = 0; i < 150 && !floorNow(); i++) await fly(1);
+    expect(floorNow()).toBe(true);
+    await fly(20);
+    const leaves = cornerLeaves();
+    expect(leaves).toEqual([{ atMs: leaves[0]!.atMs, toCraft: true }]);
+    expect(told.filter((t) => t.shown.phase === 'arriving' && !t.shown.byCraft)).toEqual([]);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+  });
+
+  it('slowed four times with no place by the craft anywhere: the block never leaves the corner, however many frames come', async () => {
+    stepMs = 200;
+    // the controls risen so high no place keeps 28 px over them
+    pillsTop = 200;
+    await arrive();
+    await fly(80);
+    expect(told.filter((t) => t.shown.phase !== 'corner')).toEqual([]);
+    expect(readout.className).toBe('flight-readout');
+    // the room back: it goes, once, and stands by the craft
+    pillsTop = H - 80;
+    await fly(30);
+    expect(cornerLeaves().map((l) => l.toCraft)).toEqual([true]);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+  });
+
+  /** At the hover, caught up, over one beat of the suit's bob and more: its rise, its box, the block's place, the hairline's backpack end. */
+  async function hoverBeat(): Promise<{ seen: { rise: number; box: number[]; at: [number, number]; y1: number }[]; toldFrom: number }> {
+    await arrive();
+    for (let i = 0; i < 1200 && !floorNow(); i++) await fly(1);
+    expect(floorNow()).toBe(true);
+    // caught up with the suit's settled place, a second on
+    await fly(Math.round(1000 / stepMs));
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+    const seen: { rise: number; box: number[]; at: [number, number]; y1: number }[] = [];
+    const toldFrom = told.length;
+    await fly(Math.round(2400 / stepMs), () =>
+      seen.push({
+        rise: Number(container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-rise')),
+        box: box()!,
+        at: at()!,
+        y1: Number(hairline()!.querySelector('line')!.getAttribute('y1')),
+      })
+    );
+    return { seen, toldFrom };
+  }
+
+  it('slowed four times at the hover: it catches the suit\'s settled place up and stands still through the bob, not riding it', async () => {
+    stepMs = 200;
+    const { seen, toldFrom } = await hoverBeat();
+    const tops = seen.map((s) => s.box[1]!);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(20);
+    // the suit's rise does not move it at all; across, the last hair of the catch-up (within the 0.5 px it counts as caught)
+    for (const s of seen) expect(s.at[1]).toBe(seen[0]!.at[1]);
+    for (const s of seen) expect(Math.abs(s.at[0] - seen.at(-1)!.at[0])).toBeLessThanOrEqual(0.5);
+    for (const s of seen.slice(1)) expect(s.at).toEqual(seen[1]!.at);
+    expect(told.slice(toldFrom)).toEqual([]);
+  });
+
+  it('at the hover the block stands at the place by the suit\'s settled box (its bob taken out), wherever in the bob it caught up', async () => {
+    // the controls at the window's foot, so the block's top goes by the box (6 percent down it), not by their line
+    pillsTop = H;
+    const { seen, toldFrom } = await hoverBeat();
+    const tops = seen.map((s) => s.box[1]!);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(20);
+    expect(told.slice(toldFrom)).toEqual([]);
+    for (const s of seen) {
+      // the suit's settled box: its top with the rise taken out, the same each frame within 3 px against the bob's 20 and
+      // more (the box itself grows a hair as it rises)
+      const settledTop = s.box[1]! + s.rise * H;
+      expect(Math.abs(settledTop - (seen[0]!.box[1]! + seen[0]!.rise * H))).toBeLessThan(3);
+      // held there, within those 3 px
+      expect(Math.abs(s.at[1] - (settledTop + (s.box[3]! - s.box[1]!) * 0.06))).toBeLessThan(3);
+    }
+  });
+
+  it('given back and arriving at the hover: placed by the suit\'s settled box, wherever in the bob the arrive comes', async () => {
+    pillsTop = H;
+    await arrive();
+    await fly(120);
+    await act(async () => root.render(tree(arriving(1), { steering: true })));
+    await fly(60);
+    await act(async () => root.render(tree(arriving(1), { steering: false })));
+    let arrivedAt = -1;
+    const toldFrom = told.length;
+    for (let i = 0; i < 900 && arrivedAt < 0; i++) {
+      await fly(1);
+      if (told.slice(toldFrom).some((t) => t.shown.phase === 'arriving' && t.shown.byCraft)) arrivedAt = now;
+    }
+    expect(arrivedAt).toBeGreaterThan(0);
+    const rise = Number(container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-rise'));
+    const b = box()!;
+    // the arrive's frame: the place by the box with its rise taken out (a share of the window's height), within 3 px
+    expect(rise * H).toBeGreaterThan(3);
+    expect(Math.abs(at()![1] - (b[1]! + rise * H + (b[3]! - b[1]!) * 0.06))).toBeLessThan(3);
+  });
+
+  it('the flight ended (no longer flying on its own): the watch takes the block to the corner at the next frame, not after 0.6 s', async () => {
+    await arrive();
+    await fly(120);
+    expect(readout.className).toBe('flight-readout by-craft place-in');
+    const toldFrom = told.length;
+    await act(async () => root.render(tree(arriving(1), { autopilot: false })));
+    await fly(2);
+    expect(told.slice(toldFrom)[0]?.shown).toMatchObject({ byCraft: true, phase: 'leaving' });
+  });
+
+  it('at the hover it holds where it stands through the suit\'s bob, the hairline alone going with the backpack', async () => {
+    await arrive();
+    for (let i = 0; i < 1200 && !floorNow(); i++) await fly(1);
+    expect(floorNow()).toBe(true);
+    // caught up with the suit's settled place
+    await fly(60);
+    expect(told.slice(-1)[0]!.shown).toMatchObject({ byCraft: true, phase: 'placed' });
+    const seen: { rise: number; box: number[]; at: [number, number]; y1: number }[] = [];
+    const toldFrom = told.length;
+    await fly(Math.round(2.2 * 60) + 10, () =>
+      seen.push({
+        rise: Number(container.querySelector('[data-testid="flight-stars"]')!.getAttribute('data-rise')),
+        box: box()!,
+        at: at()!,
+        y1: Number(hairline()!.querySelector('line')!.getAttribute('y1')),
+      })
+    );
+    // the suit rises and settles over one beat of its bob, more than 20 px
+    const tops = seen.map((s) => s.box[1]!);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(20);
+    expect(Math.max(...seen.map((s) => s.rise))).toBeGreaterThan(0);
+    // the block stands still all the while, with no leave
+    for (const s of seen) expect(s.at).toEqual(seen[0]!.at);
+    expect(told.slice(toldFrom)).toEqual([]);
+    // the hairline's backpack end on the box as drawn each frame
+    const ys = seen.map((s) => s.y1);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20 * 0.4);
   });
 });

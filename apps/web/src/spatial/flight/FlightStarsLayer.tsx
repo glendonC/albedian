@@ -30,9 +30,9 @@ import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
 import { threeFigures } from '../../reveal/flightView.js';
 import { changeSpeed, followRows, type SteerState, type WcsCameraRows } from '@albedian/camera-rig';
 import { RING_RADIUS_PX, RING_RADIUS_PX_PHONE, RING_STROKE, flightRings, noDistanceStarsOnScreen, type ScreenBox } from './flightRings.js';
-import { SUIT_READOUT_CORNER, stepSuitReadout, stepSuitStay, suitCraftLines, suitReadoutStart, type SuitReadoutShown, type SuitReadoutState } from './suitReadout.js';
-import { SUIT_HAIRLINE_DOT_FILL, SUIT_HAIRLINE_DOT_R_PX, SUIT_HAIRLINE_STROKE, SUIT_READOUT_ID, detailsOpen, drawSuitHairline, keysCardBox, suitAskOf, writeSuitPlace } from './suitReadoutDom.js';
-import { suitPlaceHolds } from './suitReadoutPlace.js';
+import { SUIT_READOUT_CORNER, SUIT_READOUT_LOOP_LOST_MS, stepSuitReadout, stepSuitStay, suitCraftLines, suitReadoutStart, type SuitReadoutShown, type SuitReadoutState } from './suitReadout.js';
+import { SUIT_HAIRLINE_DOT_FILL, SUIT_HAIRLINE_DOT_R_PX, SUIT_HAIRLINE_STROKE, SUIT_READOUT_ID, SUIT_READOUT_REST_LINE_PX, detailsOpen, restLineToCome, drawSuitHairline, keysCardBox, suitAskOf, writeSuitPlace } from './suitReadoutDom.js';
+import { suitPlaceHolds, suitReadoutPlaceOf } from './suitReadoutPlace.js';
 
 /**
  * The flight's catalog stars (REQ-SCN-2), drawn over the There screen's panorama after Go there: Gaia DR3 and
@@ -587,12 +587,14 @@ export const FlightStarsLayer: React.FC<{
   const craftDrawn = useRef<CraftDrawn | null>(null);
   const tellSuit = useRef(onSuitReadout);
   tellSuit.current = phone ? undefined : onSuitReadout;
+  const suitFlying = useRef(false);
+  suitFlying.current = flying;
   const suitSays = useRef({ cone, craftId: craft?.id ?? null, widthPx: viewportWidthPx, heightPx: viewportHeightPx });
   suitSays.current = { cone, craftId: craft?.id ?? null, widthPx: viewportWidthPx, heightPx: viewportHeightPx };
-  // version two of the held form (the lead's 03:53 rulings): it stands by the craft only while the flight flies itself
-  // (the cruise and the hover); the moment steering takes the craft (Fly on your own, the keys) it leaves for the
-  // corner once and stays there until the flight is given back and settles at the hover. Each settling at the hover
-  // places it again. The glare it keeps its tag out of is this frame's own bloom (arrivalGlareRadiusPx).
+  // the held form (the lead's 03:53 rulings, version three), with the follow on top: it stands by the craft while the
+  // flight flies itself (the cruise and the hover), following the suit's place each frame, its rise and settle at the
+  // hover included, so a settling needs no place-again; steering still sends it to the corner once (the star's glare
+  // sweeps across the window in a turn), until given back and settled. The glare is this frame's own bloom.
   const suitSteered = useRef(false);
   const suitSettles = useRef(0);
   const suitWasFloor = useRef(false);
@@ -629,21 +631,42 @@ export const FlightStarsLayer: React.FC<{
     if (live) layerEl.current?.setAttribute('data-suit-glare', glare ? `${glare.xPx.toFixed(1)},${glare.yPx.toFixed(1)},${glare.radiusPx.toFixed(1)}` : 'none');
     const eligible =
       live && !reducedRef.current && !says.cone && !suitSteered.current && !waitsForPicker && el !== null && drawn !== null && drawn.chase && box !== null && drawn.craftId !== null && drawn.craftId === says.craftId && !detailsOpen(el);
-    const key = `${drawn?.craftId ?? says.craftId ?? ''}|${says.widthPx}x${says.heightPx}|${suitSettles.current}`;
+    const key = `${drawn?.craftId ?? says.craftId ?? ''}|${says.widthPx}x${says.heightPx}`;
+    // room below for the first-use drag hint's line while it may still join (suitReadoutDom.ts): kept until it does, not
+    // dropped at the floor, where the hint joins a few frames after the flight's own floor (SPATIAL's take of 05:15)
+    const reserve = el !== null && restLineToCome(el) ? SUIT_READOUT_REST_LINE_PX : 0;
     // the guard, every frame the block stands by the craft: what stands on the window now, the block's size now
-    const now = was.shown.byCraft && was.place && el && box ? suitAskOf(el, box, lastSeenPx.current, glare, says.widthPx, says.heightPx) : null;
+    const now = was.shown.byCraft && was.place && el && box ? suitAskOf(el, box, lastSeenPx.current, glare, says.widthPx, says.heightPx, reserve) : null;
     const holds = now && now !== 'unready' && was.place ? suitPlaceHolds(was.place, now) : true;
+    // the suit's settled place: its box with the idle bob at the hover taken out (floor-alive-one's rise, a share of the
+    // window's height), where the block is placed and which it follows, so the words stand still while the suit bobs and
+    // only the hairline to the backpack goes with it; the guard above keeps to the box as drawn
+    const lift = box ? rise.current * says.heightPx : 0;
+    const settled = box && lift !== 0 ? { left: box.left, top: box.top + lift, right: box.right, bottom: box.bottom + lift } : box;
+    const followAsk = lift === 0 ? now : was.shown.byCraft && was.place && el && settled ? suitAskOf(el, settled, lastSeenPx.current, glare, says.widthPx, says.heightPx, reserve) : null;
     // what it keeps out of, so a corner taken for want of room is tried again once the keys card or the picker's list shuts
-    const roomKey = `${key}|${keys ? 'keys' : ''}|${pickerOpen ? 'picker' : ''}`;
+    // (and each settling at the hover, so a corner taken for want of room is tried again there; the follow keeps the
+    // block to the craft into the hover, so a settling places it again only from such a corner)
+    const roomKey = `${key}|${keys ? 'keys' : ''}|${pickerOpen ? 'picker' : ''}|${suitSettles.current}`;
+    // the lead's 05:35 line: the corner block leaves only when it has a place by the craft to go to; a frame whose measure
+    // finds none changes nothing on screen, however often it comes (the block's size is the same in both places)
+    const inCorner = !was.shown.byCraft && (was.shown.phase === 'corner' || was.shown.phase === 'placed');
+    const cornerAsk = inCorner && eligible && el && settled ? suitAskOf(el, settled, lastSeenPx.current, glare, says.widthPx, says.heightPx, reserve, true) : null;
+    const placeable = !inCorner || (cornerAsk !== null && cornerAsk !== 'unready' && suitReadoutPlaceOf({ ...cornerAsk, side: was.side }) !== null);
     const stepped = stepSuitReadout(was, {
       nowMs,
       eligible,
       handoverEndsAtMs: drawn?.handoverEndsAtMs ?? null,
       key,
       roomKey,
+      placeable,
       holds,
       reduced: reducedRef.current,
-      measure: () => (el && box ? suitAskOf(el, box, lastSeenPx.current, glare, says.widthPx, says.heightPx) : null),
+      // the follow (MOTION's 0.15 s, translation only): what stands on the window as laid out this frame, and the time
+      // since the last drawn frame (a long gap taken as one frame's worth, so a stall never throws the block); at the hover the
+      // suit's settled place, not its bob (LOOK's 05:34 eye, the lead's 05:35 line)
+      follow: live && followAsk && followAsk !== 'unready' ? { ask: followAsk, dtS: Math.min(0.1, Math.max(0, (nowMs - suitStepAt.current) / 1000)), atHover: atFloor.current } : null,
+      measure: () => (el && settled ? suitAskOf(el, settled, lastSeenPx.current, glare, says.widthPx, says.heightPx, reserve) : null),
     });
     // MOTION's 04:05 cure: the craft's lines join the block only where it will stand; a craft chosen and not yet drawn in
     // the chase, with nothing else holding the block in the corner, means it is about to leave
@@ -658,7 +681,10 @@ export const FlightStarsLayer: React.FC<{
     if (suitWatch.current) return;
     const watch = () => {
       const now = performance.now();
-      if (now - suitStepAt.current > 100) stepSuit(now, false);
+      // the frame loop truly stopped (the photo's view, the way back, the layer's flight ended), not a slow frame: slowed four
+      // times the loop's frames come 0.2 s apart, and stepping it as not live between them sent the block out of sight to
+      // the corner and back every 1.2 s (AUDIT-D's verdict on the follow, 05:35)
+      if (!suitFlying.current || suitSays.current.cone || now - suitStepAt.current > SUIT_READOUT_LOOP_LOST_MS) stepSuit(now, false);
       const s = suit.current.shown;
       if (!s.byCraft && (s.phase === 'corner' || s.phase === 'placed')) {
         suitWatch.current = 0;

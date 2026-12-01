@@ -1,12 +1,16 @@
 import { resolveMotionTokens } from '@albedian/design-system';
 
+import { ALIVE_TAU } from './craftAlive.js';
+import { FLOOR_RISE_HALF_REACH } from './floorAlive.js';
 import { suitReadoutPlaceOf, type SuitReadoutAsk, type SuitReadoutPlace, type SuitSide } from './suitReadoutPlace.js';
 
 /**
  * suit-readout-place-one, the held form (the owner's yes to the suit screen's direction A, 1 Dec 03:04; the lead's
  * rulings of 03:04 and 03:13; MOTION's timing note and its correction): on the laptop the flight's readout leaves its
- * corner and arrives beside the craft drawn in the chase, where suitReadoutPlaceOf puts it. It is placed once there and
- * held: it does not follow the craft (the follow comes on top as its own commit).
+ * corner and arrives beside the craft drawn in the chase, where suitReadoutPlaceOf puts it. The held form placed it once
+ * there; the follow (on top of it, its own commit) then keeps it to the craft's place each frame, on the bank's own
+ * smoothing (ALIVE_TAU.bank, 0.15 s: MOTION's, not the speed's 0.4 s, which would trail the words), by translation
+ * only, so it stays level while the craft banks; on the side kept for the flight.
  *
  * No new camera move. MOTION's two cases, all from the MOTION record's own tokens (resolveMotionTokens), t0 being the
  * frame the block's place changes:
@@ -85,11 +89,30 @@ export interface SuitReadoutState {
    */
   roomless: boolean;
   roomKey: string;
+  /** The follow is catching up a place that moved by more than the bob; it holds again once caught up. */
+  following: boolean;
 }
 
 export function suitReadoutStart(nowMs: number): SuitReadoutState {
-  return { shown: SUIT_READOUT_CORNER, sinceMs: nowMs, target: 'corner', place: null, side: null, key: '', roomless: false, roomKey: '' };
+  return { shown: SUIT_READOUT_CORNER, sinceMs: nowMs, target: 'corner', place: null, side: null, key: '', roomless: false, roomKey: '', following: false };
 }
+
+/** The follow's smoothing: the bank's own (MOTION's timing note). */
+export const SUIT_READOUT_FOLLOW_TAU_S = ALIVE_TAU.bank;
+
+/** The suit's idle bob at the hover, its whole reach on the window (floorAlive.ts), and two pixels more. */
+export function suitBobPx(windowHeightPx: number): number {
+  return 2 * FLOOR_RISE_HALF_REACH * windowHeightPx + 2;
+}
+
+/** Within this of the place it follows, it has caught it up. */
+export const SUIT_READOUT_CAUGHT_PX = 0.5;
+
+/**
+ * The frame loop counts as stopped (the photo's view, the way back, the flight ended) after this long with no frame of
+ * its own, and the watch steps the block on to the corner; a slow frame (0.2 s, slowed four times) is not a stop.
+ */
+export const SUIT_READOUT_LOOP_LOST_MS = 600;
 
 /** One frame's say. */
 export interface SuitReadoutFrame {
@@ -108,6 +131,8 @@ export interface SuitReadoutFrame {
    * its tag in the star's glare). It leaves that frame, and is placed again where every rule holds, or the corner.
    */
   holds?: boolean;
+  /** In the corner: whether a place by the craft is found now (the lead's 05:35 line: it leaves only when one is). */
+  placeable?: boolean;
   /** Reduce Motion, for the leave's and the arrive's times. */
   reduced?: boolean;
   /**
@@ -115,7 +140,39 @@ export interface SuitReadoutFrame {
    * while the class has not yet reached the page.
    */
   measure: () => SuitReadoutAsk | 'unready' | null;
+  /**
+   * The follow: what stands on the window as laid out this frame (the craft's box at its settled place, the idle bob taken
+   * out; the star, the glare, the controls), the time since the last frame drawn, and whether the flight stands at the hover.
+   */
+  follow?: { ask: SuitReadoutAsk; dtS: number; atHover?: boolean } | null;
 }
+
+/**
+ * The follow, one frame: the place by what stands on the window this frame (the craft's box, the star, the glare, the
+ * controls, every rule of the place), eased toward on the bank's smoothing from where the block stands (translation
+ * only), on the kept side. Where there is no such place this frame it holds where it stands; whether it may stand there
+ * is the guard's to say (`holds`), which takes it out the frame a rule breaks.
+ */
+function followed(state: SuitReadoutState, frame: SuitReadoutFrame): SuitReadoutState {
+  const f = frame.follow;
+  const was = state.place;
+  if (!f || !was || !state.shown.byCraft) return state;
+  const target = suitReadoutPlaceOf({ ...f.ask, side: state.side });
+  if (!target) return state;
+  // LOOK's 05:34 eye, the lead's 05:35 line: at the hover, once caught up, it holds where it stands and does not ride the
+  // suit's idle bob (the ask is the suit's settled place, its bob taken out, and this hold keeps it still through what is
+  // left); it follows again only when the place moves by more than the bob's whole reach
+  const atHover = f.atHover === true;
+  if (atHover && !state.following && Math.hypot(target.leftPx - was.leftPx, target.topPx - was.topPx) <= suitBobPx(f.ask.windowHeightPx)) return state;
+  const k = 1 - Math.exp(-Math.max(0, f.dtS) / SUIT_READOUT_FOLLOW_TAU_S);
+  const leftPx = was.leftPx + (target.leftPx - was.leftPx) * k;
+  const topPx = was.topPx + (target.topPx - was.topPx) * k;
+  const to: [number, number] = [target.hairline.to[0] + leftPx - target.leftPx, target.hairline.to[1] + topPx - target.topPx];
+  // through the cruise and the approach it follows every frame; at the hover until it has caught the place up
+  const following = !atHover || Math.hypot(target.leftPx - leftPx, target.topPx - topPx) > SUIT_READOUT_CAUGHT_PX;
+  return { ...state, following, place: { ...target, leftPx, topPx, hairline: { from: target.hairline.from, to } } };
+}
+
 
 function into(state: SuitReadoutState, shown: SuitReadoutShown, nowMs: number, over: Partial<SuitReadoutState> = {}): SuitReadoutState {
   return { ...state, ...over, shown, sinceMs: nowMs };
@@ -137,12 +194,12 @@ export function stepSuitReadout(state: SuitReadoutState, frame: SuitReadoutFrame
       if (shown.byCraft) {
         // a rule broken where it stands: leave, and be placed again by the box as drawn now, or the corner
         if (frame.holds === false) return into(state, { ...shown, phase: 'leaving' }, nowMs, { target: 'craft', key: frame.key });
-        return !eligible || frame.key !== state.key ? into(state, { ...shown, phase: 'leaving' }, nowMs, { target: want, key: frame.key }) : state;
+        return !eligible || frame.key !== state.key ? into(state, { ...shown, phase: 'leaving' }, nowMs, { target: want, key: frame.key }) : followed(state, frame);
       }
       // in the corner: a craft drawn in the chase sends the block to it, unless the corner was taken for want of room
       // that has not changed since
       const refused = state.roomless && frame.roomKey === state.roomKey;
-      return eligible && !refused ? into(state, { ...shown, phase: 'leaving' }, nowMs, { target: 'craft', key: frame.key, roomless: false }) : state;
+      return eligible && !refused && frame.placeable !== false ? into(state, { ...shown, phase: 'leaving' }, nowMs, { target: 'craft', key: frame.key, roomless: false }) : state;
     }
     case 'leaving':
       // the leave plays out whole wherever it goes next, so no frame jumps
@@ -158,14 +215,15 @@ export function stepSuitReadout(state: SuitReadoutState, frame: SuitReadoutFrame
       const ask = frame.measure();
       if (ask === 'unready') return state;
       const place = ask ? suitReadoutPlaceOf({ ...ask, side: state.side }) : null;
-      if (!place) return into(state, { byCraft: false, phase: 'arriving' }, nowMs, { target: 'corner', place: null, roomless: true, roomKey: frame.roomKey });
-      return into(state, { byCraft: true, phase: 'arriving' }, nowMs, { target: 'craft', place, side: place.side, key: frame.key, roomless: false });
+      if (!ask || !place) return into(state, { byCraft: false, phase: 'arriving' }, nowMs, { target: 'corner', place: null, roomless: true, roomKey: frame.roomKey });
+      return into(state, { byCraft: true, phase: 'arriving' }, nowMs, { target: 'craft', place, side: place.side, key: frame.key, roomless: false, following: false });
     }
     case 'arriving':
       // the guard and each fall-back hold through the arrive too: the frame one breaks, it leaves
       if (shown.byCraft && (frame.holds === false || !eligible || frame.key !== state.key)) return into(state, { ...shown, phase: 'leaving' }, nowMs, { target: frame.holds === false && eligible ? 'craft' : want, key: frame.key });
-      if (since < arriveMs) return state;
-      return into(state, { ...shown, phase: 'placed' }, nowMs);
+      // by the craft it follows from its first frame there, so it never trails and then catches up
+      if (since < arriveMs) return followed(state, frame);
+      return followed(into(state, { ...shown, phase: 'placed' }, nowMs), frame);
   }
   return state;
 }
