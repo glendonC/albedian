@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { CelestialFinding, ObservationSolution } from '@albedian/contracts';
 import { EvidenceGlyph, EvidenceTag, IconButton, LookIcon, MainAction, SecondAction } from '../look/index.js';
 import type { DeepSkyRow } from './deepSky.js';
 import { starCardFacts } from './starCardFacts.js';
+import { ColumnCaret } from './ColumnCaret.js';
 import '../styles/motion.css';
 
 export interface StarCardProps {
@@ -42,8 +43,9 @@ const typing = (target: EventTarget | null): boolean => {
 /**
  * The picked star's card (reveal, approved 2026-11-12, laptop screen 3) in the right column: its evidence tag and a
  * close button, its name, its designation and constellation, its numbers each with the glyph of its own class, the
- * catalog row, Go there (only for a star the app can fly to) and Original pixels, and at the foot its limitations,
- * always in view. Esc and a tap on empty sky close it; G goes there. Every word is the finding's (starCardFacts.ts).
+ * catalog row, Go there (only for a star the app can fly to) and Original pixels, and at the foot its limitations, one
+ * press away since card-notes-one (UIUX-card-notes-READY.md: the owner's clean screens replace "always in view" here).
+ * Esc and a tap on empty sky close it; G goes there. Every word is the finding's (starCardFacts.ts).
  */
 export const StarCard: React.FC<StarCardProps> = ({ finding, originalPixels, onToggleOriginalPixels, onGoThere, onClose, phone = false, deepSky = null, leaving = false, inSky = false, solution, onPredictedSky = false }) => {
   const facts = starCardFacts(finding, deepSky, solution, onPredictedSky);
@@ -52,6 +54,11 @@ export const StarCard: React.FC<StarCardProps> = ({ finding, originalPixels, onT
   const goThere = useRef(onGoThere);
   goThere.current = onGoThere;
   const canGoThere = facts.canGoThere;
+  // card-notes-one (UIUX-card-notes-READY.md item 4): closed on every new card, kept as the person leaves it while the
+  // card stands, never on a timer: open only for the finding it was opened on
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const hasNotes = facts.notes.length > 0;
+  const notesOpen = hasNotes && openFor === finding.id;
 
   useEffect(() => {
     if (leaving) return undefined;
@@ -119,13 +126,16 @@ export const StarCard: React.FC<StarCardProps> = ({ finding, originalPixels, onT
             </div>
           )}
           {facts.sourceLine !== null && <p className="reveal-card__source">{facts.sourceLine}</p>}
-          {(!inSky || canGoThere) && (
+          {(!inSky || canGoThere || hasNotes) && (
             <div className="reveal-card__acts">
               {canGoThere && <MainAction label="Go there" onClick={onGoThere} />}
               {!inSky && <SecondAction label="Original pixels" aria-pressed={originalPixels} onClick={onToggleOriginalPixels} />}
+              {/* card-notes-one (UIUX-card-notes-READY.md item 2): the notes one press away, the circle the row's last item,
+                  alone in the row's place on a card with no action, none on a card with no notes */}
+              {hasNotes && <ColumnCaret open={notesOpen} onToggle={() => setOpenFor(notesOpen ? null : finding.id)} className="reveal-notes-caret" testId="card-notes-caret" />}
             </div>
           )}
-          {facts.notes.length > 0 && (
+          {notesOpen && (
             <ul className="reveal-card__notes">
               {facts.notes.map((note) => (
                 <li key={note}>

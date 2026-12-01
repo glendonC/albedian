@@ -99,7 +99,7 @@ describe('StarCard: the approved card, word for word', () => {
     expect(all('.reveal-card__label .look-glyph').map((g) => g.getAttribute('data-evidence-class'))).toEqual(facts.numbers.map((n) => n.evidenceClass));
     expect(facts.numbers.map((n) => n.evidenceClass)).toEqual(['catalog_matched', 'observed']);
     expect(q('.reveal-card__source')!.textContent).toBe(facts.sourceLine);
-    expect(all('.reveal-card__acts button').map((b) => [b.className.split(' ')[0], b.textContent])).toEqual([
+    expect(all('.reveal-card__acts button:not(.reveal-notes-caret)').map((b) => [b.className.split(' ')[0], b.textContent])).toEqual([
       ['look-main', 'Go there'],
       ['look-second', 'Original pixels'],
     ]);
@@ -107,8 +107,10 @@ describe('StarCard: the approved card, word for word', () => {
     expect(q('.reveal-card__acts .look-main svg')!.classList.contains('look-turn')).toBe(true);
   });
 
-  it("writes the star's limitations at its foot, each with the info icon, and no list when it has none", () => {
+  it("writes the star's limitations at its foot, each with the info icon, one press away (card-notes-one), and no list when it has none", () => {
     showCard({ ...betelgeuse, evidence: { ...betelgeuse.evidence, limitations: ['First limit.', 'Second limit.'] } });
+    expect(q('.reveal-card__notes')).toBeNull();
+    act(() => (q('[data-testid="card-notes-caret"]') as HTMLButtonElement).click());
     const notes = all('.reveal-card__notes li');
     expect(notes.map((n) => n.textContent)).toEqual(['First limit.', 'Second limit.']);
     for (const note of notes) expect(note.querySelector('svg.look-i path')!.getAttribute('d')).toBe(LOOK_ICON_PATHS.info);
@@ -118,7 +120,7 @@ describe('StarCard: the approved card, word for word', () => {
 
   it('offers no Go there for a star the app cannot fly to, and keeps Original pixels', () => {
     showCard({ ...betelgeuse, evidenceClass: 'predicted', sourceDetection: undefined } as CelestialFinding);
-    expect(all('.reveal-card__acts button').map((b) => b.textContent)).toEqual(['Original pixels']);
+    expect(all('.reveal-card__acts button:not(.reveal-notes-caret)').map((b) => b.textContent)).toEqual(['Original pixels']);
     expect(q('.look-main')).toBeNull();
   });
 
@@ -364,7 +366,7 @@ describe("the card's rules are the approved pages'", () => {
     expect(declarationsOf(".reveal-card__number[data-evidence-class='simulated'] .look-glyph")).toEqual({ color: 'var(--look-ev-simulated)' });
   });
 
-  it('fills Original pixels while it is pressed, and sets the notes in 12 px at the quietest ink under a hairline', () => {
+  it('fills Original pixels while it is pressed, and sets the open notes in 13 px at ink 66 percent under a hairline (card-notes-one)', () => {
     expect(declarationsOf(".reveal-card__acts .look-second[aria-pressed='true']")).toEqual({
       background: 'var(--look-ink)',
       'border-color': 'var(--look-ink)',
@@ -379,7 +381,7 @@ describe("the card's rules are the approved pages'", () => {
       'border-top': '1px solid var(--look-hair)',
       'list-style': 'none',
     });
-    expect(declarationsOf('.reveal-card__notes li')).toEqual({ '--look-ic': '13px', display: 'flex', gap: '7px', 'font-size': '12px', 'line-height': '1.45', color: 'var(--look-ink-3)' });
+    expect(declarationsOf('.reveal-card__notes li')).toEqual({ '--look-ic': '13px', display: 'flex', gap: '7px', 'font-size': '13px', 'line-height': '1.45', color: 'var(--look-ink-2)' });
     expect(declarationsOf('.reveal-card__source')).toEqual({
       margin: '20px 0 0',
       'padding-top': '14px',

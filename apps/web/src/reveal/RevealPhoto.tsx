@@ -48,7 +48,8 @@ import { hintChoice, markRingPx, pressedMark, type Box, type DrawnRing, type Hin
 import { useNamesReadAhead } from './namesAhead.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
-import { StatusWarnItem, StatusWarning } from './StatusWarning.js';
+import { StatusWarnItem } from './StatusWarning.js';
+import { ColumnCaret } from './ColumnCaret.js';
 
 /** How long Real sky takes to dissolve in or out: the motion record's view change (reveal.css .real-sky). */
 export const REAL_SKY_FADE_MS = MOTION_TOKENS.viewMs;
@@ -209,29 +210,6 @@ const FLIGHT_LINES = {
   stars: 'Stars at their Bailer-Jones (2021) or Hipparcos 2007 distances, as bright as they would look from here.',
   milkyWay: FLIGHT_MILKY_WAY_LINE,
 } as const;
-/** The caret's path, as the phone readout's caret circle draws it (Phosphor's caret-up, as PilotPieces.tsx's CARET_UP). */
-const COLUMN_CARET_UP = 'M213.66,165.66a8,8,0,0,1-11.32,0L128,91.31,53.66,165.66a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,213.66,165.66Z';
-
-/**
- * flight-column-one (UIUX-flight-READY.md's addition for the lead's ask stamped 01:02; DECIDED-BY-LEAD 01:05): the tag's
- * caret circle on the laptop's flight column, the approved icon-only circle as the phone readout's (D30 item 2). It
- * opens the column's other lines in place under the first sentence, so it says expanded, not a dialog. The column opens
- * downward, so the caret points down while closed and up while open (the phone's points up, toward its sheet).
- */
-const ColumnCaret: React.FC<{ open: boolean; onToggle: () => void }> = ({ open, onToggle }) => (
-  <button
-    type="button"
-    className={`look-icon${open ? ' is-on' : ''} reveal-status__caret`}
-    data-testid="column-caret"
-    aria-label={open ? 'Fewer details' : 'More details'}
-    aria-expanded={open}
-    onClick={onToggle}
-  >
-    <svg className="look-i" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false" style={open ? undefined : { transform: 'rotate(180deg)' }}>
-      <path d={COLUMN_CARET_UP} />
-    </svg>
-  </button>
-);
 
 /** The flight's rings line, naming the photo as a person reads it (sample-reveal-one: "the sample photo" on a sample). */
 const ringsLine = (photo: PhotoNames) => `Rings: the stars ${photo.the} matched.`;
@@ -1387,6 +1365,17 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // other, and returns once there is room.
   const warnsRef = useRef<HTMLUListElement>(null);
   const [warnsGivesWay, setWarnsGivesWay] = useState(false);
+  // card-notes-one (UIUX-card-notes-READY.md items 7 and 4): the column's warning sentences one press away behind the
+  // flight column's caret circle, closed on every new photo and whenever the column's moment is left (as the flight
+  // column's own lines close when the flight ends), kept as the person leaves them meanwhile, never on a timer
+  const warnsKey = asset?.sha256 ?? '';
+  const [warnsOpenFor, setWarnsOpenFor] = useState<string | null>(null);
+  const warnsOpen = warnsOpenFor === warnsKey;
+  useEffect(() => {
+    if (there || skyOnScreen) setWarnsOpenFor(null);
+  }, [there, skyOnScreen]);
+  const photoWarnsFolded = !compareShown && status.warnings.length > 0;
+  const warnsCaret = <ColumnCaret open={warnsOpen} onToggle={() => setWarnsOpenFor(warnsOpen ? null : warnsKey)} className="reveal-notes-caret" testId="status-notes-caret" />;
   useLayoutEffect(() => {
     const warnsBox = warnsRef.current?.getBoundingClientRect();
     const whyBox = restoring ? revealRoot.current?.querySelector('.restore-why')?.getBoundingClientRect() : undefined;
@@ -1599,15 +1588,30 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             ))}
             {/* Matched after Solve from here (D24 step 5): one more status line */}
             {kept && status.kind === 'calibrated' && <p className="reveal-status__line">Found near your alignment</p>}
-            {status.warnings.map((warning) => (
-              <StatusWarning key={warning} warning={warning} columnTagged={status.tag === 'predicted'} />
-            ))}
           </>
         )}
-        {restoreOffered && (
+        {/* card-notes-one (UIUX-card-notes-READY.md item 7): the warnings one press away, the circle after Restore, or
+            alone in the row's place; open, the hairline and the list in place under the row */}
+        {(restoreOffered || photoWarnsFolded) && (
           <div className="reveal-status__act">
-            <SecondAction label="Restore" onClick={() => onRestore?.()} />
+            {restoreOffered && photoWarnsFolded ? (
+              <div className="reveal-status__act-row">
+                <SecondAction label="Restore" onClick={() => onRestore?.()} />
+                {warnsCaret}
+              </div>
+            ) : restoreOffered ? (
+              <SecondAction label="Restore" onClick={() => onRestore?.()} />
+            ) : (
+              warnsCaret
+            )}
           </div>
+        )}
+        {photoWarnsFolded && warnsOpen && (
+          <ul ref={warnsRef} className="reveal-status__warns" style={warnsGivesWay ? { visibility: 'hidden' } : undefined}>
+            {status.warnings.map((warning) => (
+              <StatusWarnItem key={warning} warning={warning} columnTagged={status.tag === 'predicted'} />
+            ))}
+          </ul>
         )}
       </div>
       );

@@ -83,6 +83,11 @@ function show(name: string, warnings: string[], extra: Record<string, unknown> =
       }),
     );
   });
+  openWarnings();
+}
+/** card-notes-one: the solved photo's warnings are one press away; open them as a person would, to read their tags. */
+function openWarnings() {
+  for (const caret of container.querySelectorAll('[data-testid="status-notes-caret"][aria-expanded="false"]')) act(() => (caret as HTMLButtonElement).click());
 }
 const predictedTags = (scope: Element) => [...scope.querySelectorAll('.look-tag[data-evidence-class="predicted"]')];
 function expectPredictedTag(tag: Element) {
@@ -138,17 +143,17 @@ describe("the Predicted tag over the Moon's height sentence", () => {
     const status = q('[data-testid="reveal-status"]')!;
     const tags = predictedTags(status);
     expect(tags).toHaveLength(2);
-    const pairs = [...status.querySelectorAll('.reveal-status__warning-tagged')];
-    expect(pairs.map((pair) => pair.lastElementChild!.textContent)).toEqual([MOON, SUN]);
-    for (const pair of pairs) {
-      expect(pair.children).toHaveLength(2);
-      expectPredictedTag(pair.firstElementChild!);
-      expect(pair.lastElementChild!.className).toBe('reveal-status__warning');
+    // card-notes-one: open, the warnings are the list after the hairline, each tagged item a tag over its sentence's row
+    const items = [...status.querySelectorAll('ul.reveal-status__warns > li')];
+    expect(items.map((li) => li.className)).toEqual(['', 'is-predicted', 'is-predicted']);
+    for (const item of items.slice(1)) {
+      expect(item.children).toHaveLength(2);
+      expectPredictedTag(item.firstElementChild!);
+      expect(item.lastElementChild!.className).toBe('reveal-status__warns-line');
     }
-    expectSentence(pairs[0]!.lastElementChild!, MOON);
+    expectSentence(items[1]!.lastElementChild!, MOON);
     // Every warning in its order and words; the other one stands alone, untagged
-    expect([...status.querySelectorAll('.reveal-status__warning')].map((w) => w.textContent)).toEqual([OTHER, MOON, SUN]);
-    expect(status.querySelector('.reveal-status__warning')!.parentElement).toBe(status);
+    expect(items.map((li) => li.textContent)).toEqual([OTHER, `Predicted${MOON}`, `Predicted${SUN}`]);
   });
 
   it('stands over it in the no-match column, its item tagged as the Sun\'s is', () => {
@@ -196,10 +201,11 @@ describe("the Predicted tag over the Moon's height sentence", () => {
         }),
       );
     });
+    openWarnings();
     const status = q('[data-testid="reveal-status"]')!;
     expect(status.firstElementChild!.getAttribute('data-evidence-class')).toBe('predicted');
     expect(predictedTags(status)).toHaveLength(1);
-    expect([...status.querySelectorAll('.reveal-status__warning')].map((w) => w.textContent)).toContain(MOON);
-    expect(q('.reveal-status__warning-tagged')).toBeNull();
+    expect([...status.querySelectorAll('ul.reveal-status__warns > li')].map((w) => w.textContent)).toContain(MOON);
+    expect(q('ul.reveal-status__warns > li.is-predicted')).toBeNull();
   });
 });

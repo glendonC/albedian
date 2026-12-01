@@ -444,7 +444,8 @@ describe("D14's card from a name on the predicted sky (ruled 13:25)", () => {
       expect(card.querySelector('.reveal-card__number b')!.textContent).toBe('5.33');
       expect(card.querySelector('.reveal-card__label')!.textContent).toBe('magnitude');
       expect(card.querySelector('.reveal-card__source')!.textContent).toBe('OpenNGC v20260501 · NGC5139');
-      expect(card.querySelector('.reveal-card__acts')).toBeNull();
+      // card-notes-one item 2: with neither action, the notes' caret circle alone in the row's place
+      expect([...card.querySelector('.reveal-card__acts')!.children].map((e) => e.getAttribute('data-testid'))).toEqual(['card-notes-caret']);
 
       act(() => {
         root.render(createElement(PredictedSkyScreen, { session, onHome: noop, onCloseCard: noop, onGoThere: noop, phone: true }));
@@ -470,7 +471,7 @@ describe("the card's action row in the sky (ruled 13:25)", () => {
     expect(flyable).toBeDefined();
     const card = (inSky: boolean) => {
       act(() => root.render(createElement(StarCard, { finding: flyable, originalPixels: false, onToggleOriginalPixels: noop, onGoThere: noop, onClose: noop, inSky })));
-      return [...container.querySelectorAll('.reveal-card__acts button')].map((b) => b.textContent);
+      return [...container.querySelectorAll('.reveal-card__acts button:not(.reveal-notes-caret)')].map((b) => b.textContent);
     };
     expect(card(false)).toEqual(['Go there', 'Original pixels']);
     expect(card(true)).toEqual(['Go there']);

@@ -61,6 +61,11 @@ function show(session: ObservationSession, extra: Record<string, unknown> = {}) 
   act(() => {
     root.render(createElement(RevealPhoto, { session, onSelectFinding: () => {}, onHome: () => {}, viewportWidthPx: 1440, viewportHeightPx: 900, onShowPredictedSky: () => {}, ...extra }));
   });
+  openWarnings();
+}
+/** card-notes-one: the solved photo's warnings are one press away; open them as a person would, to read the Sun's tag. */
+function openWarnings() {
+  for (const caret of container.querySelectorAll('[data-testid="status-notes-caret"][aria-expanded="false"]')) act(() => (caret as HTMLButtonElement).click());
 }
 const withWarnings = (name: string, warnings: string[]) => poseSession({ ...sample(name), warnings } as ObservationSolution);
 // The tag itself (its glyph inside carries the class too)
@@ -133,26 +138,27 @@ describe('the Predicted tag over the Sun sentence on the laptop', () => {
     const tags = predictedTags(status);
     expect(tags).toHaveLength(1);
     expectPredictedTag(tags[0]!);
-    const pair = tags[0]!.parentElement!;
-    expect(pair.className).toBe('reveal-status__warning-tagged');
-    expect(pair.children).toHaveLength(2);
-    expect(pair.firstElementChild).toBe(tags[0]);
-    const sentence = pair.lastElementChild!;
-    expect(sentence.className).toBe('reveal-status__warning');
-    expectSentence(sentence, SUN.night);
+    // card-notes-one: open, the warnings are the list after the hairline, as the no-match column's: the Sun's item a
+    // tag over its sentence's row
+    const items = [...status.querySelectorAll('ul.reveal-status__warns > li')];
     // Every warning stays in its order and words; only the Sun's carries a tag
-    expect([...status.querySelectorAll('.reveal-status__warning')].map((w) => w.textContent)).toEqual([OTHER, SUN.night]);
-    expect(status.querySelector('.reveal-status__warning')!.parentElement).toBe(status);
+    expect(items.map((li) => li.textContent)).toEqual([OTHER, `Predicted${SUN.night}`]);
+    expect(items[0]!.className).toBe('');
+    expect(items[1]!.className).toBe('is-predicted');
+    expect(items[1]!.firstElementChild).toBe(tags[0]);
+    const line = items[1]!.lastElementChild!;
+    expect(line.className).toBe('reveal-status__warns-line');
+    expectSentence(line, SUN.night);
     // The column's own lead is unchanged: no tag before the calibrated lines
     expect(status.firstElementChild!.className).toBe('reveal-status__line');
   });
 
   it('stands over each band wherever it falls among the warnings', () => {
     show(withWarnings('plate_calibrated', [SUN.civil, OTHER]));
-    const pair = q('.reveal-status__warning-tagged')!;
-    expect(pair.previousElementSibling!.className).toBe('reveal-status__line');
-    expect(pair.nextElementSibling!.textContent).toBe(OTHER);
-    expectSentence(pair.lastElementChild!, SUN.civil);
+    const items = [...q('ul.reveal-status__warns')!.children];
+    expect(items[0]!.className).toBe('is-predicted');
+    expectSentence(items[0]!.lastElementChild!, SUN.civil);
+    expect(items[1]!.textContent).toBe(OTHER);
   });
 
   it('draws no tag where no Sun sentence is', () => {
@@ -192,8 +198,8 @@ describe('the Predicted tag over the Sun sentence on the laptop', () => {
     const status = q('[data-testid="reveal-status"]')!;
     expect(status.firstElementChild!.getAttribute('data-evidence-class')).toBe('predicted');
     expect(predictedTags(status)).toHaveLength(1);
-    expect([...status.querySelectorAll('.reveal-status__warning')].map((w) => w.textContent)).toContain(SUN.night);
-    expect(q('.reveal-status__warning-tagged')).toBeNull();
+    expect([...status.querySelectorAll('ul.reveal-status__warns > li')].map((w) => w.textContent)).toContain(SUN.night);
+    expect(q('ul.reveal-status__warns > li.is-predicted')).toBeNull();
   });
 
   it('draws no second tag in a column that already leads with the Predicted tag: the refused alignment', () => {

@@ -335,7 +335,8 @@ describe('the restoration on the reveal (laptop)', () => {
     show({ phase: 'working', job: still(0, 'queued') }, { onCancelRestore, session: poseSession({ ...sample('plate_calibrated') } as ObservationSolution, 'video') });
     expect(all('.restore-steps .work-step__word').map((w) => w.textContent)).toEqual(['Opened', 'Measured', 'Restoring', 'Encoding', 'Saving', 'Checking']);
     expect(q('.reveal-legend')).toBeNull();
-    expect(q('.reveal-status__act')).toBeNull();
+    // No Restore: card-notes-one's caret circle for the warnings may stand alone in the action row's place
+    expect(q('.reveal-status__act .look-second')).toBeNull();
     const cancel = q('.restore-why button') as HTMLButtonElement;
     expect(cancel.textContent).toBe('Cancel');
     act(() => cancel.click());
@@ -351,7 +352,7 @@ describe('the restoration on the reveal (laptop)', () => {
     expect(q('.restore-why p')!.textContent).toBe('The restoration changed how bright a star is, so it was not kept.');
     expect(q('.restore-why .restore-why__sub')!.textContent).toBe('Your photo is unchanged.');
     expect(q('.restore-why button')).toBeNull();
-    expect(q('.reveal-status__act')).toBeNull();
+    expect(q('.reveal-status__act .look-second')).toBeNull();
   });
 
   it('says why it stopped above the stopped steps, with Try again, which asks again', () => {

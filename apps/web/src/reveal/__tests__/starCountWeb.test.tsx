@@ -150,6 +150,8 @@ describe('F5: the count warnings leave the screen and stay in the record', () =>
   it('draws no count warning on the laptop reveal', () => {
     const { session } = withWarnings(['First warning.', `${EVEN} ${EVEN_RECORD}`]);
     show(session, false, 1440, 900);
+    // card-notes-one: the column's warnings one press away
+    act(() => (container.querySelector('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
     expect(container.textContent).toContain('First warning.');
     expect(container.textContent).not.toContain('points counted');
   });

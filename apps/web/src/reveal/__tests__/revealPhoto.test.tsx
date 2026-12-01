@@ -183,19 +183,22 @@ describe('RevealPhoto: the approved screen, word for word', () => {
     // star-count-web-one (UIUX-starcount-READY.md F1): the measured points are not counted, their row left out whole
     expect(all('.reveal-legend__row').map((row) => row.textContent)).toEqual(['3Catalog matched']);
     expect(all('.reveal-legend__row .look-tag').map((tag) => tag.getAttribute('data-evidence-class'))).toEqual(['catalog_matched']);
-    const warnings = sample('plate_calibrated').warnings ?? [];
+    // card-notes-one: the warnings one press away behind the caret circle, so no word of them until it is pressed
     expect(q('[data-testid="reveal-photo"]')!.textContent).toBe(
-      ['BetelgeuseRigelAldebaran', 'albedian', all('.reveal-status__line').map((l) => l.textContent).join(''), warnings.join(''), 'In this photo3Catalog matched'].join('')
+      ['BetelgeuseRigelAldebaran', 'albedian', all('.reveal-status__line').map((l) => l.textContent).join(''), 'In this photo3Catalog matched'].join('')
     );
   });
 
-  it("writes each of the solve's warnings under the status with the info icon, word for word, and none of its own", () => {
+  it("writes each of the solve's warnings under the status with the info icon, word for word, one press away, and none of its own", () => {
     show(calibrated({ warnings: ['The Sun was about 36 degrees below the horizon: night.', 'Second.'] }));
-    const warnings = all('.reveal-status__warning');
+    expect(q('.reveal-status__warns')).toBeNull();
+    act(() => (q('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
+    const warnings = all('ul.reveal-status__warns > li');
     expect(warnings.map((w) => w.textContent)).toEqual(['The Sun was about 36 degrees below the horizon: night.', 'Second.']);
     for (const warning of warnings) expect(warning.querySelector('svg.look-i path')!.getAttribute('d')).toBe(LOOK_ICON_PATHS.info);
     show(calibrated({ warnings: [] }));
-    expect(q('.reveal-status__warning')).toBeNull();
+    expect(q('.reveal-status__warns')).toBeNull();
+    expect(q('[data-testid="status-notes-caret"]')).toBeNull();
   });
 
   it('draws a ring with four ticks on each catalog matched star, as a real button that picks it', () => {

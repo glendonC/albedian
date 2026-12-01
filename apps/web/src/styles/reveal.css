@@ -355,7 +355,8 @@
   margin: 0;
 }
 
-/* The solve's warnings, word for word (cautions, decided 2026-11-12): always in view, never folded away */
+/* The solve's warnings, word for word (cautions, decided 2026-11-12); on the reveal's column one press away since
+   card-notes-one (UIUX-card-notes-READY.md item 7), open as the list after the hairline (.reveal-status__warns) */
 .reveal-status__warning {
   --look-ic: 13px;
   display: flex;
@@ -415,6 +416,14 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--look-ink-3);
+}
+
+/* card-notes-one (UIUX-card-notes-READY.md item 7): the solved photo's column opens its warnings as this list, one press
+   away, each line 13 px at ink 66 percent (D30 item 4, the flight column's open lines); the no-match column's list, in
+   view, waits for UIUX's word on a day photo (the lead, 13:31) */
+.reveal-status[data-moment='photo'] .reveal-status__warns li {
+  font-size: 13px;
+  color: var(--look-ink-2);
 }
 
 .reveal-status__warns .look-i {
@@ -730,6 +739,40 @@
   top: -70px;
   width: calc(2.828 * (100% + 36px));
   height: calc(2.828 * (var(--fade-h, 100%) + 70px));
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 100% 100% at 0 0, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.7) 11%, rgba(0, 0, 0, 0.55) 23%, rgba(0, 0, 0, 0.4) 35%, rgba(0, 0, 0, 0.27) 47%, rgba(0, 0, 0, 0.25) 49%, rgba(0, 0, 0, 0.12) 64%, rgba(0, 0, 0, 0.03) 81%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* card-notes-one (UIUX-card-notes-READY.md item 9, AUDIT-C on rp-c-03 at 1512 by 900): wherever the reveal's own
+   column, the photo's and the no-match one, stands over the photo, closed or open, G1's gradient lies under its words,
+   anchored at the window's top left corner as the flight column's (the column 36 px from the left, 70 px from the top on
+   the photo and 74 on the no-match column), with the same stops and reach, following the column's box as it opens; over
+   the black beside a photo it darkens nothing. No box, no shadow on the words, no motion of its own */
+.reveal-status[data-moment='photo']:not(.is-phone),
+.reveal-status[data-moment='unmatched']:not(.is-phone) {
+  isolation: isolate;
+}
+
+.reveal-status[data-moment='photo']:not(.is-phone)::before {
+  content: '';
+  position: absolute;
+  left: -36px;
+  top: -70px;
+  width: calc(2.828 * (100% + 36px));
+  height: calc(2.828 * (100% + 70px));
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 100% 100% at 0 0, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.7) 11%, rgba(0, 0, 0, 0.55) 23%, rgba(0, 0, 0, 0.4) 35%, rgba(0, 0, 0, 0.27) 47%, rgba(0, 0, 0, 0.25) 49%, rgba(0, 0, 0, 0.12) 64%, rgba(0, 0, 0, 0.03) 81%, rgba(0, 0, 0, 0) 100%);
+}
+
+.reveal-status[data-moment='unmatched']:not(.is-phone)::before {
+  content: '';
+  position: absolute;
+  left: -36px;
+  top: -74px;
+  width: calc(2.828 * (100% + 36px));
+  height: calc(2.828 * (100% + 74px));
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(ellipse 100% 100% at 0 0, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.7) 11%, rgba(0, 0, 0, 0.55) 23%, rgba(0, 0, 0, 0.4) 35%, rgba(0, 0, 0, 0.27) 47%, rgba(0, 0, 0, 0.25) 49%, rgba(0, 0, 0, 0.12) 64%, rgba(0, 0, 0, 0.03) 81%, rgba(0, 0, 0, 0) 100%);
@@ -1192,7 +1235,22 @@
   color: var(--look-night);
 }
 
-/* The star's limitations and any catalog caution (cautions, decided): at the card's foot, always in view */
+/* card-notes-one (UIUX-card-notes-READY.md items 2 and 7): the flight column's caret circle as built (36 px, its border
+   at 30 percent, the caret at 15 px), standing in a row as its last item: the card's action row, centred on it, and the
+   reveal column's, the row's own 10 px after the last button */
+.reveal-notes-caret {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  border-color: rgba(244, 243, 239, 0.3);
+  pointer-events: auto;
+  --look-ic: 15px;
+}
+
+/* The star's limitations and any catalog caution (cautions, decided): at the card's foot, one press away since
+   card-notes-one, in place under the action row when open, each line 13 px at ink 66 percent (D30 item 4, the flight
+   column's open lines) */
 .reveal-card__notes {
   display: grid;
   gap: 8px;
@@ -1206,9 +1264,9 @@
   --look-ic: 13px;
   display: flex;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
-  color: var(--look-ink-3);
+  color: var(--look-ink-2);
 }
 
 .reveal-card__notes .look-i {
@@ -2225,7 +2283,6 @@
   display: block;
   margin: 0;
 }
-
 .reveal-phone-scroll.is-column .reveal-status__warns {
   flex-basis: 100%;
   margin: 8px 0 0;
@@ -2243,6 +2300,14 @@
   gap: 10px;
   margin-top: 16px;
   pointer-events: auto;
+}
+
+/* card-notes-one (UIUX-card-notes-READY.md item 7): the column's last button and the caret circle after it, the row's
+   own 10 px apart, the circle centred on the button */
+.reveal-status__act-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* Line it up yourself (D24, the al-align screen's rules): the sentence 10 px over the three hints, Cancel, then the

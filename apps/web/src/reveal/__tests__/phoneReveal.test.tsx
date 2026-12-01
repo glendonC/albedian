@@ -408,6 +408,9 @@ describe('RevealPhoto at phone width', () => {
     const inner = q('.reveal-card > .reveal-card__scroll > .reveal-card__in')!;
     expect(inner.querySelector('.reveal-card__name')).not.toBeNull();
     expect(inner.querySelector('.reveal-card__acts')).not.toBeNull();
+    // card-notes-one: the notes one press away, behind the caret circle at the end of the action row
+    expect(inner.querySelector('.reveal-card__notes')).toBeNull();
+    act(() => (inner.querySelector('[data-testid="card-notes-caret"]') as HTMLButtonElement).click());
     expect(inner.querySelector('.reveal-card__notes')).not.toBeNull();
     expect(q('.reveal-mark.is-picked')).not.toBeNull();
     expect(q('.reveal-phone-counts')).toBeNull();
