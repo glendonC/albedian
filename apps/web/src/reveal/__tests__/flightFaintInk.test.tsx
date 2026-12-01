@@ -38,12 +38,15 @@ describe("words-on-flight-two: the trip's fine line in the design system's faint
     expect(pieces).toContain(`'${FAINT}'`);
   });
 
+  // suit-readout-look-one (UIUX-suit-readout-READY.md item 3, the lead's 03:13 line): on the laptop the trip's lines are
+  // at ink 66 percent with every other small word in the readout, which may now stand by the craft under a 50 percent shade;
+  // the phone keeps the faint ink
   for (const phone of [true, false]) {
-    it(`draws the trip's fine lines in it ${phone ? 'on the phone' : 'on the laptop'}`, () => {
+    it(`draws the trip's fine lines ${phone ? 'in it on the phone' : 'at ink 66 percent on the laptop'}`, () => {
       act(() => root.render(createElement(PilotTrip, { craft: CRAFTS['voyager-1']!, starName: 'Acrux', starDistancePc: 322 / 3.261563777, flightSeconds: 1.5, phone })));
       const fine = [...container.querySelectorAll<HTMLElement>('[data-testid="pilot-trip"] p')];
       expect(fine.length).toBeGreaterThan(0);
-      for (const line of fine) expect(line.style.color, line.textContent ?? '').toBe(FAINT);
+      for (const line of fine) expect(line.style.color, line.textContent ?? '').toBe(phone ? FAINT : 'rgba(244, 243, 239, 0.66)');
     });
   }
 });

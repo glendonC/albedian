@@ -653,6 +653,12 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const lit = answer ? (answer.answer ? (answerFindings(answer.answer)[0] ?? null) : null) : undefined;
   const marked = lit === undefined ? framed : { ...framed, selectedFindingId: lit };
   const picked = session.observationSolution?.findings.find((finding) => finding.id === marked.selectedFindingId) ?? null;
+  // suit-readout-look-one (the owner's yes to the suit screen's direction A, 1 Dec; the lead's 03:04 line): the craft's
+  // real trip stands under the distances where it did, and on the laptop the craft's name moves out of its lines into the
+  // readout's head line, after the Simulated tag
+  const tripShown = !freeFlight && craft !== null && picked !== null && placeFinding(picked).kind === 'at_distance';
+  // suit-readout-place-one switches this: the block placed by the craft, under the class by-craft (reveal.css)
+  const readoutByCraft: boolean = false;
   // There, only the picked star's mark stays (fly, approved)
   // Deep-sky objects on a verified solve (D23): their OpenNGC rows read once from the shipped table
   const solution = session.observationSolution;
@@ -1877,8 +1883,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {(!answer || phone) && shownFlight && !cone && (
         <section
           ref={readoutRef}
-          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : returning ? 'flight-readout is-leaving' : 'flight-readout'}
+          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${readoutByCraft ? ' by-craft' : ''}${returning ? ' is-leaving' : ''}`}
           inert={returning && !phone}
+          id={phone ? undefined : 'flight-readout'}
           data-testid="flight-readout"
           aria-label={shownFlight.name}
           style={phone && details && !flightLine ? { visibility: 'hidden' } : undefined}
@@ -1894,7 +1901,12 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           ) : phone ? (
             <PhoneTagRow open={false} onToggle={() => setDetails(true)} />
           ) : (
-            <EvidenceTag evidenceClass="simulated" />
+            // suit-readout-look-one: the head line, the Simulated tag first in the DOM, then the drawn craft's name as the
+            // hangar writes it, Fly on your own included; Your view keeps the tag alone (UIUX-suit-readout-READY.md item 4)
+            <div className="flight-readout__head">
+              <EvidenceTag evidenceClass="simulated" />
+              {craft && <span className="flight-readout__craft">{craft.name}</span>}
+            </div>
           )}
           {flightLine && details && (
             // The other source lines in place under the tag line, as the phone's details sheet words them
@@ -1904,15 +1916,6 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               ))}
             </ul>
           )}
-          {/* D26 item 7: while the person steers, the flight's own speed under the Simulated tag; and while the flight flies
-              on its own, through the approach and at the floor (speed-line-own-one, DECIDED-BY-LEAD 27 Nov 23:34, F4) */}
-          {(steering || approaching) && steered && !phone && (
-            <p data-testid="steer-speed" style={{ margin: '10px 0 0', fontSize: 13, color: 'rgba(244, 243, 239, 0.66)' }}>
-              {steeringSpeedLine(steered.speedPcPerS)}
-            </p>
-          )}
-          {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
-          {!steered && !phone && <CameraFlightSpeedLine toStarLy={shownFlight.toStarLy} />}
           {/* On the phone, where no status line shows, the readout keeps D27's first sentence in view and the rest one
               press away behind the circle (D30 items 2b and 5; AGENTS.md 1.2) */}
           {phone && !flightLine && (
@@ -1936,7 +1939,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   predicted star flies with its card's Predicted tag by its name the whole way, set above the name as the
                   card sets it and at the card's spacing, so it never flies as if it were found in the photo */}
               {flownTarget?.evidenceClass === 'predicted' && (
-                <div data-testid="flight-predicted-tag" style={{ margin: '22px 0 0' }}>
+                <div data-testid="flight-predicted-tag" style={{ margin: phone ? '22px 0 0' : '16px 0 0' }}>
                   <EvidenceTag evidenceClass="predicted" />
                 </div>
               )}
@@ -1970,8 +1973,18 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                 </div>
               </div>
               )}
-              {!freeFlight && craft && picked && placeFinding(picked).kind === 'at_distance' && (
-                <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} />
+              {/* D26 item 7: while the person steers, the flight's own speed; and while the flight flies on its own, through
+                  the approach and at the floor (speed-line-own-one, DECIDED-BY-LEAD 27 Nov 23:34, F4); under the distances
+                  since suit-readout-look-one (was under the Simulated tag) */}
+              {(steering || approaching) && steered && !phone && (
+                <p data-testid="steer-speed" className="flight-readout__speed">
+                  {steeringSpeedLine(steered.speedPcPerS)}
+                </p>
+              )}
+              {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
+              {!steered && !phone && <CameraFlightSpeedLine toStarLy={shownFlight.toStarLy} />}
+              {tripShown && craft && picked && (
+                <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} named={phone} />
               )}
             </>
           )}

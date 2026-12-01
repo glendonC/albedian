@@ -955,7 +955,7 @@ describe('RevealPhoto: there, after Go there (fly, approved 2026-11-12)', () => 
   // hairline, and the camera's own distance apart under a second hairline, in the view's own word
   const NO_DISTANCE = 'Its catalog row gives no distance, so none is shown.';
   const omega = { name: 'Omega Centauri', toStarLy: null, fromEarthLy: 391.2 };
-  const readoutParts = () => [...q(READOUT)!.children].filter((el) => !el.matches('.look-tag, .flight-readout__tagrow, .flight-readout__note')).map((el) => [el.tagName.toLowerCase(), el.className, el.textContent]);
+  const readoutParts = () => [...q(READOUT)!.children].filter((el) => !el.matches('.look-tag, .flight-readout__head, .flight-readout__tagrow, .flight-readout__note')).map((el) => [el.tagName.toLowerCase(), el.className, el.textContent]);
 
   it("for a target with no distance: its name, the no-distance line in the numbers' place, then the view's own distance apart", () => {
     const { session } = rigelPicked();

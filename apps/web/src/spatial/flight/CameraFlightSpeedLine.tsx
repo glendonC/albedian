@@ -21,7 +21,7 @@ export const CameraFlightSpeedLine: React.FC<{ toStarLy: number | null }> = ({ t
   const lyPerS = last.current?.lyPerS ?? null;
   if (lyPerS === null) return null;
   return (
-    <p data-testid="steer-speed" style={{ margin: '10px 0 0', fontSize: 13, color: 'rgba(244, 243, 239, 0.66)' }}>
+    <p data-testid="steer-speed" className="flight-readout__speed">
       {steeringSpeedLine(lyPerS / 3.261563777)}
     </p>
   );

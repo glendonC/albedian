@@ -436,33 +436,39 @@ export const CraftPicker: React.FC<{ craft: Craft | null; onPick: (craft: Craft 
   );
 };
 
-/** Items 4 and 5: under the two distances after a hairline, the craft's real trip to the star, or why it has none. */
-export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistancePc: number; flightSeconds: number | null; phone?: boolean }> = ({ craft, starName, starDistancePc, flightSeconds, phone = false }) => {
+/**
+ * Items 4 and 5: under the two distances after a hairline, the craft's real trip to the star, or why it has none. Named
+ * false, the craft's name is left out: on the laptop it heads the readout (suit-readout-look-one).
+ */
+export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistancePc: number; flightSeconds: number | null; phone?: boolean; named?: boolean }> = ({ craft, starName, starDistancePc, flightSeconds, phone = false, named = true }) => {
   const r = pilotReadout(craft, starName, starDistancePc, flightSeconds);
   // On the phone the speed's source sits in the details sheet (D30 item 5)
   const [first, ...fine] = phone ? r.lines.filter((line) => line !== r.source) : r.lines;
+  // suit-readout-look-one (UIUX-suit-readout-READY.md items 3 and 5): on the laptop every line of the trip is 18 px on 24 at
+  // ink 66 percent, 4 px apart, 14 px above the hairline and 12 px under it; the phone is unchanged
+  const line: React.CSSProperties = { margin: 0, fontSize: 18, lineHeight: '24px', color: INK_66 };
   return (
     <div
       className="pilot-trip"
       data-testid="pilot-trip"
-      style={phone ? { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 3 } : { marginTop: 22, paddingTop: 18, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 4, maxWidth: 320 }}
+      style={phone ? { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 3 } : { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 4 }}
     >
-      <span style={{ fontSize: 13, color: INK_66 }}>{r.name}</span>
+      {named && <span style={{ fontSize: 13, color: INK_66 }}>{r.name}</span>}
       {r.trip ? (
         <>
           <b style={{ font: phone ? '300 30px/1.05 var(--look-font-sans)' : '300 44px/1.05 var(--look-font-sans)', letterSpacing: '-0.035em', color: INK, fontVariantNumeric: phone ? 'tabular-nums' : undefined }}>
             {r.trip.value}
-            <small style={{ fontSize: phone ? 14 : 16, marginLeft: phone ? 5 : 6, color: INK_66, letterSpacing: 0 }}>{r.trip.unit}</small>
+            <small style={{ fontSize: phone ? 14 : 18, marginLeft: phone ? 5 : 6, color: INK_66, letterSpacing: 0 }}>{r.trip.unit}</small>
           </b>
-          {first && <span style={{ fontSize: 13, color: INK_66 }}>{first}</span>}
-          {fine.map((line) => (
-            <p key={line} style={{ margin: phone ? '4px 0 0' : '10px 0 0', fontSize: 12, lineHeight: 1.45, color: INK_3 }}>
-              {line}
+          {first && <span style={phone ? { fontSize: 13, color: INK_66 } : line}>{first}</span>}
+          {fine.map((fineLine) => (
+            <p key={fineLine} style={phone ? { margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: INK_3 } : line}>
+              {fineLine}
             </p>
           ))}
         </>
       ) : (
-        r.none && <p style={{ margin: phone ? '2px 0 0' : '4px 0 0', fontSize: 14, lineHeight: 1.45, color: INK_66 }}>{r.none}</p>
+        r.none && <p style={phone ? { margin: '2px 0 0', fontSize: 14, lineHeight: 1.45, color: INK_66 } : line}>{r.none}</p>
       )}
     </div>
   );

@@ -753,6 +753,80 @@
   background: radial-gradient(ellipse 100% 100% at 100% 0, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.7) 11%, rgba(0, 0, 0, 0.55) 23%, rgba(0, 0, 0, 0.4) 35%, rgba(0, 0, 0, 0.27) 47%, rgba(0, 0, 0, 0.25) 49%, rgba(0, 0, 0, 0.12) 64%, rgba(0, 0, 0, 0.03) 81%, rgba(0, 0, 0, 0) 100%);
 }
 
+/* suit-readout-look-one (the owner's yes to the suit screen's direction A, 1 Dec; the lead's 03:04 line; LOOK's
+   board-A-again and its stage A2): the laptop readout's head line, its Simulated tag and then the craft's name. Under
+   by-craft, which suit-readout-place-one switches, the block leaves the corner: it stands from the window's top left
+   and is placed by the two custom properties that unit writes on its frame loop (with the class off nothing reads
+   them, so the corner block cannot be thrown), and the corner's shade gives way to a soft local shade on the block's
+   own box, which rides the same transform. The craft's long line is never dropped: where the whole block does not fit
+   by the craft it stands whole in the corner (the lead's 03:13 ruling, on UIUX's point). The look is UIUX's page
+   (UIUX-suit-readout-READY.md) in both places: 368 px wide, the star's name at 300, every word that is not a tag, a name
+   or a figure 18 px on 24 at ink 66 percent, the drag hint at full ink */
+.flight-readout:not(.is-phone) {
+  width: 368px;
+}
+
+.flight-readout__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.flight-readout__craft {
+  min-width: 0;
+  font: 400 18px / 24px var(--look-font-sans);
+  color: var(--look-ink-2);
+}
+
+.flight-readout:not(.is-phone) > .flight-readout__head + h1 {
+  margin-top: 16px;
+}
+
+.flight-readout:not(.is-phone) h1 {
+  font-weight: 300;
+}
+
+.flight-readout:not(.is-phone) .flight-readout__stat small {
+  font-size: 18px;
+}
+
+.flight-readout:not(.is-phone) .flight-readout__stat span,
+.flight-readout:not(.is-phone) .flight-readout__nodistance,
+.flight-readout:not(.is-phone) .flight-readout__view {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--look-ink-2);
+}
+
+.flight-readout__speed {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--look-ink-2);
+}
+
+.flight-readout:not(.is-phone) .flight-readout__hint {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.flight-readout.by-craft:not(.is-phone) {
+  left: 0;
+  top: 0;
+  right: auto;
+  transform: translate3d(var(--by-craft-x, 0px), var(--by-craft-y, 0px), 0);
+}
+
+.flight-readout.by-craft:not(.is-phone)::before {
+  left: -90px;
+  right: -90px;
+  top: -80px;
+  bottom: -80px;
+  width: auto;
+  height: auto;
+  background: radial-gradient(ellipse closest-side, rgba(0, 0, 0, 0.5) 30%, rgba(0, 0, 0, 0) 100%);
+}
+
 /* views-row fade (UIUX's addition of 19:46 at the foot of UIUX-reveal-READY.md, DECIDED-BY-LEAD 19:48): the same fade
    behind the views row and the Sound circle whenever a photo or a sky is drawn under them; on the laptop the row stands
    26 px from the window's top and 32 px from its right, so those edges close it and it clears over 44 px to the left
