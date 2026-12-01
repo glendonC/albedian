@@ -877,7 +877,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // pill-says-why-one (UIUX-judge-walk-NOTE.md C1, RULED 05:02 on 30 Nov): a press of the dim 3D pill stands the hint
   // again, in its own place, type and motion, reading "Press a star to fly to it in 3D.", on each such press and whatever
   // its used flag; it leaves on the next press anywhere, or when a star is picked
-  const hintMarkNow = arriving || there || skyShown || bareFrame || answer || picked !== null ? null : pressHintMarkOf(drawnMarks);
+  // While the compare is zoomed in, the marks step aside (D15), and with them the press hint, since no star can be
+  // pressed there (compare-open-hint-one, FIELD's walk of main f020c9d4b: the compare opens zoomed)
+  const [compareZoomed, setCompareZoomed] = useState(false);
+  const hintMarkNow =
+    arriving || there || skyShown || bareFrame || answer || picked !== null || (compareShown && compareZoomed) ? null : pressHintMarkOf(drawnMarks);
   const [threeDAsked, setThreeDAsked] = useState(false);
   const threeDAskSeen = useRef(threeDAsk);
   useEffect(() => {
@@ -984,8 +988,6 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
     onPhoneFootChange?.(phoneFoot);
   }, [phoneFoot]);
   useEffect(() => () => onPhoneFootChange?.(false), []);
-  // While the compare is zoomed in, the marks step aside (D15)
-  const [compareZoomed, setCompareZoomed] = useState(false);
   // The compare's labels are drawn here, after the marks (AUDIT-B's finding, the lead 04:27 on 22 Nov)
   const [compareLabelHost, setCompareLabelHost] = useState<HTMLDivElement | null>(null);
   useEffect(() => {

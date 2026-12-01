@@ -9,7 +9,7 @@ import { compareLabelTop, LOGO_FOOT_PX, RestoreSteps } from '../RestoreParts.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { orientedSize, type CelestialFinding, type ObservationSession, type ObservationSolution, type UploadJob } from '@albedian/contracts';
 import { poseSession, sample, starsOf } from '../../components/__tests__/poseSessions.js';
-import { RevealPhoto } from '../RevealPhoto.js';
+import { REVEAL_ARRIVAL_MS, RevealPhoto } from '../RevealPhoto.js';
 import { restorationRows, type Restoration } from '../restoration.js';
 import { resetDrawnPhotos } from '../drawnPhoto.js';
 import { madeDisplayCopy } from './displayCopyServer.js';
@@ -701,6 +701,41 @@ describe('restore-compare-open-one (UIUX-restore-compare-open-READY.md, ruling T
     expect(z).toBeCloseTo(want.z, 6);
     expect(tx).toBeCloseTo(want.tx, 6);
     expect(ty).toBeCloseTo(want.ty, 6);
+  });
+
+  // compare-open-hint-one (FIELD's walk of main f020c9d4b): "Press a star to open it." stood over the compare opened
+  // zoomed, where the marks step aside and no star can be pressed; it stands again with them on the whole photo
+  it('stands no press hint while it is open zoomed, and gives it back with the marks on the whole photo', () => {
+    window.localStorage.clear();
+    vi.useFakeTimers();
+    try {
+      const hint = () => q('[data-testid="reveal-hint"]');
+      show({ phase: 'idle' } as Restoration, { session: big() });
+      act(() => vi.advanceTimersByTime(REVEAL_ARRIVAL_MS));
+      expect(hint()).not.toBeNull();
+      done(big());
+      expect(parts()[2]).toBeGreaterThan(1);
+      expect(q('[data-testid="reveal-marks"]')).toBeNull();
+      expect(hint()).toBeNull();
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      expect(q('[data-testid="reveal-marks"]')).not.toBeNull();
+      expect(hint()).not.toBeNull();
+      // Zoomed again with the wheel, then the compare gone while zoomed (a restore asked again and working): the hint
+      // stands with the marks
+      act(() => {
+        compare().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -300, clientX: 200, clientY: 300 }));
+      });
+      expect(parts()[2]).toBeGreaterThan(1);
+      expect(hint()).toBeNull();
+      show({ phase: 'working', job: still(1) }, { session: big() });
+      expect(q('[data-testid="restore-compare"]')).toBeNull();
+      expect(hint()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      window.localStorage.clear();
+    }
   });
 
   it('opens on the photo\'s middle when no matched mark is drawn', () => {
