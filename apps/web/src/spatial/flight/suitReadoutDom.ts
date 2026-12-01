@@ -41,6 +41,20 @@ export function restLineToCome(el: HTMLElement): boolean {
     return true;
   }
 }
+
+/**
+ * suit-readout-place-one version three (the lead's 07:14 line, AUDIT-D's slowed count): the craft's lines held back from
+ * the block (PilotTrip held, RevealPhoto) stand out of its flow while it is in the corner (reveal.css), so neither the
+ * corner block nor its fade grows; their height and the margin above them, for the place to count. None once they stand
+ * in the flow (under by-craft, where offsetHeight has them) or are shown.
+ */
+export function heldLinesPx(el: HTMLElement): number {
+  const held = el.querySelector<HTMLElement>(':scope > .pilot-trip[data-held]');
+  if (!held || typeof getComputedStyle === 'undefined') return 0;
+  const css = getComputedStyle(held);
+  return css.position === 'absolute' ? held.offsetHeight + (parseFloat(css.marginTop) || 0) : 0;
+}
+
 /** The keys card's box while it is open, or null. */
 export function keysCardBox(): PlaceBox | null {
   return boxOf(document.querySelector('.keys-help__card'));
@@ -64,7 +78,9 @@ export function suitAskOf(el: HTMLElement, craftBox: PlaceBox, starPx: readonly 
   const widthPx = el.offsetWidth;
   // with room below for a line still to come (reservePx: the first-use drag hint, before the floor), so the block is
   // placed for its tallest form and its foot never steps into the controls' 28 px the frame the line joins
-  const heightPx = el.offsetHeight + Math.max(0, reservePx);
+  // and the craft's lines held back while it stands in the corner, out of its flow (version three): counted, so it is placed
+  // for its whole height before they join
+  const heightPx = el.offsetHeight + Math.max(0, reservePx) + heldLinesPx(el);
   const at = el.getBoundingClientRect();
   // the head line's text: from its first part's start (the tag pill) to its last part's end (the craft's name)
   const headRow = el.querySelector('.flight-readout__head');

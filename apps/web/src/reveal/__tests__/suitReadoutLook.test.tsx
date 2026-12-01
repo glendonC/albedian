@@ -306,7 +306,8 @@ describe("the craft's words seam for the place unit", () => {
   const source = fs.readFileSync(path.resolve(here, '../RevealPhoto.tsx'), 'utf8');
   it("gates the head line's craft name and the laptop's long line on one seam, which the place unit sets from its frame loop", () => {
     expect(source).toContain('const readoutCraftWords: boolean = !craft || suitReadout.linesHeld !== craft.id;');
-    expect(source).toContain('{craft && readoutCraftWords && <span className="flight-readout__craft">{craft.name}</span>}');
-    expect(source).toMatch(/\{tripShown && craft && picked && \(phone \|\| readoutCraftWords\) && \(\s*<PilotTrip /);
+    // (version three, the lead's 07:14 line: held, both stand in the block unseen, so it is placed for its whole height)
+    expect(source).toContain('{craft && (readoutCraftWords ? <span className="flight-readout__craft">{craft.name}</span> : <span className="flight-readout__craft" data-held="" aria-hidden>{craft.name}</span>)}');
+    expect(source).toMatch(/\{tripShown && craft && picked && \(\s*<PilotTrip [^>]*held=\{!phone && !readoutCraftWords\} \/>/);
   });
 });

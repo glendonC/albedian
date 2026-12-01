@@ -439,8 +439,10 @@ export const CraftPicker: React.FC<{ craft: Craft | null; onPick: (craft: Craft 
 /**
  * Items 4 and 5: under the two distances after a hairline, the craft's real trip to the star, or why it has none. Named
  * false, the craft's name is left out: on the laptop it heads the readout (suit-readout-look-one).
+ * Held (suit-readout-place-one version three, the lead's 07:14 line): in the page but not seen nor read out, so the laptop
+ * readout is measured and placed by the craft for its whole height before these lines join it (reveal.css).
  */
-export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistancePc: number; flightSeconds: number | null; phone?: boolean; named?: boolean }> = ({ craft, starName, starDistancePc, flightSeconds, phone = false, named = true }) => {
+export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistancePc: number; flightSeconds: number | null; phone?: boolean; named?: boolean; held?: boolean }> = ({ craft, starName, starDistancePc, flightSeconds, phone = false, named = true, held = false }) => {
   const r = pilotReadout(craft, starName, starDistancePc, flightSeconds);
   // On the phone the speed's source sits in the details sheet (D30 item 5)
   const [first, ...fine] = phone ? r.lines.filter((line) => line !== r.source) : r.lines;
@@ -451,6 +453,7 @@ export const PilotTrip: React.FC<{ craft: Craft; starName: string; starDistanceP
     <div
       className="pilot-trip"
       data-testid="pilot-trip"
+      {...(held ? { 'data-held': '', 'aria-hidden': true } : {})}
       style={phone ? { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 3 } : { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${HAIR}`, display: 'grid', gap: 4 }}
     >
       {named && <span style={{ fontSize: 13, color: INK_66 }}>{r.name}</span>}

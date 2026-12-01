@@ -671,7 +671,9 @@ export const FlightStarsLayer: React.FC<{
     // MOTION's 04:05 cure: the craft's lines join the block only where it will stand; a craft chosen and not yet drawn in
     // the chase, with nothing else holding the block in the corner, means it is about to leave
     const pending = live && !reducedRef.current && !says.cone && !suitSteered.current && el !== null && !detailsOpen(el) && says.craftId !== null && !(drawn !== null && drawn.chase && drawn.craftId === says.craftId);
-    const next = { ...stepped, shown: suitCraftLines(was.shown, stepped.shown, { craftId: says.craftId, eligible, pending, refused: stepped.roomless && stepped.roomKey === roomKey }) };
+    // (version three: a corner the place's measure keeps, no place by the craft found this frame, is one the block stays in,
+    // so the craft's lines join it there rather than wait unseen for a place that may never come)
+    const next = { ...stepped, shown: suitCraftLines(was.shown, stepped.shown, { craftId: says.craftId, eligible, pending, refused: (stepped.roomless && stepped.roomKey === roomKey) || (inCorner && eligible && !placeable) }) };
     if (live) suitStepAt.current = nowMs;
     suit.current = next;
     if (next.shown !== was.shown) tell(next.shown);

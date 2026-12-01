@@ -835,6 +835,21 @@
   transform: translate3d(var(--by-craft-x, 0px), var(--by-craft-y, 0px), 0);
 }
 
+/* suit-readout-place-one version three (the lead's 07:14 line, AUDIT-D's slowed count): the craft's lines held back from
+   the block until it arrives by the craft (its name in the head line and its trip, RevealPhoto) stand in it unseen, so
+   it is measured and placed for its whole height and placed once; in the corner the trip stands out of the flow, so
+   neither the corner block nor its fade grows while they are held, and the place's measure adds their height */
+.flight-readout:not(.is-phone) [data-held] {
+  visibility: hidden;
+}
+
+.flight-readout:not(.is-phone):not(.by-craft) > .pilot-trip[data-held] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+}
+
 .flight-readout.by-craft:not(.is-phone)::before {
   left: -90px;
   right: -90px;

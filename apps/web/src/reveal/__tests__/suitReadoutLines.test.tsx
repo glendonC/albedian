@@ -69,20 +69,28 @@ const pick = (craftId: string) => {
   act(() => (q('[data-testid="craft-picker"] > button') as HTMLButtonElement).click());
   act(() => (q(`[role="option"][data-craft="${craftId}"]`) as HTMLButtonElement).click());
 };
-const craftName = () => q('[data-testid="flight-readout"] .flight-readout__craft')?.textContent ?? null;
-const longLine = () => q('[data-testid="pilot-trip"]');
+// the craft's name and long line as seen and read out: held back, they stand in the block unseen (version three)
+const craftName = () => q('[data-testid="flight-readout"] .flight-readout__craft:not([data-held])')?.textContent ?? null;
+const heldName = () => q('[data-testid="flight-readout"] .flight-readout__craft[data-held]');
+const longLine = () => q('[data-testid="pilot-trip"]:not([data-held])');
+const heldLine = () => q('[data-testid="pilot-trip"][data-held]');
 
 describe('the craft\'s lines join the readout only where the block will stand (MOTION, 04:05)', () => {
-  it('laptop: the craft\'s lines are not drawn while the frame loop holds them back, and come at the arrive', () => {
+  it('laptop: the craft\'s lines are not seen while the frame loop holds them back (kept in the block unseen), and come at the arrive', () => {
     show(1440, 900);
     expect(hook.tell).not.toBeNull();
     pick('astronaut-emu');
     // the pick's own render: the lines mount still in their words-in wait, unseen (the loop has not spoken yet)
     expect(longLine()).not.toBeNull();
-    // the loop's next frame holds them back, before any leave starts: they are taken out
+    // the loop's next frame holds them back, before any leave starts: they are taken out of sight
     act(() => hook.tell!({ byCraft: false, phase: 'corner', linesFor: null, linesHeld: 'astronaut-emu' }));
     expect(craftName()).toBeNull();
     expect(longLine()).toBeNull();
+    // version three (the lead's 07:14 line): still in the block, unseen and not read out, so it is placed for its whole height
+    expect(heldName()?.textContent).toBe('Extravehicular Mobility Unit');
+    expect(heldName()?.getAttribute('aria-hidden')).toBe('true');
+    expect(heldLine()).not.toBeNull();
+    expect(heldLine()?.getAttribute('aria-hidden')).toBe('true');
     // and stay out through the leave
     act(() => hook.tell!({ byCraft: false, phase: 'leaving', linesFor: null, linesHeld: 'astronaut-emu' }));
     expect(craftName()).toBeNull();
@@ -93,6 +101,8 @@ describe('the craft\'s lines join the readout only where the block will stand (M
     act(() => hook.tell!({ byCraft: true, phase: 'arriving', linesFor: 'astronaut-emu', linesHeld: null }));
     expect(craftName()).toBe('Extravehicular Mobility Unit');
     expect(longLine()).not.toBeNull();
+    expect(heldName()).toBeNull();
+    expect(heldLine()).toBeNull();
   });
 
   it('phone: the lines show as today, from the pick', () => {

@@ -1938,7 +1938,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             // hangar writes it, Fly on your own included; Your view keeps the tag alone (UIUX-suit-readout-READY.md item 4)
             <div className="flight-readout__head">
               <EvidenceTag evidenceClass="simulated" />
-              {craft && readoutCraftWords && <span className="flight-readout__craft">{craft.name}</span>}
+              {/* (version three: held, the name stands in the head line unseen, so the hairline's end is measured past it) */}
+              {craft && (readoutCraftWords ? <span className="flight-readout__craft">{craft.name}</span> : <span className="flight-readout__craft" data-held="" aria-hidden>{craft.name}</span>)}
             </div>
           )}
           {flightLine && details && (
@@ -2020,8 +2021,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               )}
               {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
               {!steered && !phone && <CameraFlightSpeedLine key={`camera-speed-${swapKey}`} toStarLy={shownFlight.toStarLy} />}
-              {tripShown && craft && picked && (phone || readoutCraftWords) && (
-                <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} named={phone} />
+              {/* suit-readout-place-one version three (the lead's 07:14 line, AUDIT-D's slowed count): on the laptop the craft's
+                  lines held back from the block are kept in it unseen (reveal.css), so it is measured and placed by the craft
+                  for its whole height before they join, and placed once */}
+              {tripShown && craft && picked && (
+                <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} named={phone} held={!phone && !readoutCraftWords} />
               )}
             </>
           )}

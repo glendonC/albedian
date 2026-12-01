@@ -12,6 +12,7 @@ import { HANDOVER_EASE_S, type CraftRenderer } from '../FlightCraftLayer.js';
 import { CRAFTS } from '../crafts.js';
 import { suitReadoutClasses, suitReadoutTiming, type SuitReadoutShown } from '../suitReadout.js';
 import { SUIT_READOUT_GAP_PX, backpackOf } from '../suitReadoutPlace.js';
+import { heldLinesPx } from '../suitReadoutDom.js';
 import type { CatalogStarCoreTile } from '../../catalogStars/tileCodec.js';
 
 // suit-readout-place-one, the held form, in the flight's own frame loop: the laptop's readout (a stand-in for WEB-UX's
@@ -72,6 +73,8 @@ let readout: HTMLElement;
 /** The classes told, which React writes on the readout only after its render and commit: here two frames on, as under load. */
 let pendingClass: string | null = null;
 let pendingFrames = 0;
+/** With the classes, whether the craft's lines are held back (RevealPhoto keeps them in the block unseen, version three). */
+let pendingHeld = false;
 /** The bottom controls' top, which a test may raise. */
 let pillsTop = 0;
 let told: { atMs: number; shown: SuitReadoutShown; box: number[] | null; starPx: string | null }[];
@@ -89,13 +92,19 @@ function standIn(): HTMLElement {
   const name = document.createElement('span');
   tag.setAttribute('data-evidence-class', 'simulated');
   head.append(tag, name);
-  const trip = document.createElement('p');
+  // the craft's trip (PilotTrip): 61 px under a 14 px margin, so 75 of the block's 385
+  const trip = document.createElement('div');
+  trip.className = 'pilot-trip';
   trip.setAttribute('data-testid', 'pilot-trip');
+  trip.style.marginTop = '14px';
+  Object.defineProperty(trip, 'offsetHeight', { configurable: true, get: () => 61 });
   el.append(head, trip);
   // React's own size for the block: 320 in today's corner, UIUX's 368 under by-craft
   Object.defineProperty(el, 'offsetWidth', { configurable: true, get: () => (el.classList.contains('by-craft') ? 368 : 320) });
-  // 36 px taller once the first-use drag hint joins (its line and margin)
-  Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => 385 + (el.querySelector('[data-testid="drag-hint"]') ? 36 : 0) });
+  // 36 px taller once the first-use drag hint joins (its line and margin); 75 px shorter while the craft's lines are held
+  // back in the corner, where reveal.css takes the trip out of the flow (version three)
+  const tripOut = () => trip.hasAttribute('data-held') && trip.style.position === 'absolute';
+  Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => 310 + (tripOut() ? 0 : 75) + (el.querySelector('[data-testid="drag-hint"]') ? 36 : 0) });
   el.getBoundingClientRect = () => rect(0, 0, 368, 385);
   head.getBoundingClientRect = () => rect(0, 0, 368, 24);
   tag.getBoundingClientRect = () => rect(0, 2, 92, 22);
@@ -140,6 +149,7 @@ const onSuitReadout = (shown: SuitReadoutShown) => {
   told.push({ atMs: now, shown, box: box(), starPx: container.querySelector('[data-testid="flight-stars"]')?.getAttribute('data-star-px') ?? null });
   // RevealPhoto's hook: React writes the classes on the readout
   pendingClass = `flight-readout${suitReadoutClasses(shown)}`;
+  pendingHeld = shown.linesHeld != null;
   pendingFrames = 2;
 };
 const craftEl = () => container.querySelector('[data-testid="flight-craft"]');
@@ -160,6 +170,10 @@ async function fly(n: number, each?: () => void) {
       for (const cb of due) cb(now);
       if (pendingClass !== null && --pendingFrames <= 0) {
         readout.className = pendingClass;
+        // and the held lines as reveal.css stands them: unseen, out of the flow in the corner, in it by the craft
+        const trip = readout.querySelector<HTMLElement>('.pilot-trip')!;
+        trip.toggleAttribute('data-held', pendingHeld);
+        trip.style.position = pendingHeld && !readout.classList.contains('by-craft') ? 'absolute' : '';
         pendingClass = null;
       }
     });
@@ -687,5 +701,58 @@ describe('the follow, version two (the lead\'s 05:35 line)', () => {
     // the hairline's backpack end on the box as drawn each frame
     const ys = seen.map((s) => s.y1);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20 * 0.4);
+  });
+});
+
+describe('the follow, version three (the lead\'s 07:14 line, AUDIT-D\'s slowed count)', () => {
+  it('the craft\'s lines held back out of the corner block\'s flow are counted, their margin with them; in the flow, or shown, not twice', () => {
+    const trip = readout.querySelector<HTMLElement>('.pilot-trip')!;
+    expect(heldLinesPx(readout)).toBe(0);
+    trip.setAttribute('data-held', '');
+    expect(heldLinesPx(readout)).toBe(0);
+    trip.style.position = 'absolute';
+    expect(heldLinesPx(readout)).toBe(61 + 14);
+    trip.removeAttribute('data-held');
+    expect(heldLinesPx(readout)).toBe(0);
+  });
+
+  it('slowed four times: the lines held until the arrive are counted, so it is placed once, for its whole height, and their joining moves nothing', async () => {
+    // the craft picked at the hover, slowed four times: its lines held back until the block arrives by it
+    await arrive({ craft: null });
+    stepMs = 200;
+    await fly(10);
+    await act(async () => root.render(tree(arriving(1), { craft: CRAFTS['voyager-1']! })));
+    const tops: number[] = [];
+    let joined = -1;
+    await fly(40, () => {
+      const p = at();
+      if (p && readout.classList.contains('by-craft')) tops.push(p[1]);
+      if (joined < 0 && tops.length > 0 && !readout.querySelector('.pilot-trip')!.hasAttribute('data-held')) joined = tops.length;
+    });
+    // held back through the leave and the away, joined once it stood by the craft
+    expect(told.some((t) => t.shown.linesHeld != null)).toBe(true);
+    expect(joined).toBeGreaterThan(0);
+    expect(tops.length).toBeGreaterThan(joined + 5);
+    // one arrive by the craft and no leave from it: placed once
+    expect(told.filter((t) => t.shown.phase === 'arriving' && t.shown.byCraft)).toHaveLength(1);
+    expect(told.filter((t) => t.shown.phase === 'leaving' && t.shown.byCraft)).toEqual([]);
+    // held by the controls' line for the whole block (385, and the drag hint's 36 to come), from its first frame there
+    for (const top of tops) expect(top).toBeCloseTo(H - 80 - 28 - 8 - 421, 0);
+  });
+
+  it('with room for the block without its held lines but not with them: it never leaves the corner, and the lines join it there', async () => {
+    // the controls so high that 310 + 36 px fits above their line and 385 + 36 does not
+    pillsTop = 450;
+    await arrive({ craft: null });
+    stepMs = 200;
+    await fly(10);
+    const from = told.length;
+    await act(async () => root.render(tree(arriving(1), { craft: CRAFTS['voyager-1']! })));
+    await fly(40);
+    expect(told.slice(from).filter((t) => t.shown.phase !== 'corner')).toEqual([]);
+    expect(readout.classList.contains('by-craft')).toBe(false);
+    // the corner it keeps is one it stays in: the craft's lines join it rather than wait unseen
+    expect(told.slice(-1)[0]!.shown.linesHeld ?? null).toBeNull();
+    expect(readout.querySelector('.pilot-trip')!.hasAttribute('data-held')).toBe(false);
   });
 });

@@ -415,4 +415,21 @@ describe('version three: one place-again a stay at the hover, and no word shown 
     expect(css).toContain('.flight-readout.place-in:not(.is-swapping) > :not(.flight-readout__head),');
     expect(css).not.toMatch(/\.flight-readout\.place-in > :not\(\.flight-readout__head\)/);
   });
+
+  it('version three: the craft\'s lines held back stand in the laptop block unseen; in the corner its trip is out of the flow, by the craft in it', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/reveal.css'), 'utf8');
+    const ruleOf = (selector: string) => {
+      const at = css.indexOf(`\n${selector} {`);
+      expect(at).toBeGreaterThan(-1);
+      return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+    };
+    expect(ruleOf('.flight-readout:not(.is-phone) [data-held]')).toMatch(/^\s*visibility:\s*hidden;\s*$/);
+    // out of the flow only where the block is not by the craft: the corner keeps its height and its fade; by the craft the
+    // block's own height counts the lines, so it is placed for them
+    const corner = ruleOf('.flight-readout:not(.is-phone):not(.by-craft) > .pilot-trip[data-held]');
+    expect(corner).toMatch(/position:\s*absolute;/);
+    expect(corner).toMatch(/left:\s*0;/);
+    expect(corner).toMatch(/right:\s*0;/);
+    expect(corner).toMatch(/top:\s*100%;/);
+  });
 });
