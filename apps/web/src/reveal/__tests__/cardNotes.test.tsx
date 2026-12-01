@@ -366,12 +366,52 @@ describe('the no-match column and the phone\'s no-match screen: the warnings one
 // lines on the sheet's own black need nothing, so only a clip's rising sentence block, which stands over the clip, does
 const W1 = '1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000';
 describe('the no-match warning lines over the photograph: the rim the app gives small words over imagery (items 12, 14)', () => {
-  it("rims the kept Sun sentence and the opened list on the laptop's no-match column, and a phone clip's kept sentence", () => {
+  it("rims a phone clip's kept sentence, W1 and W2", () => {
+    expect(declarationsOf('.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead .reveal-status__day .reveal-status__warning')).toEqual({
+      'text-shadow': `${W1}, 0 0 3px #000`,
+    });
+  });
+});
+
+// card-notes-three (UIUX-card-notes-READY.md items 15 to 17): a no-match warning line over the photograph still under
+// 4.5 after W2 (rp-c-09's daylight sentence 2.45, rp-c-03's opened line 4.05) stands on its own black line boxes, no
+// wider than each line, the rim dropped there. A page cannot measure each line's ground, so on the laptop every no-match
+// warning line over the photograph, the kept sentence and the opened list, takes the line boxes
+describe('the no-match warning lines over the photograph on their own black line boxes (items 15 to 17)', () => {
+  it('puts each warning\'s words in one inline run, its text unchanged, in the list and in the kept sentence', () => {
+    showReveal(withWarnings('horizon_predicted_only', [OTHER, SUN_DAY]), { onRestore: noop, restoration: { phase: 'idle' } });
+    const kept = q('.reveal-status__day .reveal-status__words')!;
+    expect(kept.tagName).toBe('SPAN');
+    expect(kept.textContent).toBe(SUN_DAY);
+    expect(kept.children).toHaveLength(0);
+    press(q('[data-testid="status-notes-caret"]')!);
+    const words = all('.reveal-status__warns .reveal-status__words');
+    expect(words.map((w) => w.textContent)).toEqual([OTHER]);
+    expect(all('.reveal-status__warns > li').map((li) => li.textContent)).toEqual([OTHER]);
+  });
+
+  it('draws solid black behind each line only, cloned at every break, the least padding, and no rim on those lines', () => {
     expect(
-      declarationsOf(
-        ".reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__warning,\n.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns li,\n.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead .reveal-status__day .reveal-status__warning"
-      )
-    ).toEqual({ 'text-shadow': `${W1}, 0 0 3px #000` });
+      declarationsOf(".reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__words,\n.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns .reveal-status__words")
+    ).toEqual({
+      background: '#000',
+      padding: '2px 4px',
+      '-webkit-box-decoration-break': 'clone',
+      'box-decoration-break': 'clone',
+    });
+    // item 17: the boxes read as lines, not a panel: at 13 px on 1.45 the padded boxes overlapped by 2.2 px (measured at
+    // 1512 by 900), so those lines stand 23 px apart, the photo showing about 2 px between them; the icon kept level
+    const lines = ".reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__warning,\n.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns li";
+    expect(declarationsOf(lines)).toEqual({ 'line-height': '23px' });
+    expect(
+      declarationsOf(".reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__warning .look-i,\n.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns li .look-i")
+    ).toEqual({ 'margin-top': '5px' });
+    // the laptop's lines carry no rim at all now; only the phone clip's kept sentence keeps it (above)
+    let rimmedLaptop = 0;
+    postcss.parse(css).walkRules((rule) => {
+      if (/is-unmatched:not\(\.is-phone\)/.test(rule.selector)) rule.walkDecls('text-shadow', () => void (rimmedLaptop += 1));
+    });
+    expect(rimmedLaptop).toBe(0);
   });
 });
 

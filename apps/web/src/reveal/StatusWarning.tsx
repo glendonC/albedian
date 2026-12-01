@@ -34,7 +34,11 @@ export const StatusWarning: React.FC<{ warning: string; columnTagged: boolean }>
   const line = (
     <p className="reveal-status__warning">
       <LookIcon name="info" />
-      <span>{warning}</span>
+      {/* card-notes-three (UIUX-card-notes-READY.md item 15): the words one inline run inside the sentence's block, so a
+          line box can be drawn behind each line of it alone */}
+      <span>
+        <span className="reveal-status__words">{warning}</span>
+      </span>
     </p>
   );
   if (columnTagged || !isPredictedFigureWarning(warning)) return line;
@@ -52,7 +56,9 @@ export const StatusWarnItem: React.FC<{ warning: string; columnTagged: boolean }
     return (
       <li>
         <LookIcon name="info" />
-        <span>{warning}</span>
+        <span>
+          <span className="reveal-status__words">{warning}</span>
+        </span>
       </li>
     );
   }
@@ -61,7 +67,9 @@ export const StatusWarnItem: React.FC<{ warning: string; columnTagged: boolean }
       <EvidenceTag evidenceClass="predicted" />
       <span className="reveal-status__warns-line">
         <LookIcon name="info" />
-        <span>{warning}</span>
+        <span>
+          <span className="reveal-status__words">{warning}</span>
+        </span>
       </span>
     </li>
   );
