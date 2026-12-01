@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { alignReadout, alignStartWords, alignTargets, personAlignmentOf, placedAtPose, startPose, type AlignedFrom, type AlignPose, type AlignStart } from './alignPose.js';
 import { ALIGN_RING_PX, AlignLayer, StillAlignMarks } from './AlignLayer.js';
 import { PhoneAligningBlock } from './PhoneAligning.js';
@@ -12,6 +12,7 @@ import { readRestorations, restoredSource, saveFromServer, variantExportUrl, typ
 import { drawableVersion, standsAlone, useFirstNeedCopies } from './firstNeedCopies.js';
 import { getMarkerVisualSpec, MOTION_TOKENS, resolveMotionTokens } from '@albedian/design-system';
 import { blockLeaveMs, linesLeaveMs, reducedMotion, useLeaving, useWordsSwap } from '../hooks/useLeaving.js';
+import { useEasedFade } from '../hooks/useEasedFade.js';
 import { EvidenceTag, LookIcon, Logo, MainAction, SecondAction } from '../look/index.js';
 import { SIDE_FADE } from '../components/SourcePhotoStage.js';
 import { RestoreCompare, RestorePhoneFoot, RestorePhoneStopped, RestorePhoneWait, RestoreSteps, RestoreVersionRow, RestoreVersions, RestoreWhy } from './RestoreParts.js';
@@ -531,6 +532,17 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // D30 item 1: the phone's sky band ends at the readout's top, which moves as the readout's lines grow; unmeasured, at
   // its foot
   const readoutRef = useRef<HTMLElement>(null);
+  // keys-fade-with-words-one (RULED C, 03:53): the flight column's and the laptop readout's corner fades ease their size
+  // with the words as lines join or leave, ending where today's end (useEasedFade, motion.css)
+  const columnFade = useEasedFade();
+  const readoutFade = useEasedFade();
+  const setLaptopReadout = useCallback(
+    (el: HTMLElement | null) => {
+      readoutRef.current = el;
+      readoutFade(el);
+    },
+    [readoutFade]
+  );
   const [readoutTopPx, setReadoutTopPx] = useState<number | null>(null);
   // UIUX-tagphone-READY.md item B: an answer open in the phone's flight keeps the readout's tag row and first sentence,
   // and its own foot stands 16 px above that tag row; meanwhile the sky band and the craft keep the full readout's top
@@ -1399,7 +1411,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       ) : phone && (!skyLineShown || there) ? null : there ? (
         // The flight's column from the flight's first frame (3D stars, rings and any craft draw before the panorama
         // finishes loading, and through a Back to Moment return); the Milky Way line waits for the glow, or the dome while steering, below
-        <div key="there" className="reveal-status" data-testid="reveal-status" data-moment="there" role="status">
+        <div key="there" ref={columnFade} className="reveal-status" data-testid="reveal-status" data-moment="there" role="status">
           <EvidenceTag evidenceClass="simulated" />
           {/* flight-column-one: the tag, its caret and D27's first sentence stand through the whole flight; every other line
               one press away, in place under the first sentence */}
@@ -1898,7 +1910,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
 
       {(!answer || phone) && shownFlight && !cone && (
         <section
-          ref={readoutRef}
+          ref={phone ? readoutRef : setLaptopReadout}
           className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${readoutByCraft ? ' by-craft' : ''}${readoutSwapping ? ' is-swapping' : ''}${returning ? ' is-leaving' : ''}`}
           inert={returning && !phone}
           id={phone ? undefined : 'flight-readout'}

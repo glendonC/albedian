@@ -104,7 +104,7 @@ describe("D19's fade behind the laptop's columns, the flight's readout and the v
       left: '-36px',
       top: '-70px',
       width: 'calc(2.828 * (100% + 36px))',
-      height: 'calc(2.828 * (100% + 70px))',
+      height: 'calc(2.828 * (var(--fade-h, 100%) + 70px))',
       background: cornerFade('0 0'),
     });
     // The column stands 36 px from the window's left edge and 70 px from its top, so the fade starts at that corner
@@ -117,7 +117,7 @@ describe("D19's fade behind the laptop's columns, the flight's readout and the v
       right: '-32px',
       top: '-118px',
       width: 'calc(2.828 * (100% + 32px))',
-      height: 'calc(2.828 * (100% + 118px))',
+      height: 'calc(2.828 * (var(--fade-h, 100%) + 118px))',
       background: cornerFade('100% 0'),
     });
     expect(rules()['.flight-readout']!).toMatchObject({ right: '32px', top: '118px', position: 'absolute' });
@@ -143,7 +143,9 @@ describe("D19's fade behind the laptop's columns, the flight's readout and the v
     // The gradient box's far edges are the ellipse's own radii, where it is already nothing: no edge in the window
     for (const selector of [FLIGHT_COLUMN, READOUT]) {
       // A browser drops a calc whose plus has no space on each side, and the gradient box with it
-      for (const size of [rules()[selector]!.width, rules()[selector]!.height]) expect(size, selector).toMatch(/^calc\(\d+(\.\d+)? \* \(100% \+ \d+px\)\)$/);
+      // (keys-fade-with-words-one: the height reads the eased length, which ends at the box; with none it reads the box)
+      expect(rules()[selector]!.width, selector).toMatch(/^calc\(\d+(\.\d+)? \* \(100% \+ \d+px\)\)$/);
+      expect(rules()[selector]!.height, selector).toMatch(/^calc\(\d+(\.\d+)? \* \(var\(--fade-h, 100%\) \+ \d+px\)\)$/);
       expect(rules()[selector]!.background).toMatch(/^radial-gradient\(ellipse 100% 100% at /);
       expect(rules()[selector]!['mask-image'], selector).toBeUndefined();
       expect(rules()[selector]!.bottom, selector).toBeUndefined();
@@ -294,7 +296,7 @@ describe("names clear the fade's reach; rings keep the place's own box", () => {
         expect(px(d.left), faded).toBeGreaterThanOrEqual(reach.left);
         expect(px(d.top), faded).toBeGreaterThanOrEqual(reach.top);
         expect(d.width, faded).toBe(`calc(2.828 * (100% + ${px(d.left)}px))`);
-        expect(d.height, faded).toBe(`calc(2.828 * (100% + ${px(d.top)}px))`);
+        expect(d.height, faded).toBe(`calc(2.828 * (var(--fade-h, 100%) + ${px(d.top)}px))`);
         expect(8 + px(d.left), faded).toBeGreaterThanOrEqual(reach.right);
         expect(8 + px(d.top), faded).toBeGreaterThanOrEqual(reach.bottom);
         continue;

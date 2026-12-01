@@ -694,6 +694,20 @@
   animation: look-mo-words-in var(--look-mo-dur-words-in) var(--look-mo-ease-std) calc(var(--look-mo-delay-words-in) + var(--look-mo-stagger)) both;
 }
 
+/* keys-fade-with-words-one (the lead's 03:44 line, RULED C at 03:53; LOOK-press-fade-step-NOTE.md): when lines join the
+   flight's column or the laptop readout, the fade's height (--fade-h, registered in useEasedFade.ts) grows on the words'
+   own entrance, after their delay; when lines leave, it shrinks on their leave. Under Reduce Motion both are the 270 ms
+   dissolve, through the tokens */
+.reveal-status[data-moment='there'][data-fade='grow'],
+.flight-readout:not(.is-phone)[data-fade='grow'] {
+  transition: --fade-h var(--look-mo-dur-words-in) var(--look-mo-ease-std) var(--look-mo-delay-words-in);
+}
+
+.reveal-status[data-moment='there'][data-fade='shrink'],
+.flight-readout:not(.is-phone)[data-fade='shrink'] {
+  transition: --fade-h var(--look-mo-dur-words-out) var(--look-mo-ease-std);
+}
+
 .reveal-card:not(.is-leaving)::before {
   animation: look-mo-words-in var(--look-mo-dur-words-in) var(--look-mo-ease-std) calc(var(--look-mo-delay-words-in) + var(--look-mo-stagger) * 0) both;
 }
