@@ -24,7 +24,7 @@ export type Restoration =
   | { phase: 'working'; job: UploadJob }
   // noCopy: its record says no copy met its gate; firstNeed: a clip with no copy served and no note, never drawn here
   // until the versions list has its copy made at first need (playback-firstneed)
-  | { phase: 'done'; job: UploadJob; variantUrl: string; orientation: DisplayOrientation; noCopy?: boolean; firstNeed?: boolean }
+  | { phase: 'done'; job: UploadJob; variantUrl: string; orientation: DisplayOrientation; noCopy?: boolean; firstNeed?: boolean; littleGrain?: boolean }
   | { phase: 'stopped'; job: UploadJob | null; sentence: string | null; subline: string | null; canTryAgain: boolean };
 
 const UNTURNED: DisplayOrientation = { quarterTurnsClockwise: 0, mirrored: false };
@@ -170,7 +170,7 @@ export function useRestoration(
         const view = restorationOf(ended, sha256, mediaKind);
         if (view.phase === 'done') {
           // A restored clip plays from its playback copy where its route serves it (clip-display-copy), else its file
-          const shown = await readVariantShown(sha256, ended.variantId!).catch(() => ({ orientation: fallback, playbackUrl: null, noCopy: false }));
+          const shown = await readVariantShown(sha256, ended.variantId!).catch(() => ({ orientation: fallback, playbackUrl: null, noCopy: false, littleGrain: false }));
           if (!stop.signal.aborted) {
             const firstNeed = mediaKind === 'video' && shown.playbackUrl === null && !shown.noCopy;
             setRestoration({
@@ -178,6 +178,8 @@ export function useRestoration(
               orientation: shown.orientation,
               variantUrl: shown.playbackUrl ?? view.variantUrl,
               ...(shown.noCopy ? { noCopy: true } : {}),
+              // little-grain-note-one: its attempt says the restore moved little of the picture
+              ...(shown.littleGrain ? { littleGrain: true } : {}),
               ...(firstNeed ? { firstNeed: true } : {}),
             });
           }

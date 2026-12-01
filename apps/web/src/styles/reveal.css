@@ -2483,6 +2483,24 @@
   flex: none;
   margin-top: 2px;
 }
+/* little-grain-note-one (UIUX-little-grain-READY.md items 1 and 3): a restoration that moved little of the photo says so
+   8 px under the fixed sentence, before Download, at 13 px in ink 66 percent with its own info icon */
+.reveal-status__note:has(+ .reveal-status__grain) {
+  margin-bottom: 8px;
+}
+.reveal-status__grain {
+  --look-ic: 13px;
+  display: flex;
+  gap: 7px;
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--look-ink-2);
+}
+.reveal-status__grain .look-i {
+  flex: none;
+  margin-top: 3px;
+}
 /* The compare, in the photo's own frame (CMP_CSS in .cache/uiux/restore/build.mjs) */
 .restore-compare {
   position: absolute;
@@ -2602,6 +2620,29 @@
   color: var(--look-ink-2);
 }
 .restore-phone-note .look-i {
+  flex: none;
+  margin-top: 3px;
+}
+/* little-grain-note-one (item 2): the fixed sentence and the little-grain line as one block in the sentence's place, the
+   line 8 px under it, so the line never draws over the sentence however the sentence wraps */
+.restore-phone-notes {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(100% - 182px);
+}
+.restore-phone-notes .restore-phone-note {
+  position: static;
+}
+.restore-phone-grain {
+  --look-ic: 13px;
+  display: flex;
+  gap: 7px;
+  margin: 8px 0 0;
+  font: 400 13px / 1.45 var(--look-font-sans);
+  color: var(--look-ink-2);
+}
+.restore-phone-grain .look-i {
   flex: none;
   margin-top: 3px;
 }

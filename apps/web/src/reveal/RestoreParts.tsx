@@ -4,7 +4,7 @@ import { elapsedWords, useElapsedRows } from './elapsedRows.js';
 import { drawableVersion, standsAlone, type ListedVersion } from './firstNeedCopies.js';
 import { followParent, onFrameAtParent } from './clipSync.js';
 import { useCompareArrival } from '../audio/music/soundtrackMoment.js';
-import { DISCLOSURES, type DisplayOrientation, type UploadJob } from '@albedian/contracts';
+import { DISCLOSURES, NOTE_LITTLE_GRAIN_PHOTO, type DisplayOrientation, type UploadJob } from '@albedian/contracts';
 import { LookIcon, MainAction, SecondAction } from '../look/index.js';
 import type { PhotoRect } from '../components/sourcePhotoRect.js';
 import { restorationRows, type RestoreRow } from './restoration.js';
@@ -539,14 +539,32 @@ export const RestorePhoneFoot: React.FC<{
   slotRow?: React.ReactNode;
   /** download-check-one: Download was pressed for the version shown, so its circle holds a check in the arrow's place. */
   saved?: boolean;
-}> = ({ onDownload, clip = false, restoredDrawn, slotRow = null, saved = false }) => (
+  /**
+   * little-grain-note-one (UIUX-little-grain-READY.md item 2): the photo's restoration shown carries the little-grain
+   * note; the fixed sentence and that line stand as one block in the sentence's place, the line 8 px under it.
+   */
+  littleGrain?: boolean;
+}> = ({ onDownload, clip = false, restoredDrawn, slotRow = null, saved = false, littleGrain = false }) => (
   <>
     {!restoredDrawn && clip && slotRow !== null && <div className="restore-phone-slot">{slotRow}</div>}
-    {restoredDrawn && (
-      <p className={clip ? 'restore-phone-note is-clip' : 'restore-phone-note'}>
-        <LookIcon name="info" />
-        <span>{DISCLOSURES.restoration}</span>
-      </p>
+    {restoredDrawn && littleGrain && !clip ? (
+      <div className="restore-phone-notes">
+        <p className="restore-phone-note">
+          <LookIcon name="info" />
+          <span>{DISCLOSURES.restoration}</span>
+        </p>
+        <p className="restore-phone-grain">
+          <LookIcon name="info" />
+          <span>{NOTE_LITTLE_GRAIN_PHOTO}</span>
+        </p>
+      </div>
+    ) : (
+      restoredDrawn && (
+        <p className={clip ? 'restore-phone-note is-clip' : 'restore-phone-note'}>
+          <LookIcon name="info" />
+          <span>{DISCLOSURES.restoration}</span>
+        </p>
+      )
     )}
     <div className="restore-phone-go">
       <MainAction label="Download" icon={saved ? 'check' : 'download-simple'} size="phone" onClick={onDownload} />

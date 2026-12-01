@@ -6,7 +6,7 @@ import { EARLY_SOURCE_WORDS, earlyPoseOf, type EarlyPose, type PlacedTarget } fr
 import { lockOnPlan } from './lockOn.js';
 import { MeasuredHandOver, sameDetection, type MeasuredMark } from './MeasuredMarks.js';
 import type { MediaVariant, ObservationSolution, PersonAlignment } from '@albedian/contracts';
-import { answerFindings, DISCLOSURES, hasVerifiedWcs, orientedSize, type CelestialFinding, type ObservationSession, type SampleNight } from '@albedian/contracts';
+import { answerFindings, DISCLOSURES, hasVerifiedWcs, NOTE_LITTLE_GRAIN_PHOTO, orientedSize, type CelestialFinding, type ObservationSession, type SampleNight } from '@albedian/contracts';
 import { deepSkyRowOf, isDeepSky, useDeepSkyTable, type DeepSkySymbol } from './deepSky.js';
 import { readRestorations, restoredSource, saveFromServer, variantExportUrl, type StoredRestoration } from '../services/apiClient.js';
 import { drawableVersion, standsAlone, useFirstNeedCopies } from './firstNeedCopies.js';
@@ -1082,6 +1082,15 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   if (drawnVersion !== undefined) lastDrawn.current = drawnVersion.id;
   const shownVersionId = drawnVersion?.id ?? pickedVersion ?? versions[0]?.id ?? doneVariant;
   const shownVersion = versions.find((v) => v.id === shownVersionId) ?? null;
+  // little-grain-note-one (UIUX-little-grain-READY.md): the restoration shown carries RESTORE-PHOTO's note, so its line
+  // stands under the fixed sentence, always in view while it is shown; the listed version's word, else the job's own
+  const littleGrain = shownVersion ? shownVersion.littleGrain === true : restoration?.phase === 'done' && restoration.littleGrain === true;
+  const grainLine = littleGrain ? (
+    <p className="reveal-status__grain">
+      <LookIcon name="info" />
+      <span>{NOTE_LITTLE_GRAIN_PHOTO}</span>
+    </p>
+  ) : null;
   const drawable = shownVersion
     ? drawableVersion(shownVersion)
     : !(restoration?.phase === 'done' && (restoration.noCopy === true || restoration.firstNeed === true));
@@ -1502,10 +1511,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             // a daylight Sun sentence above Download as above the column's other actions
             <>
               {restoredDrawn && (
-                <p className="reveal-status__note">
-                  <LookIcon name="info" />
-                  <span>{DISCLOSURES.restoration}</span>
-                </p>
+                <>
+                  <p className="reveal-status__note">
+                    <LookIcon name="info" />
+                    <span>{DISCLOSURES.restoration}</span>
+                  </p>
+                  {grainLine}
+                </>
               )}
               {noMatchDaySun}
               {downloadAction}
@@ -1595,10 +1607,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           // Once restored, the status place holds the fixed sentence (REQ-RST-9.3), verbatim
           <>
             {restoredDrawn && (
-              <p className="reveal-status__note">
-                <LookIcon name="info" />
-                <span>{DISCLOSURES.restoration}</span>
-              </p>
+              <>
+                <p className="reveal-status__note">
+                  <LookIcon name="info" />
+                  <span>{DISCLOSURES.restoration}</span>
+                </p>
+                {grainLine}
+              </>
             )}
             {downloadAction}
           </>
@@ -2207,6 +2222,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
         <RestorePhoneFoot
           clip={phoneClip}
           restoredDrawn={restoredDrawn}
+          littleGrain={littleGrain}
           slotRow={
             slotVersion ? (
               <RestoreVersionRow

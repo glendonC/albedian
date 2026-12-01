@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAILURE_SENTENCES, INTERRUPTED_SENTENCE, type UploadJob } from '@albedian/contracts';
 import { CLIP_UNCHANGED, UNCHANGED, preRestorationRefusalsOf, refusalSentence, restorationOf, useRestoration, type Restoration } from '../restoration.js';
-import { NOTES } from '@albedian/contracts';
+import { NOTES, NOTE_LITTLE_GRAIN_PHOTO } from '@albedian/contracts';
 import { readRestorations, readStandingRefusal } from '../../services/apiClient.js';
 
 // What the restoration shows, from its job's own record (UIUX-restoration-READY.md, D10): the job's steps while it
@@ -365,6 +365,21 @@ describe('useRestoration', () => {
       subline: 'Your clip is unchanged.',
       canTryAgain: false,
     });
+  });
+
+  it("keeps a photo restoration's little-grain note from its attempt as it finishes, and no note none (little-grain-note-one)", async () => {
+    const finish = async (sha: string, shown: unknown) => {
+      const answers = [json(running, 202), json(succeeded), json(shown)];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!);
+      act(() => root.render(createElement(Probe, { sha, mediaKind: 'image' })));
+      act(() => latest.start());
+      await until(() => phase() === 'done');
+      const done = latest.restoration.phase === 'done' ? latest.restoration : null;
+      vi.restoreAllMocks();
+      return done?.littleGrain === true;
+    };
+    expect(await finish('5'.repeat(64), { variant: {}, attempt: { measured: { notes: [NOTE_LITTLE_GRAIN_PHOTO] } } })).toBe(true);
+    expect(await finish('6'.repeat(64), { variant: {}, attempt: { measured: { notes: [] } } })).toBe(false);
   });
 
   it('marks a clip just restored with no copy served and no note as waiting for its copy at first need, and only that (T19)', async () => {

@@ -17,6 +17,7 @@ import {
   DisplayOrientationSchema,
   MediaVariantSchema,
   NOTES,
+  NOTE_LITTLE_GRAIN_PHOTO,
   StandingRefusalSchema,
   VariantPlaybackCopySchema,
   type MediaVariant,
@@ -711,10 +712,17 @@ const playbackServed = new Set<string>();
  * drawn as restored here, and Download still saves it (UIUX-versionwait-READY.md, its addition stamped 02:22).
  */
 export const NO_PLAYBACK_NOTE: string = NOTES[8];
-const notesNoCopy = (attempt: unknown): boolean => {
+const notesOf = (attempt: unknown): readonly unknown[] => {
   const notes = (attempt as { measured?: { notes?: unknown } } | null | undefined)?.measured?.notes;
-  return Array.isArray(notes) && notes.includes(NO_PLAYBACK_NOTE);
+  return Array.isArray(notes) ? notes : [];
 };
+const notesNoCopy = (attempt: unknown): boolean => notesOf(attempt).includes(NO_PLAYBACK_NOTE);
+/**
+ * little-grain-note-one (RESTORE-PHOTO's note, UIUX-little-grain-READY.md): a ready photo restoration that moved under a
+ * quarter of its picture by two display codes says so in its attempt's notes; a record stored before the note existed
+ * has none and shows as before.
+ */
+const notesLittleGrain = (attempt: unknown): boolean => notesOf(attempt).includes(NOTE_LITTLE_GRAIN_PHOTO);
 export async function playbackCopyUrl(record: unknown): Promise<string | null> {
   const parsed = VariantPlaybackCopySchema.safeParse(record);
   if (!parsed.success) return null;
@@ -744,6 +752,8 @@ export interface StoredRestoration {
   playbackUrl?: string | null;
   /** Its record says no playback copy met its gate (NO_PLAYBACK_NOTE): it is listed and never drawn here. */
   noCopy?: boolean;
+  /** Its attempt carries the little-grain note (little-grain-note-one). */
+  littleGrain?: boolean;
 }
 
 /**
@@ -770,6 +780,7 @@ export async function readRestorations(sha256: string): Promise<StoredRestoratio
       variant: v,
       playbackUrl: v.playbackCopy === undefined ? null : await playbackCopyUrl(v.playbackCopy),
       noCopy: v.playbackCopy === undefined && notesNoCopy(attempts.get(v.attemptId)),
+      littleGrain: notesLittleGrain(attempts.get(v.attemptId)),
     }))
   );
   return restorations.sort((a, b) => Date.parse(b.createdAtUTC) - Date.parse(a.createdAtUTC) || (a.id < b.id ? 1 : -1));
@@ -787,14 +798,14 @@ export function restoredSource(sha256: string, version: Pick<StoredRestoration, 
 export async function readVariantShown(
   sha256: string,
   variantId: string
-): Promise<{ orientation: DisplayOrientation; playbackUrl: string | null; noCopy: boolean }> {
+): Promise<{ orientation: DisplayOrientation; playbackUrl: string | null; noCopy: boolean; littleGrain: boolean }> {
   const res = await fetchAnswer(`/api/media/${sha256}/variants/${encodeURIComponent(variantId)}`);
   if (!res.ok) throw new Error(await serverReason(res));
   const body = (await res.json()) as { variant?: { displayOrientation?: unknown; playbackCopy?: unknown }; attempt?: unknown };
   const named = body.variant?.displayOrientation;
   const orientation = named === undefined ? { quarterTurnsClockwise: 0, mirrored: false } : DisplayOrientationSchema.parse(named);
   const copy = body.variant?.playbackCopy;
-  return { orientation, playbackUrl: copy === undefined ? null : await playbackCopyUrl(copy), noCopy: copy === undefined && notesNoCopy(body.attempt) };
+  return { orientation, playbackUrl: copy === undefined ? null : await playbackCopyUrl(copy), noCopy: copy === undefined && notesNoCopy(body.attempt), littleGrain: notesLittleGrain(body.attempt) };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

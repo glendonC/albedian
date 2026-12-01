@@ -145,7 +145,7 @@ describe('the playback copy', () => {
       seen.push({ url, range: new Headers(init?.headers).get('range') });
       return url.endsWith('/playback') ? served(206) : json({ variant: one, graph: {}, attempt: {} });
     });
-    expect(await readVariantShown(sha256, vid(1))).toEqual({ orientation: (one as { displayOrientation?: unknown }).displayOrientation ?? { quarterTurnsClockwise: 0, mirrored: false }, playbackUrl: one.playbackCopy.uri, noCopy: false });
+    expect(await readVariantShown(sha256, vid(1))).toEqual({ orientation: (one as { displayOrientation?: unknown }).displayOrientation ?? { quarterTurnsClockwise: 0, mirrored: false }, playbackUrl: one.playbackCopy.uri, noCopy: false, littleGrain: false });
     expect(seen).toEqual([
       { url: `/api/media/${sha256}/variants/${vid(1)}`, range: null },
       { url: one.playbackCopy.uri, range: 'bytes=0-0' },
