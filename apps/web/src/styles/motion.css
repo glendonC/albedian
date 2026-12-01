@@ -274,6 +274,14 @@
   animation: look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
 }
 
+/* back-craft-leaves-one (MOTION's measure of the first-time path, 1 Dec): Back to Moment takes the craft out as the
+   switch's outgoing craft goes, framing out from the press over the 440 ms travel back, so the photo never comes with
+   the craft dropped in one frame. The reveal marks the flight pills' host is-leaving from the press, at both sizes.
+   Under Reduce Motion the tokens make it the 270 ms dissolve. */
+.reveal-photo:has(.flight-pills-host.is-leaving) .flight-craft {
+  animation: look-mo-frame-out var(--look-mo-dur-frame-out) var(--look-mo-ease-frame-out) both;
+}
+
 /* The laptop list is a card (section two's rule): the panel frames in, then its rows word in top first, 20 ms apart,
    after the words' delay; leaving, the rows word out last first, then the panel frames out, inert from the press. The
    order counts the rows in view (--i, --o; --n of them), so a long list leaves as fast as a card. */
