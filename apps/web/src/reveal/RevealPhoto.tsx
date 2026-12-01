@@ -244,6 +244,9 @@ const realSkyPointsSentence = (residualArcmin: number, photo: PhotoNames = OWN_P
 const NO_DISTANCE_LINE = 'Its catalog row gives no distance, so none is shown.';
 import { realSkyResidualArcmin } from './realSkyGrid.js';
 import { threeFigures, type FlightReadout } from './flightView.js';
+
+/** The camera's own distance in the view's own word (flight-readout-nodistance-one), in the readout's three figures. */
+const yourViewLine = (fromEarthLy: number): string => `Your view is ${threeFigures(readoutDistance(fromEarthLy).value)} ${readoutDistance(fromEarthLy).unit} from Earth.`;
 import { evidenceCounts, firstSentenceOf, revealStatus } from './revealStatus.js';
 import { blockBoxOf, useKeepClear } from './keepClear.js';
 import { OWN_PHOTO, photoNames, type PhotoNames } from './sampleWords.js';
@@ -1890,7 +1893,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           inert={returning && !phone}
           id={phone ? undefined : 'flight-readout'}
           data-testid="flight-readout"
-          aria-label={shownFlight.name}
+          aria-label={freeFlight ? 'Your view' : shownFlight.name}
           style={phone && details && !flightLine ? { visibility: 'hidden' } : undefined}
           data-stacked={flightLine && !sidewaysFit.numbers ? '' : undefined}
         >
@@ -1941,19 +1944,23 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               {/* predicted-star-flight-tag-one (UIUX-predflight-READY.md item 2, ruled 24 Nov; the lead 30 Nov 11:39): a
                   predicted star flies with its card's Predicted tag by its name the whole way, set above the name as the
                   card sets it and at the card's spacing, so it never flies as if it were found in the photo */}
-              {flownTarget?.evidenceClass === 'predicted' && (
+              {flownTarget?.evidenceClass === 'predicted' && !freeFlight && (
                 <div data-testid="flight-predicted-tag" style={{ margin: phone ? '22px 0 0' : '16px 0 0' }}>
                   <EvidenceTag evidenceClass="predicted" />
                 </div>
               )}
-              <h1>{shownFlight.name}</h1>
+              {/* free-flight-no-star-name-one (FIELD's F1; UIUX 04:07): free flight has no target, so no star's name stands
+                  over the camera's own distance: no title and no figures, the view's own line in their place */}
+              {!freeFlight && <h1>{shownFlight.name}</h1>}
               {/* A number under a target's name is that target's or none (flight-readout-nodistance-one, ruled 20:09 on 24
                   Nov): with no distance, the recorded line in the numbers' place and the camera's own distance apart, in
-                  the view's own word; free flight keeps from Earth only (D26 item 6) */}
-              {!freeFlight && shownFlight.toStarLy === null ? (
+                  the view's own word; free flight has no target and no name (D26 item 6; UIUX 04:07 on 1 Dec) */}
+              {freeFlight ? (
+                <p className="flight-readout__view is-free">{yourViewLine(shownFlight.fromEarthLy)}</p>
+              ) : shownFlight.toStarLy === null ? (
                 <>
                   <p className="flight-readout__nodistance">{NO_DISTANCE_LINE}</p>
-                  <p className="flight-readout__view">{`Your view is ${threeFigures(readoutDistance(shownFlight.fromEarthLy).value)} ${readoutDistance(shownFlight.fromEarthLy).unit} from Earth.`}</p>
+                  <p className="flight-readout__view">{yourViewLine(shownFlight.fromEarthLy)}</p>
                 </>
               ) : (
               <div className="flight-readout__stats">

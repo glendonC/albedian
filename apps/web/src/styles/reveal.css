@@ -810,6 +810,21 @@
   line-height: 24px;
 }
 
+/* free-flight-no-star-name-one (FIELD's F1; UIUX's ruling of 04:07 on 1 Dec, the foot of UIUX-pilot-READY.md): in free
+   flight the view's own line stands alone where the name and its numbers stood, at full ink as the block's only fact,
+   with no hairline, since there is no name to part it from; 22 px under what is above it, 16 under the laptop's head
+   line. After the laptop's ink 66 rule for the line, which weighs the same */
+.flight-readout .flight-readout__view.is-free {
+  margin-top: 22px;
+  padding-top: 0;
+  border-top: 0;
+  color: var(--look-ink);
+}
+
+.flight-readout:not(.is-phone) > .flight-readout__head + .flight-readout__view.is-free {
+  margin-top: 16px;
+}
+
 .flight-readout.by-craft:not(.is-phone) {
   left: 0;
   top: 0;

@@ -157,7 +157,8 @@ describe('the laptop readout in the new order (suit-readout-look-one)', () => {
     pick('astronaut-emu');
     show(flying(), { flight, freeFlight: true });
     expect(head()).toEqual(['simulated', 'Extravehicular Mobility Unit']);
-    expect(order()).toEqual(['head', 'star', 'distances']);
+    // (free-flight-no-star-name-one: no star's name in free flight, the view's own line in its place)
+    expect(order()).toEqual(['head', 'view']);
   });
 
   it("keeps a predicted star's own tag by its name, after the head line", () => {

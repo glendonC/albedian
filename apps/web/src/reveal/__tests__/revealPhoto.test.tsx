@@ -980,10 +980,13 @@ describe('RevealPhoto: there, after Go there (fly, approved 2026-11-12)', () => 
     expect(q('.flight-readout__nodistance')).toBeNull();
     expect(q('.flight-readout__view')).toBeNull();
     expect(all(`${READOUT} .flight-readout__stat span`).map((s) => s.textContent)).toEqual(['to Rigel', 'from Earth']);
-    // Free flight has no star ahead (D26 item 6): from Earth only, as before, even from a target with no distance
+    // Free flight has no star ahead (D26 item 6): the camera's distance from Earth only, even from a target with no
+    // distance, and since free-flight-no-star-name-one (UIUX 04:07 on 1 Dec) as the view's own line under no name
     show(session, { flight: omega, freeFlight: true });
     expect(q('.flight-readout__nodistance')).toBeNull();
-    expect(all(`${READOUT} .flight-readout__stat span`).map((s) => s.textContent)).toEqual(['from Earth']);
+    expect(q(`${READOUT} .flight-readout__stats`)).toBeNull();
+    expect(q(`${READOUT} h1`)).toBeNull();
+    expect(q(`${READOUT} .flight-readout__view.is-free`)!.textContent).toMatch(/^Your view is [0-9.,]+ (ly|au|km) from Earth\.$/);
   });
 
   it('on the phone, the same order under its tag row', () => {
@@ -2595,14 +2598,16 @@ describe('a predicted star flies with its Predicted tag by its name (predicted-s
   };
 
   for (const phone of [false, true])
-    it(`stands above the name while it travels there, at rest and in free flight${phone ? ', at phone width' : ''}, beside the Simulated tag`, () => {
+    it(`stands above the name while it travels there and at rest${phone ? ', at phone width' : ''}, beside the Simulated tag; in free flight, with no name, neither stands`, () => {
       show(flying(true, 'phase_b_sky_to_space'), { flight, phone });
       expect(tagByName()).toBe('predicted');
       expect(q('[data-testid="flight-readout"] [data-evidence-class="simulated"]')).not.toBeNull();
       show(flying(true), { flight, phone });
       expect(tagByName()).toBe('predicted');
       show(flying(true), { flight, phone, freeFlight: true });
-      expect(tagByName()).toBe('predicted');
+      // free-flight-no-star-name-one (UIUX 04:07 on 1 Dec): free flight has no target, so no name and no tag by it
+      expect(q('[data-testid="flight-readout"] h1')).toBeNull();
+      expect(q('[data-testid="flight-predicted-tag"]')).toBeNull();
     });
 
   it('is not there for a star matched in the photo', () => {
