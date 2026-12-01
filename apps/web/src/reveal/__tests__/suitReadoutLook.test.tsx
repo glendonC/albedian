@@ -290,3 +290,15 @@ describe('the by-craft look (reveal.css and motion.css)', () => {
     expect(declsOf(motionCss, '.flight-readout__head > :not([data-evidence-class])').animation).toBe(declsOf(motionCss, '.flight-readout > *').animation);
   });
 });
+
+// The craft's words seam (the lead's 04:09 line, on MOTION-suit-readout-held-timing-NOTE.md's flash at the pick): SPATIAL's
+// state says when the craft's name and long line may join the laptop block (only where it will stand); this unit renders
+// them through one seam, true without that unit, as above
+describe("the craft's words seam for the place unit", () => {
+  const source = fs.readFileSync(path.resolve(here, '../RevealPhoto.tsx'), 'utf8');
+  it("gates the head line's craft name and the laptop's long line on one seam, true until the place unit sets it", () => {
+    expect(source).toContain('const readoutCraftWords: boolean = true;');
+    expect(source).toContain('{craft && readoutCraftWords && <span className="flight-readout__craft">{craft.name}</span>}');
+    expect(source).toMatch(/\{tripShown && craft && picked && \(phone \|\| readoutCraftWords\) && \(\s*<PilotTrip /);
+  });
+});

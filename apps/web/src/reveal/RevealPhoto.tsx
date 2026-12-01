@@ -659,6 +659,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const tripShown = !freeFlight && craft !== null && picked !== null && placeFinding(picked).kind === 'at_distance';
   // suit-readout-place-one switches this: the block placed by the craft, under the class by-craft (reveal.css)
   const readoutByCraft: boolean = false;
+  // suit-readout-place-one sets this too (the lead 04:09, on MOTION-suit-readout-held-timing-NOTE.md): on the laptop the
+  // craft's name and long line join the block only where it will stand, never a corner block about to leave
+  const readoutCraftWords: boolean = true;
   // There, only the picked star's mark stays (fly, approved)
   // Deep-sky objects on a verified solve (D23): their OpenNGC rows read once from the shipped table
   const solution = session.observationSolution;
@@ -1905,7 +1908,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             // hangar writes it, Fly on your own included; Your view keeps the tag alone (UIUX-suit-readout-READY.md item 4)
             <div className="flight-readout__head">
               <EvidenceTag evidenceClass="simulated" />
-              {craft && <span className="flight-readout__craft">{craft.name}</span>}
+              {craft && readoutCraftWords && <span className="flight-readout__craft">{craft.name}</span>}
             </div>
           )}
           {flightLine && details && (
@@ -1983,7 +1986,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               )}
               {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
               {!steered && !phone && <CameraFlightSpeedLine toStarLy={shownFlight.toStarLy} />}
-              {tripShown && craft && picked && (
+              {tripShown && craft && picked && (phone || readoutCraftWords) && (
                 <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} named={phone} />
               )}
             </>
