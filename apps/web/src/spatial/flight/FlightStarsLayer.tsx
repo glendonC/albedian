@@ -562,11 +562,13 @@ export const FlightStarsLayer: React.FC<{
   const settle = useRef(0);
   // cone-keep-place-one (SPATIAL's walk, break four): where the flight stood, and the speed it was set to, when the photo's
   // view opened; closing the view flies on from there, not from the hand-over place a light year out
-  const coneLeft = useRef<{ positionPc: Vec3; rows: WcsCameraRows; setPcPerS: number } | null>(null);
+  const coneLeft = useRef<{ positionPc: Vec3; rows: WcsCameraRows; setPcPerS: number; starPx: [number, number] | null } | null>(null);
+  // cone-close-star-one: where the star flown to was last drawn on the window, for the flight back from the photo's view
+  const lastSeenPx = useRef<[number, number] | null>(null);
   useEffect(() => {
     if (!flying || !cameraRef.current) {
       const was = steerNow.current;
-      coneLeft.current = coneRef.current && was ? { positionPc: was.positionPc, rows: was.rows, setPcPerS: setSpeed.current } : null;
+      coneLeft.current = coneRef.current && was ? { positionPc: was.positionPc, rows: was.rows, setPcPerS: setSpeed.current, starPx: lastSeenPx.current } : null;
       setSteer(null);
       return undefined;
     }
@@ -625,7 +627,13 @@ export const FlightStarsLayer: React.FC<{
     const full: [number, number] = [nowShiftRef.current[0], nowShiftRef.current[1]];
     const photo = photoCameraRef.current;
     const atStart = pacedStar.current && photo ? screenThrough(photo, start.positionPc, start.rows, pacedStar.current.positionPc) : null;
-    hold.current = { active: atStart !== null, errorPx: atStart ? handoverShiftError(full, restPx, atStart) : [0, 0], shiftPx: full };
+    // cone-close-star-one (SPATIAL's timed walk of main f37fed8ba; the lead 1 Dec 00:42): back from the photo's view the
+    // star last stood where the flight drew it, not where the arrival put it, so the hair the turn fades out runs from
+    // there; the arrival's hair put it as far off as the flight had turned (236 px on a phone after an orbit at the floor)
+    // and slid it back over the turn
+    const fromSeen = resume?.starPx ?? null;
+    const errorPx: [number, number] = !atStart ? [0, 0] : fromSeen ? [fromSeen[0] - restPx[0], fromSeen[1] - restPx[1]] : handoverShiftError(full, restPx, atStart);
+    hold.current = { active: atStart !== null, errorPx, shiftPx: full };
     taken.current = false;
     atFloor.current = placedAtStart;
     floorWeight.current = 0;
@@ -1149,6 +1157,7 @@ export const FlightStarsLayer: React.FC<{
       // Where the star flown to stands in the drawn view, for a take and a test to read
       const held = pacedStar.current;
       const seen = held ? screenThrough(cam, s.positionPc, drawn, held.positionPc) : null;
+      lastSeenPx.current = seen ? [seen[0], seen[1]] : null;
       if (seen) layerEl.current?.setAttribute('data-star-px', `${seen[0].toFixed(2)},${seen[1].toFixed(2)}`);
       else layerEl.current?.removeAttribute('data-star-px');
       // craft-star-clear-steer-one: on the phone, while the star flown to is held at its resting point (flying on its own,
