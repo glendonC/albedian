@@ -17,6 +17,7 @@ import {
   DisplayOrientationSchema,
   MediaVariantSchema,
   NOTES,
+  StandingRefusalSchema,
   VariantPlaybackCopySchema,
   type MediaVariant,
   type PersonAlignment,
@@ -605,11 +606,67 @@ export async function readRefusal(
   const res = await fetchAnswer(`/api/media/${sha256}/variants`);
   if (!res.ok) throw new Error(await serverReason(res));
   const body = (await res.json()) as { attempts?: Array<Record<string, unknown>> };
-  const attempt = body.attempts?.find((entry) => entry.id === attemptId);
+  return refusalOf(body.attempts?.find((entry) => entry.id === attemptId));
+}
+
+/**
+ * An upload's variants listing (`GET /api/media/{sha256}/variants`), asked once by the readers that ask in the same task
+ * (refused-on-visit-one): as a photo opens, the effects of one render, the app's read of its stored restorations, the
+ * phone's and the restore's read of a refusal that stands, share one request. A read asked in a later task asks again,
+ * so a listing is never older than the asking and a request that never answers holds up no later read. The body is
+ * read and shared as parsed, and no reader changes it.
+ */
+type Listing = { ok: true; body: unknown } | { ok: false; reason: string };
+const listingsOnTheirWay = new Map<string, Promise<Listing>>();
+function readListing(sha256: string): Promise<Listing> {
+  const asked = listingsOnTheirWay.get(sha256);
+  if (asked !== undefined) return asked;
+  const reading = (async (): Promise<Listing> => {
+    const res = await fetchAnswer(`/api/media/${sha256}/variants`);
+    if (!res.ok) return { ok: false, reason: await serverReason(res) };
+    return { ok: true, body: await res.json() };
+  })();
+  listingsOnTheirWay.set(sha256, reading);
+  const shared = () => {
+    if (listingsOnTheirWay.get(sha256) === reading) listingsOnTheirWay.delete(sha256);
+  };
+  setTimeout(shared, 0);
+  reading.then(shared, shared);
+  return reading;
+}
+
+/** A listed attempt's rejection reason and its gate's count of points it did not match; null with no reason. */
+function refusalOf(attempt: Record<string, unknown> | undefined): { rejection: string; unconfirmedPointCount: number | null } | null {
   if (!attempt || typeof attempt.rejection !== 'string') return null;
   const gate = attempt.gate as { unconfirmedPointCount?: unknown } | undefined;
   const count = gate && Number.isInteger(gate.unconfirmedPointCount) ? (gate.unconfirmedPointCount as number) : null;
   return { rejection: attempt.rejection, unconfirmedPointCount: count };
+}
+
+/**
+ * The refusal that stands for an upload (refused-on-visit-one, the lead's ruling (a) at 08:45 on 1 Dec): the variants
+ * route names it (`standingRefusal`, the contract's StandingRefusal) when the upload's newest restoration of what
+ * Restore asks for was refused by the restore at its current revision, so Restore would only make it again. With it,
+ * that attempt's reason and count, and the job that ended in it, read once, whose rows the refusal shows as at the job's
+ * end. Null when none stands, when the key is not the contract's, when the attempt it names is not listed with a reason,
+ * when that job cannot be read or is not that refusal, and on any refusal of either route: a visit then offers Restore.
+ */
+export async function readStandingRefusal(
+  sha256: string
+): Promise<{ job: UploadJob; rejection: string; unconfirmedPointCount: number | null } | null> {
+  const listing = await readListing(sha256).catch(() => null);
+  if (listing === null || !listing.ok) return null;
+  const body = listing.body as { attempts?: Array<Record<string, unknown>>; standingRefusal?: unknown } | null;
+  const standing = StandingRefusalSchema.safeParse(body?.standingRefusal);
+  if (!standing.success) return null;
+  const attempt = body?.attempts?.find((entry) => entry.id === standing.data.attemptId);
+  const refusal = refusalOf(attempt);
+  if (refusal === null || typeof attempt?.jobId !== 'string') return null;
+  const answer = await fetchAnswer(`/api/ingest/jobs/${encodeURIComponent(attempt.jobId)}`);
+  if (!answer.ok) return null;
+  const job = UploadJobSchema.safeParse(await answer.json().catch(() => undefined));
+  if (!job.success || job.data.kind !== 'restoration' || job.data.state !== 'rejected' || job.data.attemptId !== standing.data.attemptId) return null;
+  return { job: job.data, ...refusal };
 }
 
 /**
@@ -683,9 +740,9 @@ export interface StoredRestoration {
  * clip's playback copy is asked for as `playbackCopyUrl` says, all at once.
  */
 export async function readRestorations(sha256: string): Promise<StoredRestoration[]> {
-  const res = await fetchAnswer(`/api/media/${sha256}/variants`);
-  if (!res.ok) throw new Error(await serverReason(res));
-  const body = (await res.json()) as { variants?: unknown[]; attempts?: unknown[] };
+  const listing = await readListing(sha256);
+  if (!listing.ok) throw new Error(listing.reason);
+  const body = listing.body as { variants?: unknown[]; attempts?: unknown[] };
   const attempts = new Map((body.attempts ?? []).flatMap((a) => (typeof (a as { id?: unknown })?.id === 'string' ? [[(a as { id: string }).id, a] as const] : [])));
   const listed = (body.variants ?? []).flatMap((raw) => {
     const parsed = MediaVariantSchema.safeParse(raw);

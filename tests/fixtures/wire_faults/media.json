@@ -11,7 +11,8 @@
     "/valid/ProcessingAttempt/9": {"schema": "ProcessingAttempt", "pointer": "/valid/ProcessingAttempt/9"},
     "/valid/ExportManifest/1": {"schema": "ExportManifest", "pointer": "/valid/ExportManifest/1"},
     "/valid/ExportManifest/2": {"schema": "ExportManifest", "pointer": "/valid/ExportManifest/2"},
-    "/valid/ExportArtifact/0": {"schema": "ExportArtifact", "pointer": "/valid/ExportArtifact/0"}
+    "/valid/ExportArtifact/0": {"schema": "ExportArtifact", "pointer": "/valid/ExportArtifact/0"},
+    "/valid/StandingRefusal/0": {"schema": "StandingRefusal", "pointer": "/valid/StandingRefusal/0"}
   },
   "faults": [
     {"sample": "/valid/RestorationMeasurements/3", "pointer": "", "fault": "unknown key", "python": "refused"},
@@ -776,6 +777,12 @@
     {"sample": "/valid/ExportArtifact/0", "pointer": "/exportedAtUTC", "fault": "outside the basic plane", "raw": "\"2032-02-29T19:25:00Z\\ud83d\\ude00\"", "python": "refused"},
     {"sample": "/valid/ExportArtifact/0", "pointer": "/exportedAtUTC", "fault": "a control character", "raw": "\"2032-02-29T19:25:00Z\\u0007\"", "python": "refused"},
     {"sample": "/valid/ExportArtifact/0", "pointer": "/exportedAtUTC", "fault": "year 0", "python": "refused"},
-    {"sample": "/valid/ExportArtifact/0", "pointer": "/exportedAtUTC", "fault": "day 30 of February", "python": "refused"}
+    {"sample": "/valid/ExportArtifact/0", "pointer": "/exportedAtUTC", "fault": "day 30 of February", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "", "fault": "unknown key", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "/attemptId", "fault": "rename", "to": "attempt_id", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "/attemptId", "fault": "over long", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "/attemptId", "fault": "a lone surrogate", "raw": "\"att_dcbfd66990763e9d\\ud800\"", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "/attemptId", "fault": "outside the basic plane", "raw": "\"att_dcbfd66990763e9d\\ud83d\\ude00\"", "python": "refused"},
+    {"sample": "/valid/StandingRefusal/0", "pointer": "/attemptId", "fault": "a control character", "raw": "\"att_dcbfd66990763e9d\\u0007\"", "python": "refused"}
   ]
 }

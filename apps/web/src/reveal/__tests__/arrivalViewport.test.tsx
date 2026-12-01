@@ -844,7 +844,8 @@ describe('the viewport shows the approved star card over the photo, above phone 
       expect(restore.textContent).toBe('Restore');
       act(() => restore.click());
       await act(async () => await new Promise((r) => setTimeout(r, 30)));
-      expect(calls[0]).toBe(`POST /api/media/${base.sourceAsset!.sha256}/restore`);
+      // The photo's own read of its listing comes as it opens (refused-on-visit-one); the first thing sent is the restore
+      expect(calls.filter((call) => call.startsWith('POST'))[0]).toBe(`POST /api/media/${base.sourceAsset!.sha256}/restore`);
       expect(q('[data-testid="restore-steps"]')).not.toBeNull();
       expect(q('.restore-why button')!.textContent).toBe('Cancel');
     } finally {

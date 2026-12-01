@@ -1228,6 +1228,16 @@ class ExportArtifact(_Record):
     exported_at_utc: UtcInstant = Field(alias="exportedAtUTC")
 
 
+class StandingRefusal(_Record):
+    """The refusal that stands (refused-on-visit-one, the lead's ruling (a) at 08:45 on 1 Dec): the one key the variants
+    route adds beside the variants and attempts it lists, `standingRefusal`. It names the attempt of the upload's newest
+    restoration of the plain request (what Restore asks for) when that job was refused by the restore's producer at its
+    current revision, so a later visit shows that refusal and offers no Restore that would only make it again. Absent
+    otherwise: a refusal of an older revision runs anew on Restore, as the server runs every refused job."""
+
+    attempt_id: AttemptId
+
+
 MODELS = {
     "RestoreRequest": RestoreRequest,
     "GraphParameter": GraphParameter,
@@ -1241,6 +1251,7 @@ MODELS = {
     "MediaVariant": MediaVariant,
     "ExportManifest": ExportManifest,
     "ExportArtifact": ExportArtifact,
+    "StandingRefusal": StandingRefusal,
 }
 
 
@@ -1598,6 +1609,8 @@ def build_media_samples() -> dict[str, Any]:
         "MediaVariant": variants,
         "ExportManifest": manifests,
         "ExportArtifact": exports,
+        # refused-on-visit-one: the refused attempt of the samples, and the refused clip's
+        "StandingRefusal": [{"attemptId": a["id"]} for a in attempts if a["status"] == "rejected"][:2],
     }
     return {
         "patterns": MEDIA_PATTERNS,
@@ -2112,6 +2125,13 @@ def _invalid_samples(valid: dict[str, list[dict[str, Any]]]) -> list[dict[str, A
     bad("ExportManifest", {**display_manifest, "title": "Night over the sea"}, "a title in the manifest")
 
     bad("ExportArtifact", {**export, "sessionId": "session_01"}, "a removed field: the session id")
+    standing = valid["StandingRefusal"][0]
+    bad("StandingRefusal", {}, "no attempt named")
+    bad("StandingRefusal", edit(standing, ["attemptId"], still_variant["id"]), "a variant's id where the attempt's goes")
+    bad("StandingRefusal", edit(standing, ["attemptId"], standing["attemptId"][:-1]), "an attempt id one character short")
+    bad("StandingRefusal", edit(standing, ["attemptId"], 7), "an attempt id that is a number")
+    bad("StandingRefusal", {**standing, "rejection": "unconfirmed_points"}, "the reason beside it, which its attempt holds")
+    bad("StandingRefusal", {**standing, "jobId": rejected["jobId"]}, "its job beside it, which its attempt names")
     bad("ExportArtifact", {**export, "epistemicSummary": {"strictFidelityEnforced": True}}, "a removed field: the epistemic summary")
     bad("ExportArtifact", {**export, "outputUri": "file:///srv/albedian/export.png"}, "a removed field: the output uri")
     bad("ExportArtifact", edit(export, ["variantSha256"], "a8f5c2d9104e8b77"), "a short hash")

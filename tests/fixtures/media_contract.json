@@ -1452,7 +1452,7 @@
       "__proto__"
     ],
     "value": "/Users/me/Pictures/IMG_0001.MOV",
-    "records": 3683
+    "records": 3693
   },
   "valid": {
     "RestoreRequest": [
@@ -6607,6 +6607,14 @@
         "variantId": "var_9fe713304b9d00ed",
         "variantSha256": "8f57eaf7e968f84a792b337a7fee315678b97d64018c2a94470f0743d656e9b9",
         "exportedAtUTC": "0001-01-01T00:00:00Z"
+      }
+    ],
+    "StandingRefusal": [
+      {
+        "attemptId": "att_dcbfd66990763e9d"
+      },
+      {
+        "attemptId": "att_c03b625bb4a29c3e"
       }
     ]
   },
@@ -26978,6 +26986,54 @@
         "sessionId": "session_01"
       },
       "reason": "a removed field: the session id",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {},
+      "reason": "no attempt named",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {
+        "attemptId": "var_9fe713304b9d00ed"
+      },
+      "reason": "a variant's id where the attempt's goes",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {
+        "attemptId": "att_dcbfd66990763e9"
+      },
+      "reason": "an attempt id one character short",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {
+        "attemptId": 7
+      },
+      "reason": "an attempt id that is a number",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {
+        "attemptId": "att_dcbfd66990763e9d",
+        "rejection": "unconfirmed_points"
+      },
+      "reason": "the reason beside it, which its attempt holds",
+      "message": null
+    },
+    {
+      "schema": "StandingRefusal",
+      "sample": {
+        "attemptId": "att_dcbfd66990763e9d",
+        "jobId": "job_dcbfd66990763e9d4a95071a120433d3"
+      },
+      "reason": "its job beside it, which its attempt names",
       "message": null
     },
     {

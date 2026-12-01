@@ -1393,3 +1393,17 @@ export const ExportArtifactSchema = z
   })
   .strict();
 export type ExportArtifact = z.infer<typeof ExportArtifactSchema>;
+
+/**
+ * The refusal that stands (refused-on-visit-one, the lead's ruling (a) at 08:45 on 1 Dec): the one key the variants
+ * route adds beside the variants and attempts it lists, `standingRefusal`. It names the attempt of the upload's newest
+ * restoration of the plain request (what Restore asks for) when that job was refused by the restore's producer at its
+ * current revision, so a later visit shows that refusal and offers no Restore that would only make it again. Absent
+ * otherwise: a refusal of an older revision runs anew on Restore, as the server runs every refused job.
+ */
+export const StandingRefusalSchema = z
+  .object({
+    attemptId: mediaId('attempt'),
+  })
+  .strict();
+export type StandingRefusal = z.infer<typeof StandingRefusalSchema>;

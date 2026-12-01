@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAILURE_SENTENCES, INTERRUPTED_SENTENCE, type UploadJob } from '@albedian/contracts';
 import { CLIP_UNCHANGED, UNCHANGED, preRestorationRefusalsOf, refusalSentence, restorationOf, useRestoration, type Restoration } from '../restoration.js';
 import { NOTES } from '@albedian/contracts';
+import { readRestorations, readStandingRefusal } from '../../services/apiClient.js';
 
 // What the restoration shows, from its job's own record (UIUX-restoration-READY.md, D10): the job's steps while it
 // works, the compare once it succeeded, and why it stopped; canceled and interrupted as D2 says (INTERIM).
@@ -185,7 +186,8 @@ describe('useRestoration', () => {
   });
 
   it("stops with the server's own sentence when the start is refused", async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ detail: 'Restoring a clip is not built yet.' }, 501));
+    // A new answer each time: the visit's read of the listing takes one first (refused-on-visit-one)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ detail: 'Restoring a clip is not built yet.' }, 501));
     act(() => root.render(createElement(Probe, { sha: sha256 })));
     act(() => latest.start());
     await until(() => phase() === 'stopped');
@@ -247,7 +249,8 @@ describe('useRestoration', () => {
     });
     act(() => root.render(createElement(WatchProbe, { sha: sha256 })));
     act(() => latest.start());
-    await until(() => calls.includes(`/api/media/${sha256}/variants`));
+    // The visit's own read of the listing comes first (refused-on-visit-one); the job's end reads it again
+    await until(() => calls.filter((call) => call === `/api/media/${sha256}/variants`).length === 2);
     expect(phase()).toBe('working');
     expect(seenStoppedSentences).toEqual([]);
     act(() => releaseVariants());
@@ -395,6 +398,166 @@ describe('useRestoration', () => {
     // Nothing comes back: an absence has no state to wait on, so the old job's next reads are given time; a slower
     // machine only shortens what this sees, so it cannot fail for load
     await act(async () => await new Promise((r) => setTimeout(r, 20)));
+    expect(phase()).toBe('idle');
+  });
+});
+
+describe('useRestoration on a later visit: the refusal that stands (refused-on-visit-one, the lead ruled (a) at 08:45 on 1 Dec)', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let latest: ReturnType<typeof useRestoration>;
+  const Probe = ({ sha, mediaKind }: { sha: string | null; mediaKind?: 'image' | 'video' }) => {
+    latest = useRestoration(sha, { pollMs: 0, mediaKind });
+    return null;
+  };
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  });
+  const phase = (): Restoration['phase'] => latest.restoration.phase;
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await act(async () => await new Promise((r) => setTimeout(r, 10)));
+  };
+  const until = async (check: () => boolean) => {
+    for (let waited = 0; !check(); waited += 10) {
+      if (waited >= 2000) throw new Error(`the restoration stood at ${phase()}`);
+      await act(async () => await new Promise((r) => setTimeout(r, 10)));
+    }
+  };
+  const refusedJob = restoration('rejected');
+  const attempt = { id: refusedJob.attemptId, jobId: refusedJob.id, status: 'rejected', rejection: 'unconfirmed_points', gate: { unconfirmedPointCount: 3, passed: false } };
+  /** The variants route and the job route as the server answers them, with what each call asked; POST /restore is never wanted. */
+  const serve = (listing: Record<string, unknown>, job: unknown = refusedJob, jobStatus = 200) => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url.endsWith('/variants')) return json(listing);
+      if (url.includes('/api/ingest/jobs/')) return json(job, jobStatus);
+      return json({ detail: 'not served in this test' }, 500);
+    });
+    return calls;
+  };
+  const standing = { variants: [], attempts: [attempt], standingRefusal: { attemptId: attempt.id } };
+
+  it("shows the stored refusal at once in the job's-end words, the photo unchanged, with its job's rows and no Try again, and starts nothing", async () => {
+    const calls = serve(standing);
+    act(() => root.render(createElement(Probe, { sha: sha256 })));
+    await until(() => phase() === 'stopped');
+    expect(latest.restoration).toEqual({
+      phase: 'stopped',
+      job: refusedJob,
+      sentence: 'The restoration did not match your photo at 3 points of light, so it was not kept.',
+      subline: 'Your photo is unchanged.',
+      canTryAgain: false,
+    });
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([]);
+    expect(calls).toEqual([`GET /api/media/${sha256}/variants`, `GET /api/ingest/jobs/${refusedJob.id}`]);
+  });
+
+  it('names a clip as a clip', async () => {
+    serve(standing);
+    act(() => root.render(createElement(Probe, { sha: sha256, mediaKind: 'video' })));
+    await until(() => phase() === 'stopped');
+    expect(latest.restoration).toMatchObject({
+      sentence: 'The restoration did not match your clip at 3 points of light, so it was not kept.',
+      subline: 'Your clip is unchanged.',
+      canTryAgain: false,
+    });
+  });
+
+  it('stays idle, Restore offered as today, where no refusal stands or what it names cannot be read whole', async () => {
+    const cases: Array<[string, Record<string, unknown>, unknown, number]> = [
+      ['no refusal stands (an older revision, a newer ready one, none at all)', { variants: [], attempts: [attempt] }, refusedJob, 200],
+      ['the key names an attempt not listed', { variants: [], attempts: [], standingRefusal: { attemptId: attempt.id } }, refusedJob, 200],
+      ['the key is not the contract', { variants: [], attempts: [attempt], standingRefusal: { attemptId: 'var_7e6f5a4b3c2d1e0f' } }, refusedJob, 200],
+      ['the key carries more than the contract', { ...standing, standingRefusal: { attemptId: attempt.id, rejection: 'unconfirmed_points' } }, refusedJob, 200],
+      ['the attempt says no reason', { ...standing, attempts: [{ ...attempt, rejection: undefined }] }, refusedJob, 200],
+      ['its job cannot be read', standing, { detail: 'no job' }, 404],
+      ['its job is not that refusal', standing, { ...refusedJob, attemptId: 'att_0000000000000001' }, 200],
+      ['its job did not end refused', standing, succeeded, 200],
+    ];
+    for (const [why, listing, job, status] of cases) {
+      serve(listing, job, status);
+      act(() => root.render(createElement(Probe, { sha: sha256 })));
+      await settle();
+      expect(phase(), why).toBe('idle');
+      act(() => root.render(createElement(Probe, { sha: null })));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("asks the listing once for the readers of one task, again in a later task, and a request that never answers holds up no later read", async () => {
+    const asked: string[] = [];
+    let hang = true;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      asked.push(String(input));
+      if (hang) return new Promise<Response>(() => {});
+      return json({ variants: [], attempts: [] });
+    });
+    const sha = '9'.repeat(64);
+    void readRestorations(sha).catch(() => {});
+    void readStandingRefusal(sha);
+    expect(asked).toEqual([`/api/media/${sha}/variants`]);
+    await act(async () => await new Promise((r) => setTimeout(r, 5)));
+    hang = false;
+    expect(await readRestorations(sha)).toEqual([]);
+    expect(await readStandingRefusal(sha)).toBeNull();
+    expect(asked).toEqual([`/api/media/${sha}/variants`, `/api/media/${sha}/variants`, `/api/media/${sha}/variants`]);
+  });
+
+  it('never covers what was asked meanwhile, nor shows an earlier photo\'s refusal on the next one', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // The fixture's refused and running jobs share one id: the refusal here is an earlier job's, with its own
+    const earlier = { ...refusedJob, id: refusedJob.id.replace(/.$/, (c) => (c === '0' ? '1' : '0')) };
+    const earlierStanding = { ...standing, attempts: [{ ...attempt, jobId: earlier.id }] };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/variants')) {
+        await held;
+        return json(earlierStanding);
+      }
+      if (url.endsWith('/restore')) return json(running, 202);
+      if (url.endsWith(earlier.id)) return json(earlier);
+      // The restoration asked for stays at work: its follow is never answered, so nothing but the visit could move it
+      return new Promise<Response>(() => {});
+    });
+    act(() => root.render(createElement(Probe, { sha: sha256 })));
+    act(() => latest.start());
+    await until(() => phase() === 'working');
+    release();
+    await settle();
+    expect(phase()).toBe('working');
+    act(() => root.unmount());
+
+    let releaseNext!: () => void;
+    const heldNext = new Promise<void>((resolve) => {
+      releaseNext = resolve;
+    });
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith(`/api/media/${sha256}/variants`)) {
+        await heldNext;
+        return json(standing);
+      }
+      if (url.endsWith('/variants')) return json({ variants: [], attempts: [] });
+      return json(refusedJob);
+    });
+    root = createRoot(container);
+    act(() => root.render(createElement(Probe, { sha: sha256 })));
+    act(() => root.render(createElement(Probe, { sha: 'f'.repeat(64) })));
+    releaseNext();
+    await settle();
     expect(phase()).toBe('idle');
   });
 });

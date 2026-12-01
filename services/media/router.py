@@ -35,11 +35,12 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import ValidationError  # noqa: E402
 
 from services.contracts import media as media_contract  # noqa: E402
-from services.ingest.job_store import JobStore  # noqa: E402
+from services.ingest.job_store import JobStore, instant, record_subject  # noqa: E402
 from services.ingest.router import get_ingest_store  # noqa: E402
 from services.ingest.runner import NoUpload, runner_for  # noqa: E402
 from services.ingest.store import IngestStore  # noqa: E402
 from services.contracts.jobs import PLAYBACK_NOT_COPYABLE  # noqa: E402
+from services.media import jobs as media_jobs  # noqa: E402
 from services.media import playback_jobs, png16, variants  # noqa: E402
 
 SHA256_PATTERN = media_contract.MEDIA_PATTERNS["sha256"]
@@ -192,7 +193,32 @@ def list_variants(
     folder = _entered(store, sha256, "attempts")
     attempts = [] if folder is None else _listed(
         ((path.stem, path) for path in sorted(folder.glob("att_*.json"))), "finishedAtUTC")
-    return {"variants": stored, "attempts": attempts}
+    answer: dict[str, Any] = {"variants": stored, "attempts": attempts}
+    standing = _standing_refusal(store, sha256, attempts)
+    if standing is not None:
+        answer["standingRefusal"] = standing
+    return answer
+
+
+# What Restore sends (apiClient.ts startRestoration), so its refusal is the one Restore would make again
+PLAIN_RESTORATION = {"kind": "restoration"}
+
+
+def _standing_refusal(store: IngestStore, sha256: str, attempts: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """refused-on-visit-one (the lead's ruling (a) at 08:45 on 1 Dec): the contract's StandingRefusal naming the attempt
+    of the upload's newest restoration of the plain request, by the runner's own order, when that job ended rejected,
+    the restore's producer made it at its current revision (the runner's rule for a current answer) and its attempt is
+    listed refused; None otherwise, so Restore runs as today. A newer job of any other ending, or one still at work,
+    leaves no refusal standing."""
+    subject = media_jobs.RESTORATION_KIND.subject(sha256, PLAIN_RESTORATION)
+    plain = [r for r in JobStore(store).jobs_of(sha256) if r.get("kind") == "restoration" and record_subject(r) == subject]
+    newest = max(plain, key=lambda r: (instant(r["createdAtUTC"]), len(r["id"]), r["id"]), default=None)
+    if newest is None or newest.get("state") != "rejected" or not media_jobs.RESTORATION_KIND.producer.made(newest):
+        return None
+    attempt_id = newest.get("attemptId")
+    if not any(a.get("id") == attempt_id and a.get("status") == "rejected" for a in attempts):
+        return None
+    return media_contract.StandingRefusal.model_validate({"attemptId": attempt_id}).model_dump(by_alias=True)
 
 
 @router.get("/api/media/{sha256}/variants/{variant_id}")

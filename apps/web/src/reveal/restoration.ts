@@ -6,6 +6,7 @@ import {
   failureReason,
   followJob,
   readRefusal,
+  readStandingRefusal,
   readVariantShown,
   startRestoration,
   variantFileUrl,
@@ -115,10 +116,26 @@ export function useRestoration(
   const mediaKind = options.mediaKind;
   // How the photo itself is turned: the variant's own record says how it is, and this stands in when it cannot be read
   const fallback = options.orientation ?? UNTURNED;
+  const kindNow = useRef(mediaKind);
+  kindNow.current = mediaKind;
 
   useEffect(() => {
     setRestoration({ phase: 'idle' });
+    // refused-on-visit-one (the lead's ruling (a) at 08:45 on 1 Dec): a refusal that stands is shown at once as at its
+    // job's end, its words, the upload unchanged and no Try again, so no Restore runs two minutes to make it again; only
+    // while nothing was asked meanwhile, and never on another photo
+    let live = sha256 !== null;
+    if (sha256 !== null) {
+      readStandingRefusal(sha256)
+        .then((standing) => {
+          if (!live || standing === null) return;
+          const sentence = refusalSentence(standing.rejection, standing.unconfirmedPointCount, kindNow.current);
+          setRestoration((now) => (now.phase === 'idle' ? refused(standing.job, sentence, kindNow.current) : now));
+        })
+        .catch(() => {});
+    }
     return () => {
+      live = false;
       following.current?.abort();
       following.current = null;
     };

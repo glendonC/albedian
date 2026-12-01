@@ -46,6 +46,7 @@ import {
   RestorationMeasurementsSchema,
   RestoreRequestSchema,
   STEP_PARAMETERS,
+  StandingRefusalSchema,
   TEMPLATE_SLOTS,
   VARIANT_KINDS,
   formatWireNumber,
@@ -80,6 +81,7 @@ const SCHEMAS = {
   MediaVariant: MediaVariantSchema,
   ExportManifest: ExportManifestSchema,
   ExportArtifact: ExportArtifactSchema,
+  StandingRefusal: StandingRefusalSchema,
 } as const;
 type SchemaName = keyof typeof SCHEMAS;
 type Rec = Record<string, unknown>;
