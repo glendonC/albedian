@@ -192,7 +192,9 @@ def test_the_moon_needs_the_capture_time(client: TestClient, store: IngestStore)
     "question, selected, reason, sentence",
     [
         ("how far is Vega?", None, "not_found_in_this_sky", "No finding in this photo is named Vega."),
-        ("how far is it?", None, "not_in_the_data", "This photo's data holds no value for that."),
+        # Nothing selected and nothing named: the app's decided sentence, as its own parser says it (answers-true-two)
+        ("how far is it?", None, "not_in_the_data",
+         "Nothing is selected or pointed at. Select a star or planet first, or say its name."),
         ("what constellation is that in", "finding-obs-12", "not_in_the_data", "This photo's data holds no value for that."),
         ("what is a light year?", None, "outside_the_data", "Nothing in this photo's data answers that."),
         ("is that a plane", "finding-star-rigel", "outside_the_data", "Nothing in this photo's data answers that."),

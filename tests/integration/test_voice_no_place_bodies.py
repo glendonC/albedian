@@ -78,9 +78,11 @@ def test_a_star_this_sky_lacks_keeps_its_sentence_whatever_the_place() -> None:
             "not_found_in_this_sky", f"No finding in this photo is named {name}."), answer
 
 
-def test_a_file_with_a_place_keeps_the_not_found_sentence() -> None:
+def test_a_file_with_a_place_places_the_body_from_the_ephemeris() -> None:
+    # answers-true-two: on a file with its time and place, a body the predicted sky did not place was below the horizon,
+    # and the answer says where, as the screen's own sentence places the Sun (UIUX-answers-true-two-READY.md item 2)
     answer = answers.answer_question("where is the moon?", SOLUTIONS["plate_calibrated"], None)
-    assert (answer["reason"], answer["sentence"]) == ("not_found_in_this_sky", "No finding in this photo is named Moon.")
+    assert answer["status"] == "answered" and answer["sentence"].endswith("degrees below the horizon."), answer
 
 
 def test_a_body_with_a_finding_in_the_file_is_answered_by_it() -> None:

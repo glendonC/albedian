@@ -94,8 +94,10 @@ describe('@albedian/observation voice parser: a body with no place to predict it
   });
 
   it('keeps the not found sentence in a file with a place', () => {
-    expect(parse('where is Saturn', clip).error).toBe("Saturn was not found in this clip's sky.");
-    expect(parse('where is the moon', clip).refusal?.kind).toBe('not_in_this_sky');
+    // Where it was, or how far, is the answer route's question there (answers-true-two, LEAD ANSWER 13:17 on 1 Dec)
+    expect(parse('show me Saturn', clip).error).toBe("Saturn was not found in this clip's sky.");
+    expect(parse('fly to the moon', clip).refusal?.kind).toBe('not_in_this_sky');
+    expect(parse('where is the moon', clip).action?.type).toBe('question.ask');
   });
 
   it('answers a body that has a finding in the file by that finding', () => {
@@ -303,7 +305,7 @@ describe('@albedian/observation voice parser: the Moon\'s phase goes to the answ
   it('keeps a question about the Moon that does not ask its phase as before', () => {
     expect(parse('where is the moon', withoutPrediction(photo, NO_PLACE)).refusal?.kind).toBe('no_place_to_predict');
     expect(parse('is the moon up?', unresolved(photo)).refusal).toEqual({ kind: 'sky_not_worked_out' });
-    expect(parse('how far is the moon', clip).refusal?.kind).toBe('not_in_this_sky');
+    expect(parse('how bright is the moon', clip).refusal?.kind).toBe('not_in_this_sky');
   });
 
   it('reads the phase phrases as whole words, as the route does', () => {

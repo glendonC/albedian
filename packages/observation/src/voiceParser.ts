@@ -334,6 +334,31 @@ const MOON_PHASE_PATTERN = new RegExp(
   `\\b(?:${[...MOON_PHASE_PHRASES].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\b`
 );
 
+/**
+ * The words that ask where a thing was or how high, or how far it is, as the answer route reads them (QUESTION_PHRASES
+ * sky_position less COORDINATE_PHRASES, and distance, in services/voice/answers.py;
+ * tests/integration/test_voice_answers_true_two.py keeps the two equal). Asked of a Sun, a Moon or a planet the
+ * predicted sky places but did not place here (it was below the horizon), on a file with its capture time and place,
+ * the route answers from the ephemeris where the screen's own sentence places the Sun (answers-true-two, LEAD ANSWER
+ * 13:17 on 1 Dec), so the question goes to the route; a command keeps the refusal. The route's COORDINATE_PHRASES
+ * (azimuth, coordinates, right ascension, declination) are not here: no sentence says them of a body the solve did not
+ * place, so a question that asks one stays a word no list accounts for and keeps the refusal (AUDIT's verdict
+ * answers-true-two, LEAD ANSWER 15:00 on 1 Dec).
+ */
+export const BODY_PLACE_PHRASES: ReadonlyArray<string> = [
+  'where is', 'how high', 'altitude', 'where in the sky', 'how far', 'distance', 'light years', 'parsecs', 'how distant',
+];
+const BODY_PLACE_PATTERN = new RegExp(
+  `\\b(?:${[...BODY_PLACE_PHRASES].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\b`
+);
+
+/** Whether the solve holds the capture time in UTC and the place the answer route's ephemeris needs. */
+function holdsTimeAndPlace(session: ObservationSession): boolean {
+  const solution = session.observationSolution;
+  const place = solution?.observerLocation;
+  return typeof solution?.observedAtUTC === 'string' && place !== undefined && Number.isFinite(place.latDeg) && Number.isFinite(place.lonDeg);
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -1072,6 +1097,19 @@ function parseWithRules(
   // wanted, or that the sky was not worked out. Only a name other than the Moon that this sky does not hold, or a
   // command, stops it here
   const phaseAsked = MOON_PHASE_PATTERN.test(norm) && named.absent.every((name) => name.spoken === 'moon');
+  // answers-true-two (LEAD ANSWER 13:17 on 1 Dec): where a Sun, a Moon or a planet the predicted sky places, but did not
+  // place here, was, or how far, on a worked out sky whose file gives its time and place, is the route's question: the
+  // route answers it from the ephemeris. A command, another kind, a star this sky lacks, anything else named or a word
+  // no list holds beside it ("how far is Rigel from the Moon", "the distance from zqaaa to the Sun"), or a file with no
+  // time or place (each of C38's reasons lacks one) keeps the refusal
+  const placeAsked =
+    BODY_PLACE_PATTERN.test(norm) &&
+    named.present.length === 0 &&
+    named.absent.length === 1 &&
+    Object.hasOwn(PREDICTED_BODY_NAMES, named.absent[0]!.spoken) &&
+    readWording(named.without, BODY_PLACE_PATTERN).unknown === '' &&
+    holdsTimeAndPlace(session) &&
+    skyWasWorkedOut(context, session);
   // The first refusal of a sentence a rule acted on but did not account for (answers-3b v4)
   let notARequest: VoiceParseResult | undefined;
   for (const rule of VOICE_GRAMMAR.rules) {
@@ -1083,7 +1121,7 @@ function parseWithRules(
         unbakedObjectIn(norm) !== undefined ||
         SOUTHERN_CROSS_NAMES.some((name) => namesWholeWord(norm, name)) ||
         // a "how many" question naming a star stays a question, as the name rule and the backend read it
-        (named.absent.length > 0 && !howMany && !phaseAsked)
+        (named.absent.length > 0 && !howMany && !phaseAsked && !placeAsked)
       ) {
         const resolved = resolveTargetFinding(norm, context, session, named, undefined, 'which');
         if (resolved?.disambiguation) return { disambiguation: resolved.disambiguation };
@@ -1100,7 +1138,7 @@ function parseWithRules(
     }
     // The name rule, or a rule that only describes, stopped at the Moon or at the phase's own words ("I did not
     // understand phase") leaves the phase to the later rules, and so to the rest rule's question
-    if (phaseAsked && read && !read.action && !read.disambiguation && rule.match !== 'rest' &&
+    if ((phaseAsked || placeAsked) && read && !read.action && !read.disambiguation && rule.match !== 'rest' &&
         (rule.match === 'name' || !changesTheScene(VOICE_GRAMMAR, rule))) continue;
     if (read && rule.match === 'rest' && notARequest) return notARequest;
     if (read) return read;

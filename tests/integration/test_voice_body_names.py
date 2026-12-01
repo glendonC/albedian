@@ -1,5 +1,6 @@
 """body-identity-one (AUDIT's word, LEAD ANSWER 19:47): an answer about the Moon or the Sun gives the body its article,
-"The Moon was 32.2 degrees up", "the Moon" after the class words; a planet takes none."""
+"The Moon was about 32 degrees above the horizon" (answers-true-two), "the Moon" after the class words; a planet
+takes none."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ HORIZON = SOLUTIONS["horizon_approximate"]
 
 def test_the_moon_takes_its_article() -> None:
     answer = answer_question("where is the Moon", HORIZON, None)
-    assert answer["sentence"] == "Predicted, not measured: the Moon was 32.2 degrees up, at azimuth 224.3 degrees.", answer
+    assert answer["sentence"] == "Predicted, not measured: the Moon was about 32 degrees above the horizon.", answer
 
 
 def test_the_sun_takes_its_article_and_a_planet_none() -> None:

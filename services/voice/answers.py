@@ -15,7 +15,8 @@ sentence. Nothing here logs.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from datetime import datetime, timezone
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
 from functools import lru_cache
 import math
 import re
@@ -32,6 +33,8 @@ from services.contracts.designation_tables import (
 )
 from services.contracts.voice import lower_case
 from services.science import deep_sky_catalog, radiometry
+from services.science.ephemeris import AU_KM, compute_solar_system_ephemerides
+from services.science.pose_estimate import SUNRISE_SUNSET_ALT_DEG
 from services.science.predicted_sky import NO_ZONE, NO_ZONE_OR_PLACE
 from services.voice import intent, names
 from services.voice.grammar import VOICE_GRAMMAR, fold
@@ -56,6 +59,14 @@ QUESTION_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
                   "what's this", "identify", "name of", "what object")),
 )
 _WIDE_KIND = "identity"
+# The sky position phrases that ask a figure the horizon sentence does not say (UIUX-answers-true-two-READY.md item 2
+# rules that sentence for "where" and "how high" alone): a body the solve placed, asked one of these, is answered as
+# main answered it, and a body it did not place keeps main's refusal (AUDIT's verdict answers-true-two, LEAD ANSWER
+# 15:00 on 1 Dec). Each is one of sky_position's phrases, and none is in the app parser's BODY_PLACE_PHRASES
+COORDINATE_PHRASES: tuple[str, ...] = ("azimuth", "coordinates", "right ascension", "declination")
+_COORDINATES = re.compile(
+    r"\b(?:" + "|".join(re.escape(p) for p in sorted(COORDINATE_PHRASES, key=len, reverse=True)) + r")\b", re.ASCII
+)
 # "What is" (or "what's") in a question naming a thing asks what that thing is ("what is Omega Centauri", "so what's
 # the Jewel Box"): identity, the wide kind, read only when no other kind is asked and the words name something, so
 # "what is the weather" asks nothing and "what is the distance of Acrux" asks the distance
@@ -178,6 +189,11 @@ def asked_kinds(question: str) -> tuple[set[str], bool]:
     if len(asked) > 1:
         asked.discard(_WIDE_KIND)
     return asked, negated
+
+
+def asks_coordinates(question: str) -> bool:
+    """Whether the words ask a sky position's azimuth, right ascension, declination or coordinates by name."""
+    return _COORDINATES.search(_lowered(question)) is not None
 
 
 def ranks_or_relates(question: str) -> bool:
@@ -315,6 +331,183 @@ def moon_statements(moment: str) -> list[dict[str, Any]]:
                 ("illuminated_fraction", {"kind": "number", "amount": phase["illuminationFraction"], "unit": "fraction"}),
                 ("phase_angle", {"kind": "number", "amount": phase["alphaDeg"], "unit": "deg"}),
                 ("moon_phase_name", {"kind": "text", "text": phase["phaseName"]}))]
+
+
+# The ephemeris method the answer contract names for each body it computes (EPHEMERIS_METHODS), the phase's aside
+_BODY_METHODS: dict[str, str] = {body: method for method, spec in contract.EPHEMERIS_METHODS.items()
+                                  if method != "lunar_phase" for body in spec["bodies"]}
+# What the ephemeris answers of a body, by the question's kind: where it was, and how far (answers-true-two)
+_EPHEMERIS_QUANTITIES: dict[str, tuple[str, ...]] = {"sky_position": ("altitude", "azimuth"), "distance": ("distance",)}
+
+
+def ephemeris_statements(body: str, kind: str, solution: dict[str, Any], subject: dict[str, Any]) -> list[dict[str, Any]]:
+    """Where the app's own ephemeris puts `body` at the file's capture time and place, or how far it was, for a question
+    of `kind` (answers-true-two, LEAD ANSWER 12:56 on 1 Dec): the same method and inputs the solve's predicted sky ran,
+    so a body it placed is answered its distance (its finding holds only the subtitle's rounded figure) and a body it
+    did not place, being below the horizon, is answered where it was. Computed, so predicted by the contract's own rule
+    (CLASS_RULES "ephemeris"). None without a capture time in UTC and a place, outside the ephemeris's years, or for a
+    kind the ephemeris does not answer."""
+    quantities = _EPHEMERIS_QUANTITIES.get(kind)
+    method = _BODY_METHODS.get(body)
+    moment = solution.get("observedAtUTC")
+    place = solution.get("observerLocation")
+    if quantities is None or method is None or not isinstance(moment, str) or not isinstance(place, dict) or \
+            not _numbers(place.get("latDeg"), place.get("lonDeg")):
+        return []
+    try:
+        found = compute_solar_system_ephemerides(moment, place["latDeg"], place["lonDeg"], (body,))[0]
+    except (ValueError, KeyError):
+        return []
+    values = {
+        "altitude": {"kind": "number", "amount": found.alt_deg, "unit": "deg"},
+        "azimuth": {"kind": "number", "amount": found.az_deg, "unit": "deg"},
+        "distance": {"kind": "number", "amount": found.distance_au, "unit": "au",
+                     "uncertainty": {"kind": "interval", "lower": found.distance_lower_au,
+                                     "upper": found.distance_upper_au, "meaning": "error_bound"}},
+    }
+    key = subject["evidenceClass"] if subject["kind"] == "finding" else subject["kind"]
+    decided = contract.CLASS_RULES["ephemeris"].get(key)
+    if decided is None:
+        return []
+    statements = []
+    for quantity in quantities:
+        said = {"subject": subject, "quantity": quantity, "value": values[quantity], "evidenceClass": decided,
+                "source": {"kind": "ephemeris", "method": method}}
+        try:
+            contract.ANSWER_STATEMENT.validate_python(said)
+        except ValidationError:
+            return []
+        statements.append(said)
+    return statements
+
+
+def _degrees(value: int) -> str:
+    return f"{value} degree" if value == 1 else f"{value} degrees"
+
+
+def horizon_sentence(name: str, altitude_deg: float, *, sun: bool = False) -> str:
+    """Where a body of the Solar System was, in the screen's own words and rounding (the predicted sky's Sun line,
+    predicted_sky.sky_phase: whole degrees with "about"; no azimuth, which the screen never says): "The Sun was about 43
+    degrees below the horizon." (answers-true-two, UIUX-answers-true-two-READY.md item 2). Rounded to none, on it; the
+    Sun on it through the screen's own band, from sunset's 50 arcminutes below up to half a degree above, where the
+    screen says "on the horizon" (AUDIT-C's edge, LEAD ANSWER 15:31 on 1 Dec)."""
+    whole = math.floor(abs(altitude_deg) + 0.5)
+    if whole == 0 or (sun and SUNRISE_SUNSET_ALT_DEG < altitude_deg < 0.5):
+        return f"{name} was on the horizon."
+    return f"{name} was about {_degrees(whole)} {'above' if altitude_deg > 0 else 'below'} the horizon."
+
+
+# The article before a deep-sky common name (UIUX-answers-true-two-READY.md item 4): "the" before every one but a
+# person's possessive, a name that already begins with "the", a bare designation, and these proper names
+DEEP_SKY_PROPER_NAMES = frozenset({
+    "Alnilam", "Omega Centauri", "Centaurus A", "Fornax A", "Fornax B", "Fornax Dwarf Cluster 3", "Perseus A",
+    "Orion B", "Rosette A", "Rosette B", "Gem A", "Leo I", "Sextans A", "Sextans B", "Nubecula Major",
+    "Polarissima Australis", "Polarissima Borealis", "Wolf-Lundmark-Melotte", "Fourcade-Figueroa", "Browning",
+})
+# A possessive in form that is no person's
+_DEEP_SKY_THE_ANYWAY = frozenset({"Cat's Eye Nebula"})
+_DEEP_SKY_DESIGNATION = re.compile(
+    r"^(?:\d|(?:alf|bet|gam|del|eps|zet|eta|tet|iot|kap|lam|mu|nu|xi|omi|pi|rho|sig|tau|ups|phi|chi|psi|ome)\b|Mel |"
+    r"SDSS |h & chi)", re.IGNORECASE)
+_DEEP_SKY_NOUN_END = re.compile(r"(?:Nebula|Cluster|Cloud|Galaxy)$", re.IGNORECASE)
+
+
+@lru_cache(maxsize=1)
+def deep_sky_common_names() -> frozenset[str]:
+    """Every common name of the baked deep-sky table, and each row's display name where it is one of them or its
+    written-in-full form: the names a deep-sky finding's title can be (never an NGC or IC designation)."""
+    table, at = deep_sky_catalog.table_and_columns()
+    found: set[str] = set()
+    for row in table["rows"]:
+        common = [n for n in row[at["commonNames"]] or [] if isinstance(n, str)]
+        found.update(common)
+        if common:
+            found.add(deep_sky_catalog.display_name(row[at["name"]], common))
+    return frozenset(found)
+
+
+def deep_sky_article(name: str) -> str:
+    """"the " before a deep-sky common name by UIUX's rule, else ""; "" for anything not one (a designation title)."""
+    if name not in deep_sky_common_names():
+        return ""
+    if name in _DEEP_SKY_THE_ANYWAY:
+        return "the "
+    if "'" in name or lower_case(name).startswith("the ") or name in DEEP_SKY_PROPER_NAMES:
+        return ""
+    if _DEEP_SKY_DESIGNATION.match(name) and not _DEEP_SKY_NOUN_END.search(name):
+        return ""
+    return "the "
+
+
+# When and where the recording was made, asked of the file (answers-true-two): a word that asks when or where, and a word
+# for its making, so "when was this photo taken?" and "where was this shot?" and not "where is the Moon?"
+_WHEN_MADE = re.compile(r"\b(?:when|what time|what date|which day|what day)\b.*\b(?:taken|shot|captured|recorded|filmed)\b",
+                        re.ASCII)
+_WHERE_MADE = re.compile(r"\bwhere\b.*\b(?:taken|shot|captured|recorded|filmed)\b", re.ASCII)
+
+
+def sky_time_words(moment: str) -> str:
+    """The moment as the predicted sky screen writes it (apps/web/src/reveal/predictedSky.ts formatSkyTime): the minute
+    it falls in, "2025-09-16 15:43 UTC"."""
+    at = datetime.fromisoformat(moment.replace("Z", "+00:00")).astimezone(timezone.utc)
+    return f"{at:%Y-%m-%d %H:%M} UTC"
+
+
+def sky_place_words(lat_deg: float, lon_deg: float) -> str:
+    """The place as the predicted sky screen writes it (predictedSky.ts formatSkyPlace, toFixed(2), a tie away from
+    zero): "32.53° N · 95.63° W"."""
+    def two(value: float) -> str:
+        return str(Decimal(abs(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    return f"{two(lat_deg)}° {'N' if lat_deg >= 0 else 'S'} · {two(lon_deg)}° {'E' if lon_deg >= 0 else 'W'}"
+
+
+def file_fact_sentence(question: str, solution: dict[str, Any] | None, noun: str = "photo") -> str | None:
+    """The sentence for "When was this photo taken?" and "Where was this taken?" in UIUX's words
+    (UIUX-answers-true-two-READY.md item 1), from the file's own time and place as the predicted sky screen writes them;
+    a time or a place the phone app's pointing record lent, not the file (the solution's pointing hint says so), is said
+    as the record's (item 8). None for any other question, with no stored solution, and for the place where neither
+    gives one (the refusal is then true)."""
+    if solution is None:
+        return None
+    lowered = _lowered(question)
+    lent = solution.get("pointingHint") if isinstance(solution.get("pointingHint"), dict) else {}
+    if _WHEN_MADE.search(lowered):
+        moment = solution.get("observedAtUTC")
+        if isinstance(moment, str):
+            try:
+                said = sky_time_words(moment)
+            except ValueError:
+                return None
+            if lent.get("timeFrom") == "record":
+                return f"The phone app's record says this {noun} was taken at {said}."
+            return f"This {noun}'s file says it was taken at {said}."
+        if _says_zoneless(solution):
+            return "The file gives the camera's time but no time zone, so the moment is not known."
+        return f"This {noun} has no recorded capture time."
+    if _WHERE_MADE.search(lowered):
+        place = solution.get("observerLocation")
+        if not isinstance(place, dict) or not _numbers(place.get("latDeg"), place.get("lonDeg")):
+            return None
+        said = sky_place_words(place["latDeg"], place["lonDeg"])
+        if lent.get("placeFrom") == "record":
+            return f"The phone app's record gives this {noun}'s place as {said}."
+        return f"This {noun}'s file gives its place as {said}."
+    return None
+
+
+def _is_deep_sky(finding: dict[str, Any] | None) -> bool:
+    return finding is not None and _get(finding, ("catalogRef", "objectType")) == "deep_sky"
+
+
+def _body_of(finding: dict[str, Any]) -> str | None:
+    """The body a finding is, when the ephemeris computed it (its id is the predicted sky's or the observed Moon's,
+    and its title, up to its bracket, the body's name); None for a star or anything else."""
+    title = finding.get("title")
+    shown = title.split(" (")[0].strip() if isinstance(title, str) else ""
+    ident = finding.get("id")
+    if shown in _BODY_METHODS and ident in (f"finding-predicted-{shown.lower()}", f"finding-observed-{shown.lower()}"):
+        return shown
+    return None
 
 
 @dataclass(frozen=True)
@@ -606,6 +799,15 @@ def readable(amount: float, bounds: tuple[float, float] | None = None) -> str:
     return f"{rounded:,.{places}f}"
 
 
+def kilometres(km: float) -> str:
+    """A Solar System distance as a person reads it, to three significant figures: "368,000 kilometres", "152 million
+    kilometres", "1.28 billion kilometres" (answers-true-two, [proposed] to UIUX 13:20)."""
+    for scale, word in ((1e9, " billion"), (1e6, " million")):
+        if km >= scale * 0.9995:
+            return f"{float(f'{km / scale:.3g}'):g}{word} kilometres"
+    return f"{float(f'{km:.3g}'):,.0f} kilometres"
+
+
 def _plural(count: int, one: str, many: str) -> str:
     return f"{count:,} {one if count == 1 else many}"
 
@@ -632,13 +834,20 @@ def _sentence(kind: str, statements: list[dict[str, Any]], name: str, finding: d
             # Up to its bracket, as the app parser reads a title; the Moon and the Sun with their article
             thing = thing.split(" (")[0].strip() or thing
             thing = f"the {thing}" if thing in ("Moon", "Sun") else thing
+            # A deep-sky common name with its article: "That is the Eagle Nebula." (UIUX-answers-true-two-READY.md 4)
+            thing = f"{deep_sky_article(thing)}{thing}" if _is_deep_sky(finding) else thing
         kind_word = by.get("object_type", {}).get("text", "").replace("_", " ")
         spoken = [q for q in ("name", "object_type") if q in by]
         long_form = f"That is a {kind_word} whose name is too long to say here." if kind_word else SENTENCE_TOO_LONG
         return fitted(spoken, f"That is {thing}." if thing else f"That is a {kind_word}.", long_form)
     if kind == "distance":
+        given = next(s for s in statements if s["quantity"] == "distance")
+        if given["source"]["kind"] == "ephemeris":
+            # A body of the Solar System, in kilometres for a person (answers-true-two, [proposed] to UIUX 13:20)
+            said = f"about {kilometres(given['value']['amount'] * AU_KM)} away."
+            return fitted(["distance"], f"{name} was {said}", f"It was {said}")
         pc = number("distance")
-        cited = next(s for s in statements if s["quantity"] == "distance")["source"]["path"]
+        cited = given["source"]["path"]
         stored = _get(finding, tuple(cited[2:-1])) if finding is not None else None
         bounds = (stored["lower"], stored["upper"]) if isinstance(stored, dict) and _numbers(stored.get("lower"), stored.get("upper")) else None
         ly_bounds = (bounds[0] * PARSEC_LIGHT_YEARS, bounds[1] * PARSEC_LIGHT_YEARS) if bounds else None
@@ -754,8 +963,9 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
     if len(asked) > 1:
         return _refused(unanswerable, "outside_the_data", solution, sentence=SENTENCE_TWO_KINDS, noun=noun)
     if not asked:
-        return _refused(unanswerable, "outside_the_data", solution, sentence=SENTENCE_ONLY_NEGATED if negated else None,
-                        noun=noun)
+        told = file_fact_sentence(question, solution, noun) if not negated else None
+        return _refused(unanswerable, "outside_the_data", solution,
+                        sentence=SENTENCE_ONLY_NEGATED if negated else told, noun=noun)
     kind = next(iter(asked))
     said_targets = _named_targets(question, solution)
     if len(said_targets) > 1:
@@ -781,6 +991,7 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
     statements: list[dict[str, Any]] = []
     name = "It"
     finding: dict[str, Any] | None = None
+    missing = None
     if kind == "moon_phase":
         moment = solution.get("observedAtUTC")
         if not isinstance(moment, str):
@@ -808,32 +1019,67 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
             unpredicted = no_prediction_sentence(missing, solution, noun)
             if unpredicted is not None:
                 return _refused(kind, "no_time_or_place", solution, sentence=unpredicted, noun=noun)
-            return _refused(kind, "not_found_in_this_sky", solution, missing, noun=noun)
-        if index is None:
+            # A body the predicted sky places that it did not place here, being below the horizon at the file's time
+            # and place, is answered where the ephemeris puts it and how far, as the screen's own sentence places the
+            # Sun (answers-true-two); any other kind about it, its azimuth, right ascension, declination or coordinates
+            # asked by name (no sentence says them of a body the solve did not place), and a name the predicted sky
+            # never places, is not found, as on main
+            placed = ephemeris_statements(missing, kind, solution, {"kind": "ephemeris_body", "body": missing}) \
+                if missing in PREDICTED_BODY_LABELS and not (kind == "sky_position" and asks_coordinates(question)) else []
+            if not placed:
+                return _refused(kind, "not_found_in_this_sky", solution, missing, noun=noun)
+            statements = placed
+            name = f"The {missing}" if missing in ("Moon", "Sun") else missing
+        elif index is None:
+            # Nothing selected and nothing named: the app's decided sentence for it, the one its own parser says
+            # (the contract's nothing_in_view), not that the data holds no value (answers-true-two)
+            if selected is None:
+                return _refused(kind, "not_in_the_data", solution,
+                                sentence=contract.refusal_sentence({"kind": "nothing_in_view"}), noun=noun)
             return _refused(kind, "not_in_the_data", solution, noun=noun)
-        finding = solution["findings"][index]
-        subject = {"kind": "finding", "findingId": finding["id"], "evidenceClass": finding["evidenceClass"]}
-        common = _get(finding, ("catalogRef", "commonName"))
-        title = finding.get("title")
-        # The finding by its title, the one its card shows (DECIDED-BY-LEAD 24 Nov 18:46): the common-name field holds the
-        # catalog id wherever the IAU names file has no name. Up to its bracket, as the app parser reads a title
-        # (packages/observation/src/voiceParser.ts spokenNamesOf), so "Moon (Predicted Ephemeris)" is "Moon"
-        shown = title.split(" (")[0].strip() if isinstance(title, str) else ""
-        # The Moon and the Sun take their article in a sentence ("The Moon was 32.2 degrees up"; after the class
-        # words, "the Moon"), as the app's refusals name them; a planet takes none (body-identity-one)
-        shown = f"The {shown}" if shown in ("Moon", "Sun") else shown
-        name = shown if shown else common if isinstance(common, str) else "It"
-        for path in FINDING_PATHS[kind]:
-            row = _row(path, finding=True)
-            statement = _statement(subject, row, _get(finding, path), ["findings", index, *path]) if row else None
-            if statement is not None:
-                if kind in _ONE_OF and any(s["quantity"] == statement["quantity"] for s in statements):
-                    continue
-                statements.append(statement)
+        else:
+            finding = solution["findings"][index]
+            subject = {"kind": "finding", "findingId": finding["id"], "evidenceClass": finding["evidenceClass"]}
+            common = _get(finding, ("catalogRef", "commonName"))
+            title = finding.get("title")
+            # The finding by its title, the one its card shows (DECIDED-BY-LEAD 24 Nov 18:46): the common-name field holds the
+            # catalog id wherever the IAU names file has no name. Up to its bracket, as the app parser reads a title
+            # (packages/observation/src/voiceParser.ts spokenNamesOf), so "Moon (Predicted Ephemeris)" is "Moon"
+            shown = title.split(" (")[0].strip() if isinstance(title, str) else ""
+            # The Moon and the Sun take their article in a sentence ("The Moon was 32.2 degrees up"; after the class
+            # words, "the Moon"), as the app's refusals name them; a planet takes none (body-identity-one)
+            shown = f"The {shown}" if shown in ("Moon", "Sun") else shown
+            # A deep-sky common name takes its article by UIUX's rule, "The" at a sentence's start; a name that
+            # already begins with "the" takes the capital there (answers-true-two, UIUX-answers-true-two-READY.md item 4)
+            if _is_deep_sky(finding):
+                shown = f"The {shown}" if deep_sky_article(shown) else f"The {shown[4:]}" if lower_case(shown).startswith("the ") else shown
+            name = shown if shown else common if isinstance(common, str) else "It"
+            for path in FINDING_PATHS[kind]:
+                row = _row(path, finding=True)
+                statement = _statement(subject, row, _get(finding, path), ["findings", index, *path]) if row else None
+                if statement is not None:
+                    if kind in _ONE_OF and any(s["quantity"] == statement["quantity"] for s in statements):
+                        continue
+                    statements.append(statement)
+            # A body the solve placed holds no distance of its own (only its subtitle's rounded figure): the ephemeris's
+            # own for the file's time and place, as the backend's explanation already says it (answers-true-two)
+            body = _body_of(finding)
+            if body is not None and not any(s["quantity"] in contract.QUESTION_QUANTITIES[kind] for s in statements):
+                statements.extend(ephemeris_statements(body, kind, solution, subject))
     answering = contract.QUESTION_QUANTITIES[kind]
     if not any(s["quantity"] in answering for s in statements):
         return _refused(kind, "not_in_the_data", solution, noun=noun)
-    sentence, spoken = _sentence(kind, statements, name, finding, noun, status=solution.get("status"))
+    body = missing if missing is not None else \
+        _body_of(finding) if finding is not None else None
+    altitude = next((s for s in statements if s["quantity"] == "altitude"), None)
+    if kind == "sky_position" and body is not None and altitude is not None and not asks_coordinates(question):
+        # A body of the Solar System asked where or how high, where the screen places the Sun: above or below the
+        # horizon in whole degrees, and only the height its sentence speaks of (answers-true-two,
+        # UIUX-answers-true-two-READY.md item 2)
+        sentence, spoken = horizon_sentence(name, altitude["value"]["amount"], sun=body == "Sun"), ["altitude"]
+        statements = [altitude]
+    else:
+        sentence, spoken = _sentence(kind, statements, name, finding, noun, status=solution.get("status"))
     if kind == "photo_contents":
         # The answer carries what its sentence rests on and nothing more, since the panel draws each statement as a
         # line (DECIDED-BY-LEAD 29 Nov 17:00): a calibrated sky's matched count alone, and with no star named the

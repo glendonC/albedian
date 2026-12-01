@@ -53,7 +53,7 @@ describe('@albedian/observation voice parser: a planet the predicted sky never p
   });
 
   it('a planet the predicted sky places, and lacks here, keeps the not found sentence', () => {
-    expect(parse('where is Saturn', clip).error).toBe("Saturn was not found in this clip's sky.");
+    expect(parse('take me to Saturn', clip).error).toBe("Saturn was not found in this clip's sky.");
   });
 
   it('in a sky not worked out says only that', () => {

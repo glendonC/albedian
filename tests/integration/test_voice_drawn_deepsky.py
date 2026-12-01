@@ -32,7 +32,7 @@ def _solution() -> dict[str, Any]:
         ("what is Omega Centauri", "Predicted, not measured: that is Omega Centauri."),
         ("What is Omega Centauri?", "Predicted, not measured: that is Omega Centauri."),
         ("what's the Jewel Box?", "Predicted, not measured: that is Herschel's Jewel Box."),
-        ("what is the lmc", "Predicted, not measured: that is Large Magellanic Cloud."),
+        ("what is the lmc", "Predicted, not measured: that is the Large Magellanic Cloud."),
         ("what is Acrux", "That is Acrux."),
         ("so what's the Jewel Box?", "Predicted, not measured: that is Herschel's Jewel Box."),
         # The clause that asks no distance still asks what the thing is

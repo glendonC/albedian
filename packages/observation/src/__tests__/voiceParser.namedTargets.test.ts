@@ -391,8 +391,8 @@ describe('@albedian/observation voice parser: a name that is not found is refuse
       ['select SIRIUS', 'Sirius'],
       ['Sirius, take me there', 'Sirius'],
       ['how far is alpha centauri?', 'Rigil Kentaurus'],
-      ['how far is the Moon?', 'The Moon'],
-      ['how far is moon?', 'The Moon'],
+      ['fly to the Moon', 'The Moon'],
+      ['select moon', 'The Moon'],
       ['is that the sun?', 'The Sun'],
       ['take me to saturn', 'Saturn'],
       ['take me to Jupiter', 'Jupiter'],
@@ -418,6 +418,15 @@ describe('@albedian/observation voice parser: a name that is not found is refuse
           'ambiguous_target',
           `${shown} was not found in this ${kind}'s sky.`,
         ]);
+      }
+    }
+    // Where a body the predicted sky places was, or how far, asked alone of a sky that lacks it on a file with its time
+    // and place, is the answer route's question, which answers it from the ephemeris (answers-true-two, LEAD ANSWER
+    // 13:17 on 1 Dec); named beside another thing it keeps the refusal above
+    for (const utterance of ['how far is the Moon?', 'how far is moon?']) {
+      for (const session of [rigel, photo, sessionOf('plate_calibrated')]) {
+        const parsed = parse(utterance, session);
+        expect([utterance, parsed.refusal, parsed.action?.type]).toEqual([utterance, undefined, 'question.ask']);
       }
     }
     // On a sky that holds the body, the same words act on it

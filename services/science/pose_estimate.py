@@ -122,7 +122,9 @@ MIRRORED = (
     _NOT_LINED_UP + "the frame is stored mirrored, and the head-worn pose needs a frame stored as the camera saw it."
 )
 NO_FRAMES = _NOT_LINED_UP + "no frame could be read to look for the Moon."
-MOON_NOT_UP = _NOT_LINED_UP + f"the Moon was not more than {MIN_MOON_ALT_DEG:g} degrees above the horizon."
+# The reason at its end, as the Sun's line has it, its start kept word for word so the web's Predicted tag still finds
+# it (answers-true-two, UIUX-answers-true-two-READY.md item 7)
+MOON_NOT_UP = _NOT_LINED_UP + f"the Moon was not more than {MIN_MOON_ALT_DEG:g} degrees above the horizon, too low to line it up with."
 DAYTIME = (
     _NOT_LINED_UP + "the Sun was above the horizon at the frame's moment, and by day a bright spot may be the Sun."
 )

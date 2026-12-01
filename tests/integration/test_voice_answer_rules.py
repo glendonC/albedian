@@ -232,7 +232,9 @@ def test_the_moons_statements_are_predicted() -> None:
 
 
 def test_an_absence_is_said_as_no_finding_with_that_name() -> None:
-    for question, name in (("how far is Vega?", "Vega"), ("how far is the moon?", "Moon")):
+    # A star this sky lacks; a body the predicted sky places but did not (below the horizon) is answered from the
+    # ephemeris instead (answers-true-two), and one asked a kind the ephemeris does not answer is not found
+    for question, name in (("how far is Vega?", "Vega"), ("how bright is the moon?", "Moon")):
         answer = ask(question, None)
         assert (answer["reason"], answer["sentence"]) == ("not_found_in_this_sky", f"No finding in this photo is named {name}.")
     for _label, _question, answer in every_answer():

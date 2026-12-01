@@ -104,7 +104,7 @@ function expectSentence(row: Element, words: string) {
 
 describe('the warnings that hold a body\'s place worked out by the ephemeris are told by their starts', () => {
   it('tells the Moon\'s height, the Sun up by day and the Sun too low, as the services write them and as the screen shows them', () => {
-    expect(MOON).toBe('The sky is not lined up over the picture: the Moon was not more than 5 degrees above the horizon.');
+    expect(MOON).toBe('The sky is not lined up over the picture: the Moon was not more than 5 degrees above the horizon, too low to line it up with.');
     expect(DAYTIME).toBe("The sky is not lined up over the picture: the Sun was above the horizon at the frame's moment, and by day a bright spot may be the Sun.");
     expect(SUN_LOW.startsWith("The sky is not lined up over the picture: the Sun was too low at the photo's time to line it up with. It was not more than ")).toBe(true);
     for (const warning of [MOON, DAYTIME, SUN_LOW]) {
