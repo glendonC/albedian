@@ -674,9 +674,13 @@ export const NOTES = [
   // lead at the 02:51 stamp of 2026-11-25, gate-flux-floor-one): a gate never passes a check it did not run
   'No star could be measured, so the gate did not check how bright the stars stayed.',
   'On frames where no star could be measured, the gate did not check how bright the stars stayed.',
+  // A ready photo restoration that moved little of its picture (little-grain-note-one, ordered by the lead at 16:01 on
+  // 1 Dec; UIUX's words): the compare would show two sides alike with nothing saying why
+  'This photo had little grain, so the restored version looks almost the same.',
 ] as const;
 export const NOTE_FLUX_NOT_CHECKED_PHOTO = NOTES[9];
 export const NOTE_FLUX_NOT_CHECKED_CLIP = NOTES[10];
+export const NOTE_LITTLE_GRAIN_PHOTO = NOTES[11];
 /** Why a colour field was assumed: one sentence per field and assumed value (design section 1). */
 export const ASSUMPTION_REASONS = [
   { field: 'range', assumed: 'limited', reason: "The file does not state its range, and Y'CbCr video is taken as limited range." },

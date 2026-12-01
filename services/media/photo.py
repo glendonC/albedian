@@ -20,7 +20,7 @@ from typing import Callable, Optional
 import numpy as np
 from scipy import ndimage
 
-from services.contracts.media import GRAIN_CAPPED_BASIS, GRAIN_KEPT_BASIS, GRAIN_REFUSED_BASIS
+from services.contracts.media import GRAIN_CAPPED_BASIS, GRAIN_KEPT_BASIS, GRAIN_REFUSED_BASIS, NOTE_LITTLE_GRAIN_PHOTO
 from services.media import bars as bars_rule
 from services.media import chroma, decode, encode, gate, noise, png16, spatial, stars, tone
 
@@ -29,6 +29,13 @@ NOTE_DISSOLVED = "Points the original does not confirm were dissolved before the
 NOTE_CLIPPED = "Clipped regions were left out of the gate."
 # The gate measured no star's light, so its flux check did not run (UIUX's words, gate-flux-floor-one)
 NOTE_FLUX_NOT_CHECKED = "No star could be measured, so the gate did not check how bright the stars stayed."
+# A ready restoration that moved under a quarter of its picture by two display codes or more says its photo had
+# little grain (little-grain-note-one, ordered by the lead at 16:01 on 1 Dec). Measured on the 38 public photos
+# main's restore passes: the 16 where nothing a person sees changes where the compare opens moved at most 0.21 of
+# the whole picture, the 22 others 0.32 or more [tested: RESTORE-PHOTO-no-change-NOTE.md]
+NOTE_LITTLE_GRAIN = NOTE_LITTLE_GRAIN_PHOTO
+SEEN_CHANGE_CODES = 2.0
+LITTLE_CHANGE_SHARE = 0.25
 DESIGN_7 = "Proposed in design section 7."
 # The share of the photo's own finest noise the sky keeps after the first-scale smoothing (`kept_grain`): with none a
 # restored sky posterises at 8 and 10 bits and each kept star wears a collar of the original's grain; less of the
@@ -461,11 +468,29 @@ def _restore_picture(still: decode.DecodedStill, exposure_ev: Optional[float], m
         notes.append(NOTE_CLIPPED)
     if verdict.gate["framesFluxNotChecked"]:
         notes.append(NOTE_FLUX_NOT_CHECKED)
-    measured["notes"] = notes
     ready = verdict.gate["passed"]
+    if ready and moved_share(codes, top, read_back) < LITTLE_CHANGE_SHARE:
+        notes.append(NOTE_LITTLE_GRAIN)
+    measured["notes"] = notes
     rejection = None if ready else ("unconfirmed_points" if verdict.unconfirmed else "star_flux_changed")
     return StillRestoration("ready" if ready else "rejected", data if ready else None, read_back, measured,
                             verdict.gate, rejection, steps, context, seconds, tuple(verdict.unconfirmed))
+
+
+def moved_share(codes: np.ndarray, top: float, stored: np.ndarray, rows: int = 256) -> float:
+    """The share of a picture's samples whose display luma moved by `SEEN_CHANGE_CODES` or more, either way, from the
+    original's `codes` (0 to `top`) to its `stored` 16 bit codes, both on 8 bit display codes, row band by row band
+    so a 24 MP photo holds a few tens of MB. Weighed sample by sample, so its sum is the same on every platform."""
+    weights = tuple(float(w) for w in stars.LUMA_WEIGHTS)
+    height = int(codes.shape[0])
+    moved = 0
+    for start in range(0, height, rows):
+        before = np.asarray(codes[start:start + rows], dtype=np.float64) * (255.0 / top)
+        after = np.asarray(stored[start:start + rows], dtype=np.float64) * (255.0 / encode.CODE_STEPS)
+        change = after - before
+        luma = weights[0] * change[..., 0] + weights[1] * change[..., 1] + weights[2] * change[..., 2]
+        moved += int(np.count_nonzero(np.abs(luma) >= SEEN_CHANGE_CODES))
+    return moved / float(height * int(codes.shape[1]))
 
 
 def check_full(context: Context, stored: np.ndarray) -> Verdict:
