@@ -5,8 +5,9 @@ requests; a ledger of that day credits the first drafts of the steering, five of
 another agent writing in Kiro's format, and a Kiro session with tightening them. The twelve specs in `.kiro/`, eight
 of them from the first version, hold the build's tasks; its steering and hooks are the project's rules; Kiro's custom
 auditor agent set the checks the later audits followed; and from 10 November 07:40 to 11 November 07:58 Kiro led the
-whole build. This page says what Kiro did, from which record, and what other tools did, so neither is presented as
-the other.
+whole build. Kiro's own logs show it at work on five days: 31 October, 1 November (11 messages), 2 November, and 10
+and 11 November. This page says what Kiro did, from which record, and what other tools did, so neither is presented
+as the other.
 
 Records this page cites: git (every commit named here is on `main`); `.kiro/`, tracked whole (`.gitignore` names no
 path there, as the Kiroween rules ask, so a settings file Kiro writes there must hold no key, token or password when
@@ -15,7 +16,7 @@ it is committed); Kiro's own agent logs on the build machine
 never read for a chat's words; and the lead's local work files under `.lead/`. The agent logs and `.lead/` are not in
 the repository (git ignores `.lead/`), so they are named here in code spans.
 
-## Kiro and the first version (31 October and 2 November)
+## Kiro and the first version (31 October to 2 November)
 - Kiro's agent log of the window opened at 12:13 on 31 October shows it working in this repository that afternoon:
   601 messages, 107 model requests, 58 terminal commands, the steering loaded as many times as it made requests, and
   10 hook runs (the camera property tests twice, the science fixtures once, the docs links seven times). Its terminal
@@ -29,6 +30,7 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
   the hooks to the Antigravity agent, writing in Kiro's schema, and records one Kiro IDE session that tightened two
   specs and two steering files, added properties and property tests, and added the fifth hook,
   `pre-release-audit.kiro.hook`. No record names the tool that wrote the code of `d22a79097`.
+- On 1 November the same log shows 11 messages and 2 model requests between 22:00 and 23:00, and no commit.
 - On 2 November the same log shows 37 messages and 7 model requests between 10:00 and 11:00, with 3 `git commit`:
   that morning's three commits (`4fc94ec51`, `2a1d0980a`, `cd6f7733b`, the spatial observatory).
 
@@ -38,12 +40,12 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
   requirements of `ios-capture-companion` on 10 and 11 November (committed in `dcdbd65d`); the Claude Code sessions
   added that spec's design and tasks (`ff8f2630`, that evening) and the specs `upload-jobs` and
   `restoration-for-every-upload` the same day (`4a12e6f6`, `b59ae181`).
-- A unit with a task ticks it in its own commit. On `main` at `943fa2458`, counting every box in the 12 `tasks.md`
+- A unit with a task ticks it in its own commit. On `main` at `5fe7afd71`, counting every box in the 12 `tasks.md`
   files, 111 tasks are ticked and 7 open, 6 of them in `ios-capture-companion`, and 111 commits touch a `tasks.md`:
   30 ticks came in the first version, 1 on 10 and 11 November, and 80 since 12 November, in the Claude Code lanes'
   unit commits. `pnpm verify:docs`, one of CI's gates, fails if any spec lacks its requirements, design or tasks.
-- The specs name their properties, and the tests carry them: on `main` at `943fa2458`, 96 TypeScript files use
-  fast-check and 111 Python files use Hypothesis.
+- The specs name their properties, and the tests carry them: on `main` at `5fe7afd71`, 96 TypeScript files use
+  fast-check and 112 Python files use Hypothesis.
 
 ## Steering and hooks, still in force
 - Five steering files: two always included (`product-vision.md`; `scientific-integrity.md`, the four evidence classes
@@ -66,7 +68,9 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
   request named a commit hash that did not exist; the lead had typed the hash instead of copying it from git output.
 - The later audits were made by Claude Code audit lanes from that file: the audit lane's brief of 13 November begins
   "`.kiro/agents/albedian-auditor.md`: your role, the ten checks, the shell rules and the verdict format. Follow it."
-  (`.lead/briefs/AUDIT.md`), and 60 of the 902 verdict files on 29 November name it.
+  (`.lead/briefs/AUDIT.md`), and every audit lane's brief points to `.lead/kiro/AUDIT_CHECKLIST.md`, headed "Kiro
+  lead, from 2026-11-10", whose ten checks are the agent's ten. On 1 December the verdicts folder holds 1,010 files:
+  28 written while Kiro led and 982 since; 63 of them name the agent's file.
 
 | Unit | Verdicts | What the auditor caught |
 |---|---|---|
@@ -156,7 +160,7 @@ the hand-over, and one is still open.
 ### Not done in these sessions
 - Steering that carries the owner's rules (no trip data, no dashes, commit conventions), hooks for the checks
   run by hand (dash, trip, contract parity, a unit ready report), MCP for CI runs, and the Kiro CLI. None of the
-  first three is in `.kiro/` on main at `943fa2458`: it holds the same five steering files and five hooks, by name,
+  first three is in `.kiro/` on main at `5fe7afd71`: it holds the same five steering files and five hooks, by name,
   as on 2026-10-31, and no MCP settings.
 
 ## The rest of the build
