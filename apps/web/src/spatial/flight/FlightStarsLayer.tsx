@@ -9,9 +9,9 @@ import { usesBMinusV, type CatalogStarCoreTile } from '../catalogStars/tileCodec
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
 import { FLIGHT_DRAW_LIMIT_MAG, FLIGHT_LOAD_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
 import { ARRIVAL_BLOOM_FRAGMENT, ARRIVAL_BLOOM_VERTEX, FLIGHT_STAR_FRAGMENT, FLIGHT_STAR_VERTEX, flightStarUniforms } from './flightStarShader.js';
-import { ROW_MATCH_RAD, arrivalBloomOf, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
+import { ROW_MATCH_RAD, arrivalBloomOf, arrivalGlareRadiusPx, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
 import type * as THREE from 'three';
-import { FlightCraftLayer, prepareCraftSky, type CraftRenderer } from './FlightCraftLayer.js';
+import { FlightCraftLayer, prepareCraftSky, type CraftDrawn, type CraftRenderer } from './FlightCraftLayer.js';
 import { lightCandidateOfFinding, withDrawnStarColour, type LightCandidate } from './craftLight.js';
 import { FlightDomeLayer, prepareFlightDome, type DomeView } from '../sky/FlightDomeLayer.js';
 import { createFlightFinish, pickedRowOf, type FlightFinish } from './flightFinish.js';
@@ -30,6 +30,9 @@ import { orbitAngles, orbitStep, orbitUpNext } from './orbit.js';
 import { threeFigures } from '../../reveal/flightView.js';
 import { changeSpeed, followRows, type SteerState, type WcsCameraRows } from '@albedian/camera-rig';
 import { RING_RADIUS_PX, RING_RADIUS_PX_PHONE, RING_STROKE, flightRings, noDistanceStarsOnScreen, type ScreenBox } from './flightRings.js';
+import { SUIT_READOUT_CORNER, stepSuitReadout, stepSuitStay, suitCraftLines, suitReadoutStart, type SuitReadoutShown, type SuitReadoutState } from './suitReadout.js';
+import { SUIT_HAIRLINE_DOT_FILL, SUIT_HAIRLINE_DOT_R_PX, SUIT_HAIRLINE_STROKE, SUIT_READOUT_ID, detailsOpen, drawSuitHairline, keysCardBox, suitAskOf, writeSuitPlace } from './suitReadoutDom.js';
+import { suitPlaceHolds } from './suitReadoutPlace.js';
 
 /**
  * The flight's catalog stars (REQ-SCN-2), drawn over the There screen's panorama after Go there: Gaia DR3 and
@@ -390,6 +393,11 @@ export const FlightStarsLayer: React.FC<{
   /** The craft layer's model loader and renderer, passed on (tests; the layer's own by default). */
   craftLoad?: (url: string) => Promise<THREE.Group>;
   makeCraftRenderer?: (canvas: HTMLCanvasElement) => CraftRenderer;
+  /**
+   * suit-readout-place-one: on the laptop, told the readout's classes as the craft carries it (suitReadout.ts); its place
+   * is written on `#flight-readout` from the frame loop. None at phone width: the readout stays where it stands.
+   */
+  onSuitReadout?: (shown: SuitReadoutShown) => void;
 }> = ({
   session,
   viewportWidthPx,
@@ -412,6 +420,7 @@ export const FlightStarsLayer: React.FC<{
   makeFinish,
   craftLoad,
   makeCraftRenderer,
+  onSuitReadout,
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const gpu = useRef<Gpu | null>(null);
@@ -568,6 +577,117 @@ export const FlightStarsLayer: React.FC<{
   const coneLeft = useRef<{ positionPc: Vec3; rows: WcsCameraRows; setPcPerS: number; starPx: [number, number] | null } | null>(null);
   // cone-close-star-one: where the star flown to was last drawn on the window, for the flight back from the photo's view
   const lastSeenPx = useRef<[number, number] | null>(null);
+  // suit-readout-place-one, the held form: the laptop's readout carried by the craft (suitReadout.ts), stepped on the
+  // flight's frame loop after the craft is drawn; while that loop does not run (the photo's view, the way back, the
+  // layer leaving) a watch steps it on to the corner, so the block never stays beside a craft no longer drawn
+  const suit = useRef<SuitReadoutState>(suitReadoutStart(0));
+  const suitStepAt = useRef(-Infinity);
+  const suitWatch = useRef(0);
+  const suitLine = useRef<SVGSVGElement>(null);
+  const craftDrawn = useRef<CraftDrawn | null>(null);
+  const tellSuit = useRef(onSuitReadout);
+  tellSuit.current = phone ? undefined : onSuitReadout;
+  const suitSays = useRef({ cone, craftId: craft?.id ?? null, widthPx: viewportWidthPx, heightPx: viewportHeightPx });
+  suitSays.current = { cone, craftId: craft?.id ?? null, widthPx: viewportWidthPx, heightPx: viewportHeightPx };
+  // version two of the held form (the lead's 03:53 rulings): it stands by the craft only while the flight flies itself
+  // (the cruise and the hover); the moment steering takes the craft (Fly on your own, the keys) it leaves for the
+  // corner once and stays there until the flight is given back and settles at the hover. Each settling at the hover
+  // places it again. The glare it keeps its tag out of is this frame's own bloom (arrivalGlareRadiusPx).
+  const suitSteered = useRef(false);
+  const suitSettles = useRef(0);
+  const suitWasFloor = useRef(false);
+  // version three (LOOK's eye on version two, the lead 04:36): one place-again per stay at the hover. The floor's own
+  // test is made every frame (the distance within HOVER_WITHIN_FLOORS of the floor) and can flicker as the orbit goes
+  // round, which counted a second settling just as the first place-again arrived, so the block blinked; a stay ends only
+  // when steering takes the craft
+  const suitSettledThisStay = useRef(false);
+  const lastBloom = useRef<{ xPx: number; yPx: number; diameterPx: number } | null>(null);
+  const stepSuit = (nowMs: number, live: boolean): void => {
+    const tell = tellSuit.current;
+    if (!tell) return;
+    const says = suitSays.current;
+    const el = typeof document === 'undefined' ? null : document.getElementById(SUIT_READOUT_ID);
+    const drawn = live ? craftDrawn.current : null;
+    const was = suit.current;
+    const keys = keysCardBox();
+    // the craft picker's list open: a block in the corner waits for it to shut before it goes to the craft just picked,
+    // rather than leave, find no room under the list, come back, and go again
+    const pickerOpen = typeof document !== 'undefined' && document.querySelector('[data-testid="craft-picker"] [role="listbox"]') !== null;
+    const waitsForPicker = pickerOpen && !was.shown.byCraft && (was.shown.phase === 'corner' || was.shown.phase === 'placed');
+    const box = drawn?.box ?? null;
+    if (live) {
+      const selfFlown = !steeringRef.current && !freeRef.current;
+      const stay = stepSuitStay({ steered: suitSteered.current, settles: suitSettles.current, wasFloor: suitWasFloor.current, settledThisStay: suitSettledThisStay.current }, { selfFlown, atFloor: atFloor.current });
+      suitSteered.current = stay.steered;
+      suitSettles.current = stay.settles;
+      suitWasFloor.current = stay.wasFloor;
+      suitSettledThisStay.current = stay.settledThisStay;
+    }
+    const bloom = lastBloom.current;
+    const glare = bloom ? { xPx: bloom.xPx, yPx: bloom.yPx, radiusPx: arrivalGlareRadiusPx(bloom.diameterPx) } : null;
+    // where the glare the tag keeps out of stands, for a take to read
+    if (live) layerEl.current?.setAttribute('data-suit-glare', glare ? `${glare.xPx.toFixed(1)},${glare.yPx.toFixed(1)},${glare.radiusPx.toFixed(1)}` : 'none');
+    const eligible =
+      live && !reducedRef.current && !says.cone && !suitSteered.current && !waitsForPicker && el !== null && drawn !== null && drawn.chase && box !== null && drawn.craftId !== null && drawn.craftId === says.craftId && !detailsOpen(el);
+    const key = `${drawn?.craftId ?? says.craftId ?? ''}|${says.widthPx}x${says.heightPx}|${suitSettles.current}`;
+    // the guard, every frame the block stands by the craft: what stands on the window now, the block's size now
+    const now = was.shown.byCraft && was.place && el && box ? suitAskOf(el, box, lastSeenPx.current, glare, says.widthPx, says.heightPx) : null;
+    const holds = now && now !== 'unready' && was.place ? suitPlaceHolds(was.place, now) : true;
+    // what it keeps out of, so a corner taken for want of room is tried again once the keys card or the picker's list shuts
+    const roomKey = `${key}|${keys ? 'keys' : ''}|${pickerOpen ? 'picker' : ''}`;
+    const stepped = stepSuitReadout(was, {
+      nowMs,
+      eligible,
+      handoverEndsAtMs: drawn?.handoverEndsAtMs ?? null,
+      key,
+      roomKey,
+      holds,
+      reduced: reducedRef.current,
+      measure: () => (el && box ? suitAskOf(el, box, lastSeenPx.current, glare, says.widthPx, says.heightPx) : null),
+    });
+    // MOTION's 04:05 cure: the craft's lines join the block only where it will stand; a craft chosen and not yet drawn in
+    // the chase, with nothing else holding the block in the corner, means it is about to leave
+    const pending = live && !reducedRef.current && !says.cone && !suitSteered.current && el !== null && !detailsOpen(el) && says.craftId !== null && !(drawn !== null && drawn.chase && drawn.craftId === says.craftId);
+    const next = { ...stepped, shown: suitCraftLines(was.shown, stepped.shown, { craftId: says.craftId, eligible, pending, refused: stepped.roomless && stepped.roomKey === roomKey }) };
+    if (live) suitStepAt.current = nowMs;
+    suit.current = next;
+    if (next.shown !== was.shown) tell(next.shown);
+    writeSuitPlace(el, next.shown.byCraft && next.place ? [next.place.leftPx, next.place.topPx] : null);
+    drawSuitHairline(suitLine.current, next, box);
+    if (!next.shown.byCraft && (next.shown.phase === 'corner' || next.shown.phase === 'placed')) return;
+    if (suitWatch.current) return;
+    const watch = () => {
+      const now = performance.now();
+      if (now - suitStepAt.current > 100) stepSuit(now, false);
+      const s = suit.current.shown;
+      if (!s.byCraft && (s.phase === 'corner' || s.phase === 'placed')) {
+        suitWatch.current = 0;
+        return;
+      }
+      suitWatch.current = window.requestAnimationFrame(watch);
+    };
+    suitWatch.current = window.requestAnimationFrame(watch);
+  };
+  useEffect(
+    () => () => {
+      if (suitWatch.current) window.cancelAnimationFrame(suitWatch.current);
+      suitWatch.current = 0;
+      if (suit.current.shown !== SUIT_READOUT_CORNER) tellSuit.current?.(SUIT_READOUT_CORNER);
+      suit.current = suitReadoutStart(0);
+    },
+    []
+  );
+  // MOTION's 04:05 cure, where the frame loop does not run (Go there's camera flight, the photo's view, the way back):
+  // no leave can follow within frames there, so the craft's lines may join the block where it stands
+  const craftIdNow = craft?.id ?? null;
+  useEffect(() => {
+    const tell = tellSuit.current;
+    if (flying || !tell) return;
+    const s = suit.current;
+    if (s.shown.linesFor === craftIdNow && !s.shown.linesHeld) return;
+    suit.current = { ...s, shown: { ...s.shown, linesFor: craftIdNow, linesHeld: null } };
+    tell(suit.current.shown);
+  }, [flying, craftIdNow]);
   useEffect(() => {
     if (!flying || !cameraRef.current) {
       const was = steerNow.current;
@@ -1210,10 +1330,13 @@ export const FlightStarsLayer: React.FC<{
       const g = gpu.current;
       const star = arrivalRef.current;
       domeDraw.current?.(v);
-      if (g && canvas.current && g.tiles.size > 0) drawFrame(g, v, canvas.current, dpr, gainRef.current, star ? arrivalBloomOf(star, v) : null, star, true, wordsTop.current);
+      const bloom = star ? arrivalBloomOf(star, v) : null;
+      lastBloom.current = bloom;
+      if (g && canvas.current && g.tiles.size > 0) drawFrame(g, v, canvas.current, dpr, gainRef.current, bloom, star, true, wordsTop.current);
       const svg = steerRings.current;
       if (svg) svg.innerHTML = flightRings(session, v, keepOutBoxes(), ringRadius).map((r) => `<circle data-finding-id="${r.findingId}" cx="${r.xPx}" cy="${r.yPx}" r="${ringRadius}" fill="none" stroke="${RING_STROKE}" stroke-width="1"></circle>`).join('');
       craftDraw.current?.(craftNow);
+      stepSuit(performance.now(), true);
       layerEl.current?.setAttribute('data-alive', `${a.bank.toFixed(3)} ${a.speed.toFixed(3)} ${a.brake.toFixed(3)} ${a.roll.toFixed(3)} ${a.fallBack.toFixed(3)}`);
       layerEl.current?.setAttribute('data-rise', rise.current.toFixed(5));
       layerEl.current?.setAttribute('data-from-earth-pc', Math.hypot(s.positionPc[0], s.positionPc[1], s.positionPc[2]).toFixed(4));
@@ -1278,7 +1401,16 @@ export const FlightStarsLayer: React.FC<{
     {!cone && (onPressSky || onDragSky || steering) && (
       <div ref={sky} className="flight-sky" data-testid="flight-sky" data-steering={steer && steering ? 'true' : 'false'} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'auto', touchAction: 'none', cursor: steer ? 'grab' : 'pointer' }} />
     )}
-    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} reduced={reducedRef.current} steer={backNow && backFrom ? { positionPc: backNow.positionPc, rows: backNow.rows, craftRows: rowsCarriedWith(backFrom.craftRows, backFrom.rows, backNow.rows), alive: alive.current, shiftPx: backShift, riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : null} drawRef={craftDraw} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
+    {!cone && (craft || craftSeen) && camera && <FlightCraftLayer camera={camera} craft={craft ?? null} keyCandidates={litCandidates} framing={craftPlace} phone={phone} reduced={reducedRef.current} steer={backNow && backFrom ? { positionPc: backNow.positionPc, rows: backNow.rows, craftRows: rowsCarriedWith(backFrom.craftRows, backFrom.rows, backNow.rows), alive: alive.current, shiftPx: backShift, riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : steer ? { ...aliveFrame(steerNow.current ?? steer, alive.current).craft, shiftPx: steerShift(), riseShare: rise.current, reduced: reducedRef.current, ...(craftClear.current ? { clearOfPx: craftClear.current } : {}) } : null} drawRef={craftDraw} drawnRef={craftDrawn} {...(craftLoad ? { load: craftLoad } : {})} {...(makeCraftRenderer ? { makeRenderer: makeCraftRenderer } : {})} />}
+    {/* suit-readout-place-one: the hairline from the backpack to the readout's head line, over the craft, while the
+        craft carries the readout (drawn from the frame loop, suitReadoutDom.ts; drawn in and out by motion.css); it
+        leaves with the readout's words at Back to Moment; the laptop only */}
+    {onSuitReadout && !phone && (
+      <svg ref={suitLine} className={travellingBack ? 'suit-hairline is-leaving' : 'suit-hairline'} data-testid="suit-hairline" aria-hidden="true" width={viewportWidthPx} height={viewportHeightPx} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <line stroke={SUIT_HAIRLINE_STROKE} strokeWidth={1} pathLength={1} />
+        <circle r={SUIT_HAIRLINE_DOT_R_PX} fill={SUIT_HAIRLINE_DOT_FILL} />
+      </svg>
+    )}
     </>
   );
 };

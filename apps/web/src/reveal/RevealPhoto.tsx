@@ -33,6 +33,7 @@ import { phoneCraftFraming } from '../spatial/flight/craftScene.js';
 import { CRAFT_PICKER_FOOT, craftSpeedSource } from '../spatial/flight/pilotReadout.js';
 import { FlightClock } from '../spatial/flight/pilotReadout.js';
 import { craftFromSearch, type Craft } from '../spatial/flight/crafts.js';
+import { SUIT_READOUT_CORNER, suitReadoutClasses, type SuitReadoutShown } from '../spatial/flight/suitReadout.js';
 import { noDistanceSentence } from '../spatial/flight/flightRings.js';
 import { coneDrawable, coneGeometryOf, coneLines } from '../spatial/flight/coneView.js';
 import { ConeReadout, FlightPills } from '../spatial/flight/ConePieces.js';
@@ -682,11 +683,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // real trip stands under the distances where it did, and on the laptop the craft's name moves out of its lines into the
   // readout's head line, after the Simulated tag
   const tripShown = !readoutFree && craft !== null && picked !== null && placeFinding(picked).kind === 'at_distance';
-  // suit-readout-place-one switches this: the block placed by the craft, under the class by-craft (reveal.css)
-  const readoutByCraft: boolean = false;
-  // suit-readout-place-one sets this too (the lead 04:09, on MOTION-suit-readout-held-timing-NOTE.md): on the laptop the
-  // craft's name and long line join the block only where it will stand, never a corner block about to leave
-  const readoutCraftWords: boolean = true;
+  // suit-readout-place-one: on the laptop the craft carries the readout; the flight's frame loop tells its classes
+  // (suitReadout.ts: by-craft, place-out, place-in) and writes its place on #flight-readout itself
+  const [suitReadout, setSuitReadout] = useState<SuitReadoutShown>(SUIT_READOUT_CORNER);
+  // the lead 04:09, on MOTION-suit-readout-held-timing-NOTE.md (WEB-UX's seam, set here from the frame loop): on the
+  // laptop the craft's name and long line are not drawn while the loop holds them back (suitCraftLines), so they join
+  // the block only where it will stand, never a corner block about to leave
+  const readoutCraftWords: boolean = !craft || suitReadout.linesHeld !== craft.id;
   // There, only the picked star's mark stays (fly, approved)
   // Deep-sky objects on a verified solve (D23): their OpenNGC rows read once from the shipped table
   const solution = session.observationSolution;
@@ -1648,7 +1651,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           data-sky-in={flightSkyIn ? 'true' : 'false'}
           style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(reducedStart ? { opacity: flightSkyIn ? 1 : 0, transition: REDUCED_START_DISSOLVE } : flightSkyIn ? {} : { opacity: 0 }), ...(shadeLeaving ? ({ '--real-sky-shade-mask': realSkyShadeMask(shadeLeaving) } as React.CSSProperties) : {}) }}
         >
-          <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />
+          <FlightStarsLayer session={session} viewportWidthPx={viewW} viewportHeightPx={viewH} craft={craft} onSuitReadout={phone ? undefined : setSuitReadout} craftFraming={phone ? phoneCraftFraming(viewW, readoutTopPx ?? viewH - PHONE_READOUT_FOOT_PX) : undefined} cone={cone} onNoDistanceCount={setNoDistance} phone={phone} steering={steering} freeFlight={freeFlight} onPressSky={phone ? undefined : () => (freeFlight ? onEndFreeFlight?.() : setSteeringAsked((on) => !on))} onDragSky={steering ? undefined : phone ? onPhoneSteer : () => setSteeringAsked(true)} onSteer={setSteered} autopilot onTakeSteering={phone ? onPhoneSteer : () => setSteeringAsked(true)} onSkyDome={setDomeDrawn} onStarsDrawn={setFlightStarsDrawn} />
         </div>
       )}
       {rect && <PhotoCorners rect={rect} />}
@@ -1911,7 +1914,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {(!answer || phone) && shownFlight && !cone && (
         <section
           ref={phone ? readoutRef : setLaptopReadout}
-          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${readoutByCraft ? ' by-craft' : ''}${readoutSwapping ? ' is-swapping' : ''}${returning ? ' is-leaving' : ''}`}
+          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${suitReadoutClasses(suitReadout)}${readoutSwapping ? ' is-swapping' : ''}${returning ? ' is-leaving' : ''}`}
           inert={returning && !phone}
           id={phone ? undefined : 'flight-readout'}
           data-testid="flight-readout"

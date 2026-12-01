@@ -67,6 +67,15 @@ export const ARRIVAL_GLARE_AT_FLOOR = 0.35;
 const ARRIVAL_GLARE_WIDTH = 0.5;
 const GLARE_AT_EDGE = Math.exp(-1 / (ARRIVAL_GLARE_WIDTH * ARRIVAL_GLARE_WIDTH));
 
+/**
+ * suit-readout-place-one, version two (the lead's 03:53 ruling: the readout's tag never where the star's glare stands, its
+ * radius from the arrival's own figures): where the glare stands, the radius at which its wide glare falls to 1/e, half
+ * the bloom's radius (ARRIVAL_GLARE_WIDTH); past it the glow under words is the faint skirt the words win over.
+ */
+export function arrivalGlareRadiusPx(bloomDiameterPx: number): number {
+  return Number.isFinite(bloomDiameterPx) && bloomDiameterPx > 0 ? (ARRIVAL_GLARE_WIDTH * bloomDiameterPx) / 2 : 0;
+}
+
 /** The flight star sprite's largest size in CSS pixels (flightStarShader.ts clamps it at 22): the disc shows only past it. */
 export const STAR_SPRITE_PX = 22;
 /** The Sun's effective temperature in kelvins (IAU 2015 Resolution B3, nominal). */

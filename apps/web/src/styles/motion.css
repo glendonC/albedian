@@ -765,3 +765,78 @@
 .predsky ~ .ask-bar:has(> .look-main)::before {
   animation-delay: var(--look-mo-delay-words-in);
 }
+
+/* suit-readout-place-one (the owner's yes to the suit screen's direction A, 1 Dec 03:04; MOTION's timing note, its CSS
+   as given): on the laptop, where the readout's place changes (to the craft, to the corner, or anew), it leaves where it
+   stands, its words out and then its frame, and arrives in the new place, its frame in and its words after it, as the
+   readout's own words come in (suitReadout.ts says when). place-out holds it out of sight until the arrive; place-in
+   stays until the next leave, so the shade's entrance never starts again. The tag belongs to the frame: at full on the
+   arrive's first frame, as at the readout's mount, and out with the frame after the words, the last part to leave; so
+   the head row does not fade whole, and its words fade on their own. Between the leave and the arrive the status
+   column's Simulated tag stands top left, as after Back to Moment's leave today. Not scoped to by-craft: a corner arrive
+   takes it too. */
+.flight-readout.place-out > :not(.flight-readout__head),
+.flight-readout.place-out > .flight-readout__head > :not([data-evidence-class="simulated"]) {
+  /* version three (LOOK's eye on version two, the lead 04:36): the words go out by a transition from the opacity they
+     stand at, not an animation from full: a word still in its own words-in wait (an arrive met at once by a leave), or
+     one mounted while the block leaves (the rest line), never shows at full; a word fully in goes out as before */
+  animation: none;
+  opacity: 0;
+  translate: 0 var(--look-mo-rise);
+  transition: opacity var(--look-mo-dur-words-out) var(--look-mo-ease-std), translate var(--look-mo-dur-words-out) var(--look-mo-ease-std);
+}
+
+.flight-readout:is(.place-out, .place-in) > .flight-readout__head {
+  animation: none;
+}
+
+.flight-readout.place-out::before,
+.flight-readout.place-out > .flight-readout__head > [data-evidence-class="simulated"] {
+  animation: look-mo-frame-out var(--look-mo-dur-frame-out) var(--look-mo-ease-frame-out) var(--look-mo-dur-words-out) both;
+}
+
+.flight-readout.place-in::before {
+  animation: look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
+}
+
+.flight-readout.place-in > .flight-readout__head > [data-evidence-class="simulated"] {
+  animation: none;
+}
+
+/* (place-in stays on while the block stands, so it steps aside while WEB-UX's words swap runs, is-swapping, or its rule,
+   of equal weight and earlier, would never take the words out at Fly on your own and back) */
+.flight-readout.place-in:not(.is-swapping) > :not(.flight-readout__head),
+.flight-readout.place-in > .flight-readout__head > :not([data-evidence-class="simulated"]) {
+  animation: look-mo-words-in var(--look-mo-dur-words-in) var(--look-mo-ease-std) calc(var(--look-mo-delay-words-in) + var(--look-mo-stagger)) both;
+}
+
+/* ...and its hairline to the craft (UIUX-suit-readout-READY.md item 7) is the block's frame, as a card's leader line is:
+   drawn from the backpack with the shade, drawn back out with it after the words, and none in the corner; at Back to
+   Moment it leaves with the readout's words, so it never stands alone (fade-with-words-one) */
+.suit-hairline line {
+  stroke-dasharray: 1;
+}
+
+.suit-hairline:not([data-place]) {
+  opacity: 0;
+}
+
+.suit-hairline[data-place="in"] line {
+  animation: look-mo-line-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
+}
+
+.suit-hairline[data-place="in"] circle {
+  animation: look-mo-frame-in var(--look-mo-dur-frame-in) var(--look-mo-ease-frame-in) both;
+}
+
+.suit-hairline[data-place="out"] line {
+  animation: look-mo-line-out var(--look-mo-dur-frame-out) var(--look-mo-ease-frame-out) var(--look-mo-dur-words-out) both;
+}
+
+.suit-hairline[data-place="out"] circle {
+  animation: look-mo-frame-out var(--look-mo-dur-frame-out) var(--look-mo-ease-frame-out) var(--look-mo-dur-words-out) both;
+}
+
+.suit-hairline.is-leaving {
+  animation: look-mo-words-out var(--look-mo-dur-words-out) var(--look-mo-ease-std) both;
+}

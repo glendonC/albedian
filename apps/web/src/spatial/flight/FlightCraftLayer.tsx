@@ -219,6 +219,31 @@ interface HandedPose {
  */
 export const HANDOVER_EASE_S = 3 * ALIVE_TAU.speed;
 
+/**
+ * suit-readout-place-one: what the readout's place reads of the craft as last drawn: its box (CSS pixels, the placed
+ * box for its framing, so it moves with the rise, the bank and the hand-over, not with each limb), whether it was drawn
+ * in the chase, when its hand-over to the chase settles while one is going on, and which craft it is.
+ */
+export interface CraftDrawn {
+  box: { left: number; top: number; right: number; bottom: number } | null;
+  chase: boolean;
+  handoverEndsAtMs: number | null;
+  craftId: string | null;
+}
+
+/** The craft as `g` last drew it for the steering frame `s` (CraftDrawn). */
+function craftDrawnOf(g: CraftGpu, s: Steer | undefined): CraftDrawn {
+  const b = g.lastBox;
+  const chase = Boolean(s?.alive && s.craftRows);
+  const h = g.shown?.handover;
+  return {
+    box: b ? { left: b.x0, top: b.y0, right: b.x1, bottom: b.y1 } : null,
+    chase,
+    handoverEndsAtMs: chase && h ? h.atMs + HANDOVER_EASE_S * 1000 : null,
+    craftId: g.shown?.craft.id ?? null,
+  };
+}
+
 /** A craft's forward and up as a square set of axes (z forward, y up made square to it, x across), for one turn between two. */
 function axesRows(forward: Vec3, up: Vec3): WcsCameraRows {
   const fn = Math.hypot(...forward) || 1;
@@ -550,15 +575,19 @@ export const FlightCraftLayer: React.FC<{
    * each frame with the camera of that frame (no React render per frame).
    */
   drawRef?: React.MutableRefObject<((steer: Steer) => void) | null>;
+  /** suit-readout-place-one: filled on each drawn frame with what the readout's place reads (CraftDrawn). */
+  drawnRef?: React.MutableRefObject<CraftDrawn | null>;
   /** Stars the key may come from besides the Sun: the star flown to (craftLight.ts lightCandidateOfFinding). */
   keyCandidates?: readonly LightCandidate[];
-}> = ({ camera, craft, load, makeRenderer = makeWebGlRenderer, steer = null, framing, phone = false, reduced = false, drawRef, keyCandidates = NO_CANDIDATES }) => {
+}> = ({ camera, craft, load, makeRenderer = makeWebGlRenderer, steer = null, framing, phone = false, reduced = false, drawRef, drawnRef, keyCandidates = NO_CANDIDATES }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const gpu = useRef<CraftGpu | null>(null);
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
   const steerRef = useRef(steer);
   steerRef.current = steer;
+  const drawnRefRef = useRef(drawnRef);
+  drawnRefRef.current = drawnRef;
   const framingRef = useRef(framing);
   framingRef.current = framing;
   const phoneRef = useRef(phone);
@@ -589,6 +618,7 @@ export const FlightCraftLayer: React.FC<{
   const tellDrawn = (g: CraftGpu, s: Steer | undefined) => {
     const b = g.lastBox;
     if (b) root.current?.setAttribute('data-box', [b.x0, b.y0, b.x1, b.y1].map((v) => v.toFixed(1)).join(','));
+    if (drawnRefRef.current) drawnRefRef.current.current = craftDrawnOf(g, s);
     if (typeof g.lastDiameterPx === 'number') root.current?.setAttribute('data-diameter', g.lastDiameterPx.toFixed(2));
     root.current?.setAttribute('data-pose', s?.alive && s.craftRows ? 'chase' : 'rest');
     if (g.shown) root.current?.setAttribute('data-fill-ao', g.shown.cached.fillAo);

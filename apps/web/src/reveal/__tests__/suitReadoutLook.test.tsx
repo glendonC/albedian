@@ -304,8 +304,8 @@ describe('the by-craft look (reveal.css and motion.css)', () => {
 // them through one seam, true without that unit, as above
 describe("the craft's words seam for the place unit", () => {
   const source = fs.readFileSync(path.resolve(here, '../RevealPhoto.tsx'), 'utf8');
-  it("gates the head line's craft name and the laptop's long line on one seam, true until the place unit sets it", () => {
-    expect(source).toContain('const readoutCraftWords: boolean = true;');
+  it("gates the head line's craft name and the laptop's long line on one seam, which the place unit sets from its frame loop", () => {
+    expect(source).toContain('const readoutCraftWords: boolean = !craft || suitReadout.linesHeld !== craft.id;');
     expect(source).toContain('{craft && readoutCraftWords && <span className="flight-readout__craft">{craft.name}</span>}');
     expect(source).toMatch(/\{tripShown && craft && picked && \(phone \|\| readoutCraftWords\) && \(\s*<PilotTrip /);
   });
