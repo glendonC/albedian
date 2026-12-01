@@ -1,0 +1,2402 @@
+{
+ "measured": "Chrome headless, phone emulation at 390 wide (dpr 2) and the laptop at 1440 by 900, the field build of f159f3db9 (phone-marks-in-slot-one) on main f37fed8ba, the sample night rp-b-16, 1 Dec 00:14. In the marks layer px: each drawn mark\u2019s centre, kind, deep-sky and picked flags, name side, may-be-off ring half width (its svg, else null) and laid-out name box; the hint\u2019s size, built class and box; the words on the screen (credit, status lines, legend)",
+ "sizes": [
+  {
+   "window": [
+    390,
+    637
+   ],
+   "hint": {
+    "widthPx": 141,
+    "heightPx": 17,
+    "box": {
+     "x0": 31,
+     "y0": 428,
+     "x1": 172.3,
+     "y1": 444.8
+    },
+    "built": "reveal-hint"
+   },
+   "words": [
+    {
+     "what": "sample-credit: TBOE PC Ohm / Wikimedia Commons / CC0",
+     "box": {
+      "x0": 123.6,
+      "y0": 431,
+      "x1": 366,
+      "y1": 447
+     }
+    }
+   ],
+   "marks": [
+    {
+     "id": "finding-openngc-NGC6475",
+     "name": "Ptolemy's Cluster",
+     "xPx": 26.9109,
+     "yPx": 375.006,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 38.9,
+      "y0": 369.5,
+      "x1": 125.4,
+      "y1": 380.5
+     }
+    },
+    {
+     "id": "finding-openngc-IC4665",
+     "name": null,
+     "xPx": 319.308,
+     "yPx": 278.945,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6405",
+     "name": null,
+     "xPx": 54.298,
+     "yPx": 388.694,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4715",
+     "name": null,
+     "xPx": 133.855,
+     "yPx": 291.783,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4725",
+     "name": null,
+     "xPx": 119.943,
+     "yPx": 269.792,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4756",
+     "name": null,
+     "xPx": 282.016,
+     "yPx": 188.709,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6530",
+     "name": null,
+     "xPx": 100.731,
+     "yPx": 327.6,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6633",
+     "name": null,
+     "xPx": 297.357,
+     "yPx": 205.869,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6254",
+     "name": null,
+     "xPx": 283.844,
+     "yPx": 392.314,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6374",
+     "name": null,
+     "xPx": 54.3517,
+     "yPx": 398.784,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6494",
+     "name": null,
+     "xPx": 142.919,
+     "yPx": 324.968,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6402",
+     "name": null,
+     "xPx": 262.366,
+     "yPx": 317.475,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6523",
+     "name": null,
+     "xPx": 101.066,
+     "yPx": 328.976,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6705",
+     "name": null,
+     "xPx": 192.74,
+     "yPx": 201.895,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6531",
+     "name": null,
+     "xPx": 114.193,
+     "yPx": 322.904,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4703",
+     "name": "Eagle Nebula",
+     "xPx": 164.113,
+     "yPx": 275.954,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 176.1,
+      "y0": 270.5,
+      "x1": 241.5,
+      "y1": 281.5
+     }
+    },
+    {
+     "id": "finding-openngc-NGC6605",
+     "name": null,
+     "xPx": 157.934,
+     "yPx": 283.258,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6611",
+     "name": null,
+     "xPx": 164.456,
+     "yPx": 276.07,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4512265810537057664",
+     "name": null,
+     "xPx": 376,
+     "yPx": 132,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4506929502678142336",
+     "name": null,
+     "xPx": 342,
+     "yPx": 119,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-86032",
+     "name": null,
+     "xPx": 381,
+     "yPx": 280,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-93864",
+     "name": null,
+     "xPx": 33,
+     "yPx": 240,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4482432246132106496",
+     "name": null,
+     "xPx": 334,
+     "yPx": 231,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4254395871029677952",
+     "name": null,
+     "xPx": 191,
+     "yPx": 172,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89962",
+     "name": null,
+     "xPx": 235,
+     "yPx": 243,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-92855",
+     "name": null,
+     "xPx": 52,
+     "yPx": 254,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-86742",
+     "name": null,
+     "xPx": 313,
+     "yPx": 287,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-94141",
+     "name": null,
+     "xPx": 79,
+     "yPx": 215,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4084474835781915392",
+     "name": null,
+     "xPx": 91,
+     "yPx": 185,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-83000",
+     "name": null,
+     "xPx": 387,
+     "yPx": 357,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4164319171172759040",
+     "name": null,
+     "xPx": 204,
+     "yPx": 298,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-90496",
+     "name": null,
+     "xPx": 79,
+     "yPx": 294,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4472097420946809600",
+     "name": null,
+     "xPx": 297,
+     "yPx": 284,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4081642115877635840",
+     "name": null,
+     "xPx": 78,
+     "yPx": 225,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4084834822776246272",
+     "name": null,
+     "xPx": 88,
+     "yPx": 234,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-90185",
+     "name": "Kaus Australis",
+     "xPx": 12,
+     "yPx": 327,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 28,
+      "y0": 321.5,
+      "x1": 98,
+      "y1": 332.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4156500578347841408",
+     "name": null,
+     "xPx": 191,
+     "yPx": 234,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89931",
+     "name": null,
+     "xPx": 50,
+     "yPx": 318,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-85696",
+     "name": null,
+     "xPx": 17,
+     "yPx": 419,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-85927",
+     "name": "Shaula",
+     "xPx": 17,
+     "yPx": 414,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 33,
+      "y0": 408.5,
+      "x1": 67.1,
+      "y1": 419.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4254220979971917056",
+     "name": null,
+     "xPx": 189,
+     "yPx": 183,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4184011836737423872",
+     "name": null,
+     "xPx": 104,
+     "yPx": 179,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-88635",
+     "name": null,
+     "xPx": 55,
+     "yPx": 343,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4469314179061640320",
+     "name": null,
+     "xPx": 289,
+     "yPx": 262,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4255143126653060352",
+     "name": null,
+     "xPx": 206,
+     "yPx": 204,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-5961830948155839360",
+     "name": null,
+     "xPx": 2,
+     "yPx": 414,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    }
+   ]
+  },
+  {
+   "window": [
+    390,
+    844
+   ],
+   "hint": {
+    "widthPx": 141,
+    "heightPx": 17,
+    "box": {
+     "x0": 188.4,
+     "y0": 156,
+     "x1": 329.6,
+     "y1": 172.8
+    },
+    "built": "reveal-hint is-under"
+   },
+   "words": [
+    {
+     "what": "sample-credit: TBOE PC Ohm / Wikimedia Commons / CC0",
+     "box": {
+      "x0": 123.6,
+      "y0": 638,
+      "x1": 366,
+      "y1": 654
+     }
+    }
+   ],
+   "marks": [
+    {
+     "id": "finding-openngc-NGC6475",
+     "name": "Ptolemy's Cluster",
+     "xPx": 26.9109,
+     "yPx": 478.506,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 38.9,
+      "y0": 473,
+      "x1": 125.4,
+      "y1": 484
+     }
+    },
+    {
+     "id": "finding-openngc-Cl399",
+     "name": null,
+     "xPx": 370.595,
+     "yPx": 151.701,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4592",
+     "name": null,
+     "xPx": 194.235,
+     "yPx": 623.993,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4665",
+     "name": null,
+     "xPx": 319.308,
+     "yPx": 382.445,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6405",
+     "name": null,
+     "xPx": 54.298,
+     "yPx": 492.194,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4715",
+     "name": null,
+     "xPx": 133.855,
+     "yPx": 395.283,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4725",
+     "name": null,
+     "xPx": 119.943,
+     "yPx": 373.292,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4756",
+     "name": null,
+     "xPx": 282.016,
+     "yPx": 292.209,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6530",
+     "name": null,
+     "xPx": 100.731,
+     "yPx": 431.1,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6633",
+     "name": null,
+     "xPx": 297.357,
+     "yPx": 309.369,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4605",
+     "name": null,
+     "xPx": 140.641,
+     "yPx": 598.727,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6254",
+     "name": null,
+     "xPx": 283.844,
+     "yPx": 495.814,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4604",
+     "name": null,
+     "xPx": 156.084,
+     "yPx": 604.277,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6121",
+     "name": null,
+     "xPx": 131.47,
+     "yPx": 615.807,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6281",
+     "name": null,
+     "xPx": 19.9471,
+     "yPx": 568.772,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6374",
+     "name": null,
+     "xPx": 54.3517,
+     "yPx": 502.284,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6494",
+     "name": null,
+     "xPx": 142.919,
+     "yPx": 428.468,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6273",
+     "name": null,
+     "xPx": 118.317,
+     "yPx": 539.729,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6402",
+     "name": null,
+     "xPx": 262.366,
+     "yPx": 420.975,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6523",
+     "name": null,
+     "xPx": 101.066,
+     "yPx": 432.476,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6705",
+     "name": null,
+     "xPx": 192.74,
+     "yPx": 305.395,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6531",
+     "name": null,
+     "xPx": 114.193,
+     "yPx": 426.404,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4703",
+     "name": "Eagle Nebula",
+     "xPx": 164.113,
+     "yPx": 379.454,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 176.1,
+      "y0": 374,
+      "x1": 241.5,
+      "y1": 385
+     }
+    },
+    {
+     "id": "finding-openngc-NGC6605",
+     "name": null,
+     "xPx": 157.934,
+     "yPx": 386.758,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6611",
+     "name": null,
+     "xPx": 164.456,
+     "yPx": 379.57,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-star-tarazed",
+     "name": null,
+     "xPx": 276,
+     "yPx": 146,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-star-altair",
+     "name": "Altair",
+     "xPx": 259,
+     "yPx": 142,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 275,
+      "y0": 136.5,
+      "x1": 301,
+      "y1": 147.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4224225924761329792",
+     "name": null,
+     "xPx": 168,
+     "yPx": 135,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-star-alshain",
+     "name": null,
+     "xPx": 236,
+     "yPx": 142,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4314399312979641728",
+     "name": null,
+     "xPx": 328,
+     "yPx": 216,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4240272953377646592",
+     "name": null,
+     "xPx": 197,
+     "yPx": 168,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-1824277055360974720",
+     "name": null,
+     "xPx": 343,
+     "yPx": 129,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4512265810537057664",
+     "name": null,
+     "xPx": 376,
+     "yPx": 235,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-1823991938314881152",
+     "name": null,
+     "xPx": 337,
+     "yPx": 130,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4506929502678142336",
+     "name": null,
+     "xPx": 342,
+     "yPx": 223,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4295095221652796160",
+     "name": null,
+     "xPx": 259,
+     "yPx": 183,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4238245591376160768",
+     "name": null,
+     "xPx": 193,
+     "yPx": 208,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-86032",
+     "name": null,
+     "xPx": 381,
+     "yPx": 383,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-93864",
+     "name": null,
+     "xPx": 33,
+     "yPx": 344,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4482432246132106496",
+     "name": null,
+     "xPx": 334,
+     "yPx": 335,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4254395871029677952",
+     "name": null,
+     "xPx": 191,
+     "yPx": 275,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89962",
+     "name": null,
+     "xPx": 235,
+     "yPx": 346,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-92855",
+     "name": null,
+     "xPx": 52,
+     "yPx": 358,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-86742",
+     "name": null,
+     "xPx": 313,
+     "yPx": 390,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-94141",
+     "name": null,
+     "xPx": 79,
+     "yPx": 318,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4084474835781915392",
+     "name": null,
+     "xPx": 91,
+     "yPx": 288,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-83000",
+     "name": null,
+     "xPx": 387,
+     "yPx": 461,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4164319171172759040",
+     "name": null,
+     "xPx": 204,
+     "yPx": 401,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-90496",
+     "name": null,
+     "xPx": 79,
+     "yPx": 397,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4472097420946809600",
+     "name": null,
+     "xPx": 297,
+     "yPx": 388,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4081642115877635840",
+     "name": null,
+     "xPx": 78,
+     "yPx": 328,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4084834822776246272",
+     "name": null,
+     "xPx": 88,
+     "yPx": 338,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-80763",
+     "name": "Antares",
+     "xPx": 130,
+     "yPx": 604,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 146,
+      "y0": 598.5,
+      "x1": 184,
+      "y1": 609.5
+     }
+    },
+    {
+     "id": "finding-hip-90185",
+     "name": "Kaus Australis",
+     "xPx": 12,
+     "yPx": 431,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 28,
+      "y0": 425.5,
+      "x1": 98,
+      "y1": 436.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4156500578347841408",
+     "name": null,
+     "xPx": 191,
+     "yPx": 338,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89931",
+     "name": null,
+     "xPx": 50,
+     "yPx": 421,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-85696",
+     "name": null,
+     "xPx": 17,
+     "yPx": 523,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-82396",
+     "name": null,
+     "xPx": 57,
+     "yPx": 584,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-85927",
+     "name": "Shaula",
+     "xPx": 17,
+     "yPx": 518,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 33,
+      "y0": 512.5,
+      "x1": 67.1,
+      "y1": 523.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4254220979971917056",
+     "name": null,
+     "xPx": 189,
+     "yPx": 286,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4184011836737423872",
+     "name": null,
+     "xPx": 104,
+     "yPx": 282,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-88635",
+     "name": null,
+     "xPx": 55,
+     "yPx": 446,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4469314179061640320",
+     "name": null,
+     "xPx": 289,
+     "yPx": 365,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4255143126653060352",
+     "name": null,
+     "xPx": 206,
+     "yPx": 308,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-80112",
+     "name": null,
+     "xPx": 140,
+     "yPx": 618,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-81266",
+     "name": null,
+     "xPx": 113,
+     "yPx": 595,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-5961830948155839360",
+     "name": null,
+     "xPx": 2,
+     "yPx": 518,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-79882",
+     "name": null,
+     "xPx": 308,
+     "yPx": 576,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    }
+   ]
+  },
+  {
+   "window": [
+    1440,
+    900
+   ],
+   "hint": {
+    "widthPx": 141,
+    "heightPx": 17,
+    "box": {
+     "x0": 674.7,
+     "y0": 56,
+     "x1": 816,
+     "y1": 72.8
+    },
+    "built": "reveal-hint is-left"
+   },
+   "words": [
+    {
+     "what": "status line: Calibrated \u00b7 43 matched",
+     "box": {
+      "x0": 36,
+      "y0": 70,
+      "x1": 336,
+      "y1": 90.1
+     }
+    },
+    {
+     "what": "status line: 30 of 32 held-out stars landed",
+     "box": {
+      "x0": 36,
+      "y0": 90.1,
+      "x1": 336,
+      "y1": 110.3
+     }
+    },
+    {
+     "what": "status line: The file gives no time zone, so the time",
+     "box": {
+      "x0": 36,
+      "y0": 122.3,
+      "x1": 336,
+      "y1": 174.5
+     }
+    },
+    {
+     "what": "status line: The Sun was about 43 degrees below the h",
+     "box": {
+      "x0": 36,
+      "y0": 232.5,
+      "x1": 336,
+      "y1": 302
+     }
+    },
+    {
+     "what": "reveal-legend: In this photo43Catalog matched680Predict",
+     "box": {
+      "x0": 36,
+      "y0": 749,
+      "x1": 284.3,
+      "y1": 864
+     }
+    },
+    {
+     "what": "sample-credit: TBOE PC Ohm / Wikimedia Commons / CC0",
+     "box": {
+      "x0": 1102.6,
+      "y0": 820,
+      "x1": 1345,
+      "y1": 868
+     }
+    }
+   ],
+   "marks": [
+    {
+     "id": "finding-openngc-NGC6475",
+     "name": "Ptolemy's Cluster",
+     "xPx": 429.077,
+     "yPx": 623.952,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 441.1,
+      "y0": 617.4,
+      "x1": 543.3,
+      "y1": 630.4
+     }
+    },
+    {
+     "id": "finding-openngc-Cl399",
+     "name": null,
+     "xPx": 1023.91,
+     "yPx": 58.3291,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4665",
+     "name": null,
+     "xPx": 935.149,
+     "yPx": 457.693,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6405",
+     "name": "Butterfly Cluster",
+     "xPx": 476.477,
+     "yPx": 647.644,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 488.5,
+      "y0": 641.1,
+      "x1": 584.1,
+      "y1": 654.1
+     }
+    },
+    {
+     "id": "finding-openngc-IC4715",
+     "name": null,
+     "xPx": 614.173,
+     "yPx": 479.913,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4725",
+     "name": null,
+     "xPx": 590.093,
+     "yPx": 441.851,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4756",
+     "name": null,
+     "xPx": 870.605,
+     "yPx": 301.515,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6530",
+     "name": null,
+     "xPx": 556.841,
+     "yPx": 541.904,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6633",
+     "name": null,
+     "xPx": 897.156,
+     "yPx": 331.216,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6254",
+     "name": null,
+     "xPx": 873.768,
+     "yPx": 653.909,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6281",
+     "name": null,
+     "xPx": 417.024,
+     "yPx": 780.183,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6374",
+     "name": null,
+     "xPx": 476.57,
+     "yPx": 665.107,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6494",
+     "name": null,
+     "xPx": 629.86,
+     "yPx": 537.349,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6273",
+     "name": null,
+     "xPx": 587.279,
+     "yPx": 729.915,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6402",
+     "name": null,
+     "xPx": 836.595,
+     "yPx": 524.381,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6523",
+     "name": null,
+     "xPx": 557.422,
+     "yPx": 544.286,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6705",
+     "name": "Wild Duck Cluster",
+     "xPx": 716.088,
+     "yPx": 324.337,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": true,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 599.6,
+      "y0": 317.8,
+      "x1": 704.1,
+      "y1": 330.8
+     }
+    },
+    {
+     "id": "finding-openngc-NGC6531",
+     "name": null,
+     "xPx": 580.141,
+     "yPx": 533.777,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-IC4703",
+     "name": "Eagle Nebula",
+     "xPx": 666.542,
+     "yPx": 452.517,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 678.5,
+      "y0": 446,
+      "x1": 755.9,
+      "y1": 459
+     }
+    },
+    {
+     "id": "finding-openngc-NGC6605",
+     "name": null,
+     "xPx": 655.848,
+     "yPx": 465.158,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-openngc-NGC6611",
+     "name": null,
+     "xPx": 667.136,
+     "yPx": 452.717,
+     "kind": "predicted",
+     "deepSky": true,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-star-tarazed",
+     "name": "Tarazed",
+     "xPx": 860,
+     "yPx": 48,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 879,
+      "y0": 41.5,
+      "x1": 924.4,
+      "y1": 54.5
+     }
+    },
+    {
+     "id": "finding-star-altair",
+     "name": "Altair",
+     "xPx": 830,
+     "yPx": 42,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 849,
+      "y0": 35.5,
+      "x1": 879.7,
+      "y1": 48.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4224225924761329792",
+     "name": null,
+     "xPx": 673,
+     "yPx": 30,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-star-alshain",
+     "name": null,
+     "xPx": 791,
+     "yPx": 42,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4314399312979641728",
+     "name": "Okab",
+     "xPx": 951,
+     "yPx": 170,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": true,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 900.9,
+      "y0": 163.5,
+      "x1": 932,
+      "y1": 176.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4240272953377646592",
+     "name": null,
+     "xPx": 724,
+     "yPx": 87,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-1824277055360974720",
+     "name": null,
+     "xPx": 975,
+     "yPx": 19,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4512265810537057664",
+     "name": null,
+     "xPx": 1033,
+     "yPx": 203,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-1823991938314881152",
+     "name": null,
+     "xPx": 966,
+     "yPx": 20,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4506929502678142336",
+     "name": null,
+     "xPx": 974,
+     "yPx": 181,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4295095221652796160",
+     "name": null,
+     "xPx": 830,
+     "yPx": 112,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4238245591376160768",
+     "name": null,
+     "xPx": 717,
+     "yPx": 155,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-86032",
+     "name": "Rasalhague",
+     "xPx": 1042,
+     "yPx": 459,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": true,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 954.4,
+      "y0": 452.5,
+      "x1": 1023,
+      "y1": 465.5
+     }
+    },
+    {
+     "id": "finding-hip-93864",
+     "name": null,
+     "xPx": 439,
+     "yPx": 391,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4482432246132106496",
+     "name": null,
+     "xPx": 960,
+     "yPx": 376,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4254395871029677952",
+     "name": null,
+     "xPx": 713,
+     "yPx": 273,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89962",
+     "name": null,
+     "xPx": 790,
+     "yPx": 395,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-92855",
+     "name": "Nunki",
+     "xPx": 473,
+     "yPx": 415,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 492,
+      "y0": 408.5,
+      "x1": 525.9,
+      "y1": 421.5
+     }
+    },
+    {
+     "id": "finding-hip-86742",
+     "name": "Cebalrai",
+     "xPx": 925,
+     "yPx": 472,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 944,
+      "y0": 465.5,
+      "x1": 992,
+      "y1": 478.5
+     }
+    },
+    {
+     "id": "finding-hip-94141",
+     "name": "Albaldah",
+     "xPx": 518,
+     "yPx": 346,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 537,
+      "y0": 339.5,
+      "x1": 588.2,
+      "y1": 352.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4084474835781915392",
+     "name": null,
+     "xPx": 539,
+     "yPx": 295,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-83000",
+     "name": null,
+     "xPx": 1052,
+     "yPx": 593,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4164319171172759040",
+     "name": "Nu Ophiuchi",
+     "xPx": 736,
+     "yPx": 490,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 755,
+      "y0": 483.5,
+      "x1": 826.3,
+      "y1": 496.5
+     }
+    },
+    {
+     "id": "finding-hip-90496",
+     "name": "Kaus Borealis",
+     "xPx": 518,
+     "yPx": 483,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": true,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 420,
+      "y0": 476.5,
+      "x1": 499,
+      "y1": 489.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4472097420946809600",
+     "name": null,
+     "xPx": 896,
+     "yPx": 467,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4081642115877635840",
+     "name": null,
+     "xPx": 517,
+     "yPx": 364,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4084834822776246272",
+     "name": "Xi2 Sagittarii",
+     "xPx": 534,
+     "yPx": 380,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 553,
+      "y0": 373.5,
+      "x1": 626.4,
+      "y1": 386.5
+     }
+    },
+    {
+     "id": "finding-hip-90185",
+     "name": "Kaus Australis",
+     "xPx": 404,
+     "yPx": 542,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 423,
+      "y0": 535.5,
+      "x1": 505.7,
+      "y1": 548.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4156500578347841408",
+     "name": null,
+     "xPx": 712,
+     "yPx": 380,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-89931",
+     "name": "Kaus Media",
+     "xPx": 470,
+     "yPx": 525,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 489,
+      "y0": 518.5,
+      "x1": 556.4,
+      "y1": 531.5
+     }
+    },
+    {
+     "id": "finding-hip-85696",
+     "name": "Lesath",
+     "xPx": 411,
+     "yPx": 701,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 430,
+      "y0": 694.5,
+      "x1": 469.2,
+      "y1": 707.5
+     }
+    },
+    {
+     "id": "finding-hip-82396",
+     "name": "Larawag",
+     "xPx": 481,
+     "yPx": 806,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 500,
+      "y0": 799.5,
+      "x1": 550.2,
+      "y1": 812.5
+     }
+    },
+    {
+     "id": "finding-hip-85927",
+     "name": "Shaula",
+     "xPx": 412,
+     "yPx": 692,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 431,
+      "y0": 685.5,
+      "x1": 471.3,
+      "y1": 698.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4254220979971917056",
+     "name": null,
+     "xPx": 709,
+     "yPx": 291,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4184011836737423872",
+     "name": null,
+     "xPx": 562,
+     "yPx": 285,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-88635",
+     "name": "Alnasl",
+     "xPx": 477,
+     "yPx": 568,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": {
+      "x0": 496,
+      "y0": 561.5,
+      "x1": 531.8,
+      "y1": 574.5
+     }
+    },
+    {
+     "id": "finding-gaia-dr3-4469314179061640320",
+     "name": null,
+     "xPx": 883,
+     "yPx": 428,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-4255143126653060352",
+     "name": null,
+     "xPx": 738,
+     "yPx": 329,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-81266",
+     "name": null,
+     "xPx": 579,
+     "yPx": 826,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-gaia-dr3-5961830948155839360",
+     "name": null,
+     "xPx": 387,
+     "yPx": 692,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    },
+    {
+     "id": "finding-hip-79882",
+     "name": null,
+     "xPx": 916,
+     "yPx": 793,
+     "kind": "catalog",
+     "deepSky": false,
+     "picked": false,
+     "nameOnLeft": false,
+     "maybeOffPx": null,
+     "nameBox": null
+    }
+   ]
+  }
+ ]
+}

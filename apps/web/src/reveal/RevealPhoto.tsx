@@ -42,7 +42,7 @@ import { placeFinding } from '../spatial/flight/flightFrame.js';
 import { isSideways, phoneSlotIn, phoneSlotRect } from './phoneSlot.js';
 import { phonePillsFit } from './phonePillsRow.js';
 import { cardMarkShift, coveredBySidewaysCard, sidewaysCardBox } from './cardMark.js';
-import { hintPlace, markRingPx, pressedMark, type Box, type DrawnRing, type HintPlace } from './markPress.js';
+import { hintChoice, markRingPx, pressedMark, type Box, type DrawnRing, type HintChoice, type HintPlace } from './markPress.js';
 import { useNamesReadAhead } from './namesAhead.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
@@ -61,12 +61,21 @@ const STAR_CARD_LINES = 7;
  * predicted ring, an unnamed star or a deep-sky symbol.
  */
 export function pressHintMarkOf(marks: readonly RevealMark[]): RevealMark | null {
-  return (
-    [...marks]
-      .filter((mark) => mark.kind === 'catalog' && mark.name !== null && mark.deepSky === null)
-      .sort((a, b) => (a.finding.catalogRef?.apparentMagnitude ?? 99) - (b.finding.catalogRef?.apparentMagnitude ?? 99))[0] ?? null
-  );
+  return pressHintCandidatesOf(marks)[0] ?? null;
 }
+
+/**
+ * The marks the first hint may stand beside, brightest first (press-hint-in-slot-one, UIUX-first-use-wow-READY.md point
+ * 5): the drawn named matched stars; never a predicted ring, an unnamed star or a deep-sky symbol.
+ */
+export function pressHintCandidatesOf(marks: readonly RevealMark[]): RevealMark[] {
+  return [...marks]
+    .filter((mark) => mark.kind === 'catalog' && mark.name !== null && mark.deepSky === null)
+    .sort((a, b) => (a.finding.catalogRef?.apparentMagnitude ?? 99) - (b.finding.catalogRef?.apparentMagnitude ?? 99));
+}
+
+/** The words on the screen the first hint keeps clear of (point 6): the photo's credit, the status lines, the legend. */
+const HINT_WORDS = '[data-testid="sample-credit"], [data-testid="reveal-status"] p, [data-testid="reveal-legend"]';
 
 /** The first-use hint's class in each of its places (reveal.css; hint-place-one). */
 const HINT_CLASS: Readonly<Record<HintPlace, string>> = {
@@ -853,11 +862,14 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   }, [pressHintReady, onPressHintReady]);
   useEffect(() => () => onPressHintReady?.(false), [onPressHintReady]);
   const pressHintMark = pressHintUsed && !threeDAsked ? null : hintMarkNow;
-  // hint-place-one (UIUX-first-use-wow-READY.md, DECIDED-BY-LEAD 00:44 on 27 Nov): the hint stands at the first place,
-  // in its record's order, clear of every other mark's glyph and name and inside the photo, else where it covers least
-  // (markPress.ts hintPlace); its size and the names' boxes are read from their own layouts
+  // hint-place-one (UIUX-first-use-wow-READY.md, DECIDED-BY-LEAD 00:44 on 27 Nov), with press-hint-in-slot-one (its
+  // points 5 to 8, RULED 00:05 on 1 Dec): the hint stands by the brightest drawn named matched star with a clear place,
+  // clear of every other mark, inside the slot on a phone (the photo on the laptop) and over no words, else by point 3's
+  // best fit on the brightest, else not at all (markPress.ts hintChoice). Its size, the names' and the words' boxes are
+  // read from their own layouts. Undefined until measured; null where no place is allowed, the hint kept in the layout
+  // unseen so its size can be read again
   const pressHintRef = useRef<HTMLParagraphElement>(null);
-  const [pressHintPlace, setPressHintPlace] = useState<HintPlace>('right');
+  const [pressHintChoice, setPressHintChoice] = useState<HintChoice | null | undefined>(undefined);
   useLayoutEffect(() => {
     if (!pressHintMark) return;
     const el = pressHintRef.current;
@@ -872,16 +884,29 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       return { x0: mark.xPx - rPx, y0: mark.yPx - rPx, x1: mark.xPx + rPx, y1: mark.yPx + rPx };
     };
     const shown = frame ? (phone ? phoneSlotRect(frame, viewW, viewH) : clippedToView(frame, viewW, viewH)) : { leftPx: 0, topPx: 0, widthPx: viewW, heightPx: viewH };
-    const place = hintPlace(
-      pressHintMark,
-      pressHintMark.nameOnLeft,
+    const words: Box[] = layer
+      ? [...document.querySelectorAll<HTMLElement>(HINT_WORDS)].flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? [{ x0: r.left - layer.left, y0: r.top - layer.top, x1: r.right - layer.left, y1: r.bottom - layer.top }] : [];
+        })
+      : [];
+    const choice = hintChoice(
+      pressHintCandidatesOf(drawnMarks).map((mark) => ({
+        id: mark.finding.id,
+        anchor: mark,
+        nameOnLeft: mark.nameOnLeft,
+        own: [glyphOf(mark), ...nameOf(mark)],
+        others: drawnMarks.filter((other) => other !== mark).flatMap((other) => [glyphOf(other), ...nameOf(other)]),
+      })),
       size,
-      drawnMarks.filter((mark) => mark !== pressHintMark).flatMap((mark) => [glyphOf(mark), ...nameOf(mark)]),
-      [glyphOf(pressHintMark), ...nameOf(pressHintMark)],
+      words,
       { x0: shown.leftPx, y0: shown.topPx, x1: shown.leftPx + shown.widthPx, y1: shown.topPx + shown.heightPx }
     );
-    if (place !== pressHintPlace) setPressHintPlace(place);
+    if (choice?.id !== pressHintChoice?.id || choice?.place !== pressHintChoice?.place || (choice === null) !== (pressHintChoice === null)) setPressHintChoice(choice);
   });
+  const pressHintStar = pressHintMark && pressHintChoice ? (drawnMarks.find((mark) => mark.finding.id === pressHintChoice.id) ?? pressHintMark) : pressHintMark;
+  const pressHintPlace: HintPlace = pressHintChoice?.place ?? 'right';
+  const pressHintUnseen = pressHintChoice === null;
   // Line it up yourself (D24), on the laptop's no-match reveal and at phone width alike, over the photo or clip itself
   const alignStart = useMemo(() => startPose(session), [session]);
   const alignTargetList = useMemo(() => alignTargets(session.observationSolution), [session.observationSolution]);
@@ -1821,12 +1846,13 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       </div>
       )}
 
-      {pressHintMark && (
+      {pressHintStar && (
         <p
           ref={pressHintRef}
           className={HINT_CLASS[pressHintPlace]}
           data-testid="reveal-hint"
-          style={{ left: `${pressHintMark.xPx}px`, top: `${pressHintMark.yPx}px` }}
+          aria-hidden={pressHintUnseen ? true : undefined}
+          style={{ left: `${pressHintStar.xPx}px`, top: `${pressHintStar.yPx}px`, ...(pressHintUnseen ? { visibility: 'hidden' as const } : {}) }}
         >
           {threeDAsked ? 'Press a star to fly to it in 3D.' : 'Press a star to open it.'}
         </p>

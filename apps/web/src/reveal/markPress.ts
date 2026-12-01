@@ -115,6 +115,8 @@ export function overlapArea(a: Box, b: Box): number {
  * the photo as shown (clipped to the window by the caller) wins. When none is clear, among the places inside it, the one
  * whose box covers the least of other marks, the earlier on a tie, never over the hinted star's own ring or name; its
  * name's side when no place qualifies (version two, AUDIT-C's D5: a best fit past the window's edge cut the hint's words).
+ * Points 1 to 4 on one mark: the reveal now calls hintChoice below, which adds points 5 to 8 (press-hint-in-slot-one);
+ * this one is kept for the measured tests that pin points 1 to 4.
  */
 export function hintPlace(
   anchor: { xPx: number; yPx: number },
@@ -133,4 +135,47 @@ export function hintPlace(
   const allowed = boxes.filter(({ box }) => inside(box) && own.every((o) => overlapArea(box, o) === 0));
   if (allowed.length === 0) return order[0]!;
   return allowed.reduce((best, next) => (covers(next.box) < covers(best.box) ? next : best)).place;
+}
+
+/** One mark the first-use hint may stand by: its id, its centre, its name's side, its own boxes and every other mark's. */
+export interface HintCandidate {
+  id: string;
+  anchor: { xPx: number; yPx: number };
+  nameOnLeft: boolean;
+  /** The mark's own glyph and name: the hint never stands over them. */
+  own: readonly Box[];
+  /** Every other drawn mark's glyph and name. */
+  others: readonly Box[];
+}
+
+/** The hint's star and its place about it. */
+export interface HintChoice {
+  id: string;
+  place: HintPlace;
+}
+
+/**
+ * press-hint-in-slot-one (UIUX-first-use-wow-READY.md points 5 to 8, RULED by the lead 00:05 on 1 Dec, on WEB-UX's
+ * QUESTION): the hint's candidates are the drawn named matched marks, brightest first (5). A place is clear when its box
+ * meets no other mark, stays inside `bounds` (the phone's slot; on the laptop the photo as shown) and meets no words on
+ * the screen: the photo's credit, the status lines (6). The first clear place, on the brightest mark that has one, wins.
+ * When no mark has one, point 3's best fit on the brightest mark, among its places inside `bounds`, over no words and
+ * not over its own ring or name: the one covering least of other marks, the earlier on a tie (7). With none, no hint:
+ * text over text is never the answer on a first visit.
+ */
+export function hintChoice(candidates: readonly HintCandidate[], size: { widthPx: number; heightPx: number }, words: readonly Box[], bounds: Box): HintChoice | null {
+  const inside = (b: Box) => b.x0 >= bounds.x0 && b.y0 >= bounds.y0 && b.x1 <= bounds.x1 && b.y1 <= bounds.y1;
+  const covers = (b: Box, boxes: readonly Box[]) => boxes.reduce((sum, o) => sum + overlapArea(b, o), 0);
+  const placesOf = (c: HintCandidate) =>
+    (c.nameOnLeft ? (['left', 'right', 'under', 'over'] as const) : (['right', 'left', 'under', 'over'] as const)).map((place) => ({ place, box: hintBoxAt(c.anchor, place, size) }));
+  for (const c of candidates) {
+    const clear = placesOf(c).find(({ box }) => inside(box) && covers(box, c.others) === 0 && covers(box, words) === 0);
+    if (clear) return { id: c.id, place: clear.place };
+  }
+  const first = candidates[0];
+  if (!first) return null;
+  const allowed = placesOf(first).filter(({ box }) => inside(box) && covers(box, words) === 0 && covers(box, first.own) === 0);
+  if (allowed.length === 0) return null;
+  const best = allowed.reduce((a, b) => (covers(b.box, first.others) < covers(a.box, first.others) ? b : a));
+  return { id: first.id, place: best.place };
 }
