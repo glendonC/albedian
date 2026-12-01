@@ -844,7 +844,9 @@ async function webStepScreen(args, env) {
     child.kill('SIGTERM');
     await exited;
   }
-  return screen;
+  // As read on the screen: without the colour codes Vite writes where colour is forced (CI), which split the banner's
+  // "localhost:" from its bold port
+  return screen.replace(/\x1b\[[0-9;]*m/g, '');
 }
 
 describe("what the field start's screen holds before its ready line", () => {
