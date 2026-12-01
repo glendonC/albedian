@@ -408,6 +408,14 @@
   animation: look-mo-words-out var(--look-mo-dur-words-out) var(--look-mo-ease-std) both;
 }
 
+/* readout-words-ease-one (the lead's 03:35 line, MOTION's eye): at Fly on your own and when it ends, the readout's parts
+   that change go out on words out, then come back as new elements on the readout's words in: the figures, the speed
+   line, the craft's lines, and the star's name with its Predicted tag, which free flight drops for the view's line;
+   the tag's head line stands, and the rest hint changes with the drag as it did (S4) */
+.flight-readout.is-swapping > :is([data-testid="flight-predicted-tag"], h1, .flight-readout__stats, .flight-readout__nodistance, .flight-readout__view, .flight-readout__speed, .pilot-trip) {
+  animation: look-mo-words-out var(--look-mo-dur-words-out) var(--look-mo-ease-std) both;
+}
+
 /* motion-seams-one (MOTION's flight-anim-one report, seen items 2 and 4): the views row leaves with them at both widths,
    its fade with its words; at phone width, where the readout carries the disclosure, its words leave too while its tag
    row and first sentence stay until the there screen has gone */

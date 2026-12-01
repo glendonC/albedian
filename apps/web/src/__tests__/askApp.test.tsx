@@ -793,7 +793,8 @@ describe('asking about the photo on the laptop reveal', () => {
       await waitUntil(() => expect(q('.ask-bar__fly')).not.toBeNull());
       await act(async () => (q('.ask-bar__fly') as HTMLButtonElement).click());
       expect([...container.querySelectorAll('[data-testid="steer-line"]')].map((p) => p.textContent)).toContain('Press the sky: autopilot again');
-      expect(q('[data-testid="flight-readout"]')!.textContent).not.toContain('to Rigel');
+      // (readout-words-ease-one: the old words go out on words out, the dissolve's 270 ms here, before free flight's)
+      await waitUntil(() => expect(q('[data-testid="flight-readout"]')!.textContent).not.toContain('to Rigel'));
       // It leaves on words out (motion-31), then is gone
       await waitUntil(() => expect(q('.ask-bar__fly')).toBeNull());
     } finally {

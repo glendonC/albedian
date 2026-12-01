@@ -981,12 +981,19 @@ describe('RevealPhoto: there, after Go there (fly, approved 2026-11-12)', () => 
     expect(q('.flight-readout__view')).toBeNull();
     expect(all(`${READOUT} .flight-readout__stat span`).map((s) => s.textContent)).toEqual(['to Rigel', 'from Earth']);
     // Free flight has no star ahead (D26 item 6): the camera's distance from Earth only, even from a target with no
-    // distance, and since free-flight-no-star-name-one (UIUX 04:07 on 1 Dec) as the view's own line under no name
-    show(session, { flight: omega, freeFlight: true });
-    expect(q('.flight-readout__nodistance')).toBeNull();
-    expect(q(`${READOUT} .flight-readout__stats`)).toBeNull();
-    expect(q(`${READOUT} h1`)).toBeNull();
-    expect(q(`${READOUT} .flight-readout__view.is-free`)!.textContent).toMatch(/^Your view is [0-9.,]+ (ly|au|km) from Earth\.$/);
+    // distance, and since free-flight-no-star-name-one (UIUX 04:07 on 1 Dec) as the view's own line under no name (once
+    // the old words have gone out on words out, readout-words-ease-one)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      show(session, { flight: omega, freeFlight: true });
+      act(() => void vi.advanceTimersByTime(MOTION_TOKENS.wordsOutMs));
+      expect(q('.flight-readout__nodistance')).toBeNull();
+      expect(q(`${READOUT} .flight-readout__stats`)).toBeNull();
+      expect(q(`${READOUT} h1`)).toBeNull();
+      expect(q(`${READOUT} .flight-readout__view.is-free`)!.textContent).toMatch(/^Your view is [0-9.,]+ (ly|au|km) from Earth\.$/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('on the phone, the same order under its tag row', () => {
@@ -2604,7 +2611,13 @@ describe('a predicted star flies with its Predicted tag by its name (predicted-s
       expect(q('[data-testid="flight-readout"] [data-evidence-class="simulated"]')).not.toBeNull();
       show(flying(true), { flight, phone });
       expect(tagByName()).toBe('predicted');
-      show(flying(true), { flight, phone, freeFlight: true });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        show(flying(true), { flight, phone, freeFlight: true });
+        act(() => void vi.advanceTimersByTime(MOTION_TOKENS.wordsOutMs)); // (readout-words-ease-one)
+      } finally {
+        vi.useRealTimers();
+      }
       // free-flight-no-star-name-one (UIUX 04:07 on 1 Dec): free flight has no target, so no name and no tag by it
       expect(q('[data-testid="flight-readout"] h1')).toBeNull();
       expect(q('[data-testid="flight-predicted-tag"]')).toBeNull();

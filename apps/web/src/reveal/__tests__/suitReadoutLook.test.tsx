@@ -151,14 +151,21 @@ describe('the laptop readout in the new order (suit-readout-look-one)', () => {
   });
 
   it('heads the block with the tag alone in Your view, and with the drawn craft\'s name in Fly on your own, which has no trip', () => {
-    show(flying(), { flight });
-    expect(head()).toEqual(['simulated']);
-    expect(order()).toEqual(['head', 'star', 'distances']);
-    pick('astronaut-emu');
-    show(flying(), { flight, freeFlight: true });
-    expect(head()).toEqual(['simulated', 'Extravehicular Mobility Unit']);
-    // (free-flight-no-star-name-one: no star's name in free flight, the view's own line in its place)
-    expect(order()).toEqual(['head', 'view']);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      show(flying(), { flight });
+      expect(head()).toEqual(['simulated']);
+      expect(order()).toEqual(['head', 'star', 'distances']);
+      pick('astronaut-emu');
+      show(flying(), { flight, freeFlight: true });
+      // (readout-words-ease-one: the old words go out on words out before Fly on your own's words come in)
+      act(() => void vi.advanceTimersByTime(100));
+      expect(head()).toEqual(['simulated', 'Extravehicular Mobility Unit']);
+      // (free-flight-no-star-name-one: no star's name in free flight, the view's own line in its place)
+      expect(order()).toEqual(['head', 'view']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a predicted star's own tag by its name, after the head line", () => {

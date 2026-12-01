@@ -23,6 +23,21 @@ export function linesLeaveMs(lines: number, m: MotionTokens): number {
 }
 
 /**
+ * Swaps what a block says without a jump (readout-words-ease-one): when the value changes, the old one is still shown,
+ * going out, for outMs; then the new one is shown. Changed back in that time, the old one stays and nothing goes out.
+ */
+export function useWordsSwap<T>(value: T, outMs: number): { shown: T; out: boolean } {
+  const [shown, setShown] = useState(value);
+  const out = !Object.is(value, shown);
+  useEffect(() => {
+    if (!out) return undefined;
+    const timer = setTimeout(() => setShown(value), outMs);
+    return () => clearTimeout(timer);
+  }, [value, out, outMs]);
+  return { shown, out };
+}
+
+/**
  * Keeps a block mounted while it leaves: open, it is mounted at once; closed, it stays mounted and leaving for leaveMs,
  * then unmounts. Opened again while leaving, it is taken back without unmounting.
  */

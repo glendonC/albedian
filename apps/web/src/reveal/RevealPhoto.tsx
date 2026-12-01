@@ -11,7 +11,7 @@ import { deepSkyRowOf, isDeepSky, useDeepSkyTable, type DeepSkySymbol } from './
 import { readRestorations, restoredSource, saveFromServer, variantExportUrl, type StoredRestoration } from '../services/apiClient.js';
 import { drawableVersion, standsAlone, useFirstNeedCopies } from './firstNeedCopies.js';
 import { getMarkerVisualSpec, MOTION_TOKENS, resolveMotionTokens } from '@albedian/design-system';
-import { blockLeaveMs, linesLeaveMs, reducedMotion, useLeaving } from '../hooks/useLeaving.js';
+import { blockLeaveMs, linesLeaveMs, reducedMotion, useLeaving, useWordsSwap } from '../hooks/useLeaving.js';
 import { EvidenceTag, LookIcon, Logo, MainAction, SecondAction } from '../look/index.js';
 import { SIDE_FADE } from '../components/SourcePhotoStage.js';
 import { RestoreCompare, RestorePhoneFoot, RestorePhoneStopped, RestorePhoneWait, RestoreSteps, RestoreVersionRow, RestoreVersions, RestoreWhy } from './RestoreParts.js';
@@ -580,16 +580,26 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const flightSkyKind = flightSkyLineOf({ steering: steering || approaching, glowDrawn, domeDrawn, photographDrawn: skyDrawn, glowFailed });
   const flightResidual = flightSkyKind === 'photograph' && session.observationSolution ? realSkyResidualArcmin(session.observationSolution) : null;
   const flightSkyLine = flightSkyKind === 'glow' ? FLIGHT_LINES.milkyWay : flightResidual !== null ? realSkySentence(flightResidual, photo) : null;
+  // readout-words-ease-one (the lead's 03:35 line, MOTION-glare-leave-eye-NOTE.md item 2): at Fly on your own, and when
+  // it ends, the laptop readout says the old mode's words going out for words out, then the new mode's coming in, never
+  // in one frame; the phone changes at once, as before
+  const readoutSwap = useWordsSwap(freeFlight, resolveMotionTokens(reducedMotion()).wordsOutMs);
+  const readoutFree = phone ? freeFlight : readoutSwap.shown;
+  const readoutSwapping = !phone && readoutSwap.out;
+  // The parts that stand in both modes (the speed lines) take a new key at the swap, so they come in again as new
+  // elements; the others (the name, its tag, the figures or the view's line, the craft's lines) belong to one mode only
+  const swapKey = readoutFree ? 'free' : 'star';
   // Free flight has no star ahead, so the readout keeps "from Earth" only (D26 item 6)
   const shownFlight =
     flight && steered
-      ? { ...flight, toStarLy: freeFlight || flight.toStarLy === null ? null : steered.toStarPc * 3.261563777, fromEarthLy: steered.fromEarthPc * 3.261563777 }
+      ? { ...flight, toStarLy: readoutFree || flight.toStarLy === null ? null : steered.toStarPc * 3.261563777, fromEarthLy: steered.fromEarthPc * 3.261563777 }
       : flight;
   // phone-orbit-one's words (UIUX-flight-READY.md S1 to S6): in a flight to a star the drag's lines and the rest hint
   // name the readout's own star, which a drag goes round. Free flight has no star, and neither has a flight to a target
   // placed with no distance (flightFrame.ts keeps the star layer's reference at Earth, so it flies to no star): a drag
   // turns there. The target is the flight's own (the session's), never a star an answer lights
   const flownTarget = session.observationSolution?.findings.find((finding) => finding.id === session.selectedFindingId) ?? null;
+  // (the drag's words change in the frame Fly on your own changes the drag, S4: they are never held by the readout's swap)
   const flownStarName = freeFlight || !shownFlight || !flownTarget || placeFinding(flownTarget).kind !== 'at_distance' ? null : shownFlight.name;
   // keys-card-flight-one: while the flight flies on the laptop (its layer takes W, S and the arrows, and takes the
   // steering at the first of them), the keys card is told the star and the floor its lines name
@@ -659,7 +669,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // suit-readout-look-one (the owner's yes to the suit screen's direction A, 1 Dec; the lead's 03:04 line): the craft's
   // real trip stands under the distances where it did, and on the laptop the craft's name moves out of its lines into the
   // readout's head line, after the Simulated tag
-  const tripShown = !freeFlight && craft !== null && picked !== null && placeFinding(picked).kind === 'at_distance';
+  const tripShown = !readoutFree && craft !== null && picked !== null && placeFinding(picked).kind === 'at_distance';
   // suit-readout-place-one switches this: the block placed by the craft, under the class by-craft (reveal.css)
   const readoutByCraft: boolean = false;
   // suit-readout-place-one sets this too (the lead 04:09, on MOTION-suit-readout-held-timing-NOTE.md): on the laptop the
@@ -1889,11 +1899,11 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
       {(!answer || phone) && shownFlight && !cone && (
         <section
           ref={readoutRef}
-          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${readoutByCraft ? ' by-craft' : ''}${returning ? ' is-leaving' : ''}`}
+          className={phone ? (returning ? 'flight-readout is-phone is-returning' : 'flight-readout is-phone') : `flight-readout${readoutByCraft ? ' by-craft' : ''}${readoutSwapping ? ' is-swapping' : ''}${returning ? ' is-leaving' : ''}`}
           inert={returning && !phone}
           id={phone ? undefined : 'flight-readout'}
           data-testid="flight-readout"
-          aria-label={freeFlight ? 'Your view' : shownFlight.name}
+          aria-label={readoutFree ? 'Your view' : shownFlight.name}
           style={phone && details && !flightLine ? { visibility: 'hidden' } : undefined}
           data-stacked={flightLine && !sidewaysFit.numbers ? '' : undefined}
         >
@@ -1944,18 +1954,18 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
               {/* predicted-star-flight-tag-one (UIUX-predflight-READY.md item 2, ruled 24 Nov; the lead 30 Nov 11:39): a
                   predicted star flies with its card's Predicted tag by its name the whole way, set above the name as the
                   card sets it and at the card's spacing, so it never flies as if it were found in the photo */}
-              {flownTarget?.evidenceClass === 'predicted' && !freeFlight && (
+              {flownTarget?.evidenceClass === 'predicted' && !readoutFree && (
                 <div data-testid="flight-predicted-tag" style={{ margin: phone ? '22px 0 0' : '16px 0 0' }}>
                   <EvidenceTag evidenceClass="predicted" />
                 </div>
               )}
               {/* free-flight-no-star-name-one (FIELD's F1; UIUX 04:07): free flight has no target, so no star's name stands
                   over the camera's own distance: no title and no figures, the view's own line in their place */}
-              {!freeFlight && <h1>{shownFlight.name}</h1>}
+              {!readoutFree && <h1>{shownFlight.name}</h1>}
               {/* A number under a target's name is that target's or none (flight-readout-nodistance-one, ruled 20:09 on 24
                   Nov): with no distance, the recorded line in the numbers' place and the camera's own distance apart, in
                   the view's own word; free flight has no target and no name (D26 item 6; UIUX 04:07 on 1 Dec) */}
-              {freeFlight ? (
+              {readoutFree ? (
                 <p className="flight-readout__view is-free">{yourViewLine(shownFlight.fromEarthLy)}</p>
               ) : shownFlight.toStarLy === null ? (
                 <>
@@ -1987,12 +1997,12 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   the approach and at the floor (speed-line-own-one, DECIDED-BY-LEAD 27 Nov 23:34, F4); under the distances
                   since suit-readout-look-one (was under the Simulated tag) */}
               {(steering || approaching) && steered && !phone && (
-                <p data-testid="steer-speed" className="flight-readout__speed">
+                <p key={`speed-${swapKey}`} data-testid="steer-speed" className="flight-readout__speed">
                   {steeringSpeedLine(steered.speedPcPerS)}
                 </p>
               )}
               {/* speed-line-whole-one (F4a): through Go there's camera flight, before the star layer reports, the readout's own fall */}
-              {!steered && !phone && <CameraFlightSpeedLine toStarLy={shownFlight.toStarLy} />}
+              {!steered && !phone && <CameraFlightSpeedLine key={`camera-speed-${swapKey}`} toStarLy={shownFlight.toStarLy} />}
               {tripShown && craft && picked && (phone || readoutCraftWords) && (
                 <PilotTrip craft={craft} starName={shownFlight.name} starDistancePc={(placeFinding(picked) as { distancePc: number }).distancePc} flightSeconds={flightSeconds} phone={phone} named={phone} />
               )}

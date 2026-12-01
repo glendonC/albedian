@@ -42,6 +42,8 @@ const READOUT = '[data-testid="flight-readout"]';
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  // (readout-words-ease-one holds the laptop's old words for words out at Fly on your own; each show below waits it out)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -49,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 const q = (selector: string) => container.querySelector(selector) as HTMLElement | null;
@@ -63,6 +66,7 @@ function show(props: Partial<Parameters<typeof RevealPhoto>[0]> = {}, session = 
   act(() => {
     root.render(createElement(RevealPhoto, { session, onSelectFinding: () => {}, onHome: () => {}, viewportWidthPx: 1440, viewportHeightPx: 900, flight: { name: 'Rigel', toStarLy: 1, fromEarthLy: 859.43 }, ...props }));
   });
+  act(() => void vi.advanceTimersByTime(300));
 }
 const view = () => q(`${READOUT} .flight-readout__view`);
 
