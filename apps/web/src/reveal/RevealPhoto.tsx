@@ -671,7 +671,10 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const arrivalMove = there && !originalPixels ? arrivalShiftOf(session, viewW, viewH, phone) : null;
   // names-drawn-width-one: the name rules run on each name's width as drawn here, measured in the reveal's own type
   const names = useNameWidth(phone);
-  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth }).filter((mark) => !there || mark.picked);
+  // phone-marks-in-slot-one: at phone width a mark stands only where the slot shows its place, over the photo and over
+  // Real sky; There, the picked star's mark follows the star with the flight's view, not the photo
+  const shownPx = phone && !there && frame ? phoneSlotRect(frame, viewW, viewH) : null;
+  const marks = revealMarks(marked, viewW, viewH, { phone, deepSky, clear: there ? [] : keepClear, pickedShiftPx: arrivalMove?.nowPx ?? null, nameWidthPx: names.nameWidth, shownPx }).filter((mark) => !there || mark.picked);
   // The order the marks arrive in: brightest first (the motion record)
   // A deep-sky mark is not a matched mark: it takes no place in their arrival and appears without movement (D23)
   const arrivingMarks = marks.filter((mark) => mark.deepSky === null || mark.picked);

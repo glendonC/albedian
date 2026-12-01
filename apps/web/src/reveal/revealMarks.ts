@@ -1,6 +1,6 @@
 import { hasVerifiedWcs, type CelestialFinding, type ObservationSession } from '@albedian/contracts';
 import { chooseLabelledFindingIds, projectFindingToViewport } from '../components/CelestialMarkerOverlay.js';
-import { sessionPhotoRect, sourcePixelToViewport } from '../components/sourcePhotoRect.js';
+import { sessionPhotoRect, sourcePixelToViewport, type PhotoRect } from '../components/sourcePhotoRect.js';
 import { worldToPixelWCS } from '@albedian/camera-rig';
 import { DEEP_SKY_LIMIT, decisionMagnitude, deepSkyName, deepSkyRowOf, deepSkySymbol, hasCommonName, isDeepSky, type DeepSkySymbol, type DeepSkyTable } from './deepSky.js';
 import { nameClearOf, phoneRevealScrollPx } from './keepClear.js';
@@ -158,6 +158,7 @@ export function revealMarks(
     scrollTopPx,
     pickedShiftPx = null,
     nameWidthPx,
+    shownPx = null,
   }: {
     phone?: boolean;
     deepSky?: DeepSkyTable | null;
@@ -180,6 +181,12 @@ export function revealMarks(
      * and N2 and the deep-sky names in place of the estimate, which stands in where it gives none.
      */
     nameWidthPx?: NameWidth;
+    /**
+     * phone-marks-in-slot-one (the lead's ruling at 15:23 on 30 Nov): the part of the photo shown, at phone width the
+     * slot's (phoneSlotRect). A mark whose place on the photo lies outside it is not placed, the picked star's too, so no
+     * ring or name stands where no picture is; it comes back when its place is shown. Null where all of the photo shows.
+     */
+    shownPx?: PhotoRect | null;
   } = {}
 ): RevealMark[] {
   const spec = phone ? PHONE_NAMES : LAPTOP_NAMES;
@@ -191,6 +198,8 @@ export function revealMarks(
   if (!solution || !rect) return [];
   const verified = solution.status === 'calibrated' && hasVerifiedWcs(solution);
   const pickedId = session.selectedFindingId ?? null;
+  const shown = (xPx: number, yPx: number) =>
+    shownPx === null || (xPx >= shownPx.leftPx && xPx <= shownPx.leftPx + shownPx.widthPx && yPx >= shownPx.topPx && yPx <= shownPx.topPx + shownPx.heightPx);
 
   const placedAll = solution.findings.flatMap((finding) => {
     const catalog = finding.evidenceClass === 'catalog_matched' && verified;
@@ -202,7 +211,7 @@ export function revealMarks(
       const magnitude = row ? decisionMagnitude(row) : null;
       if (finding.id !== pickedId && (magnitude === null || magnitude > DEEP_SKY_LIMIT)) return [];
       const through = throughSolve(finding, session, viewportWidthPx, viewportHeightPx);
-      if (!through) return [];
+      if (!through || !shown(through.xPx, through.yPx)) return [];
       return [{ finding, kind: 'predicted' as RevealMarkKind, position: through, symbol: row ? deepSkySymbol(row.type) : ('circle' as DeepSkySymbol), magnitude }];
     }
     let position = projectFindingToViewport(finding, session, viewportWidthPx, viewportHeightPx);
@@ -212,7 +221,7 @@ export function revealMarks(
     if (!position.visible && finding.evidenceClass === 'predicted' && verified && finding.id === pickedId) {
       position = throughSolve(finding, session, viewportWidthPx, viewportHeightPx) ?? position;
     }
-    if (!position.visible) return [];
+    if (!position.visible || !shown(position.xPx, position.yPx)) return [];
     if (pickedShiftPx && finding.id === pickedId) position = { ...position, xPx: position.xPx + pickedShiftPx[0], yPx: position.yPx + pickedShiftPx[1] };
     return [{ finding, kind: (catalog ? 'catalog' : 'predicted') as RevealMarkKind, position, symbol: null as DeepSkySymbol | null, magnitude: null as number | null }];
   });
