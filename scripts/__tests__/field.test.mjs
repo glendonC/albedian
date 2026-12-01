@@ -768,6 +768,19 @@ describe("what the field start's screen holds before its ready line", () => {
     expect(readyLines(plan, 'music').join('\n')).toContain(`http://localhost:${port}`);
   }, 120_000);
 
+  // The lead's yes at 13:17 on 1 Dec: uvicorn's own "Uvicorn running on http://127.0.0.1:8000" came before the ready
+  // line too, an address that answers JSON 404 in a browser. Its level covers only uvicorn's own loggers (uvicorn's
+  // Config.configure_logging sets uvicorn.error, uvicorn.access and uvicorn.asgi), so its errors and the app's own
+  // warnings still print; CI's web job has no Python to start it, so the plan's arguments are what this holds
+  it("starts uvicorn at warning level, so its own address line stays off the screen, with --lan or not", () => {
+    for (const lan of [false, true]) {
+      const plan = fieldPlan({ lan, lanAddress: '192.168.1.20', env: {} });
+      expect(plan.api.args.slice(0, 3)).toEqual(['run', 'uvicorn', 'services.api:app']);
+      expect(plan.api.args.slice(-2)).toEqual(['--log-level', 'warning']);
+      expect(plan.api.args.filter((arg) => arg.startsWith('--log'))).toEqual(['--log-level']);
+    }
+  });
+
   it('still prints why the web app could not start, at warn level', async () => {
     const holder = net.createServer();
     await new Promise((resolve, reject) => {

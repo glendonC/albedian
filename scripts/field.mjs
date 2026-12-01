@@ -131,7 +131,13 @@ export function fieldPlan({ lan, lanAddress = null, env, apiPort = API_PORT, web
       command: 'uv',
       // No access log: it prints each request line with its query string, so a GET route that took a capture time
       // or place there, now or later, would put it on the screen
-      args: ['run', 'uvicorn', 'services.api:app', '--host', API_HOST, '--port', String(apiPort), '--no-access-log'],
+      // field-vite-quiet-one: at warning level, uvicorn's own lines (its address among them, which answers JSON 404 in a
+      // browser) stay off the screen before the ready line; the level covers uvicorn's loggers only, so its errors and
+      // the app's own warnings still print
+      args: [
+        'run', 'uvicorn', 'services.api:app', '--host', API_HOST, '--port', String(apiPort), '--no-access-log',
+        '--log-level', 'warning',
+      ],
       env: apiEnv,
       // Its output comes through this script (startStep), so the waiting line is cleared before each piece of it
       stdio: ['inherit', 'pipe', 'pipe'],
