@@ -67,7 +67,8 @@ afterEach(() => {
 });
 const q = (s: string) => container.querySelector(s);
 const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
-const order = (scope: Element) => [...scope.querySelectorAll('button, .reveal-status__warns')].map((el) => (el.tagName === 'BUTTON' ? el.textContent : 'warnings'));
+// card-notes-two: the warnings one press away behind the caret circle after the last action; it stands for them here
+const order = (scope: Element) => [...scope.querySelectorAll('button, .reveal-status__warns')].map((el) => (el.tagName === 'BUTTON' ? (el.getAttribute('data-testid') === 'status-notes-caret' ? 'warnings' : el.textContent) : 'warnings'));
 async function showPhone(extra: Record<string, unknown>) {
   act(() =>
     root.render(

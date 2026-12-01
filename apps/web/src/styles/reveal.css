@@ -409,21 +409,53 @@
   gap: 9px;
 }
 
+/* card-notes-one and card-notes-two (UIUX-card-notes-READY.md item 7): the list is the column's warnings opened, one
+   press away, on the solved photo and on the no-match screens alike: each line 13 px at ink 66 percent (D30 item 4, the
+   flight column's open lines) */
 .reveal-status__warns li {
   --look-ic: 13px;
   display: flex;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
-  color: var(--look-ink-3);
+  color: var(--look-ink-2);
 }
 
-/* card-notes-one (UIUX-card-notes-READY.md item 7): the solved photo's column opens its warnings as this list, one press
-   away, each line 13 px at ink 66 percent (D30 item 4, the flight column's open lines); the no-match column's list, in
-   view, waits for UIUX's word on a day photo (the lead, 13:31) */
-.reveal-status[data-moment='photo'] .reveal-status__warns li {
+/* card-notes-two (UIUX-card-notes-READY.md item 11): on a no-match screen a daytime or civil twilight Sun sentence, the
+   reason, stays in view with its Predicted tag directly under the outcome sentence, 12 px under it, 13 px at ink 66
+   percent, above the actions (18 px, the sentence's own gap to them); on the phone, inside the sentence's block */
+.reveal-status__lead:has(+ .reveal-status__day) {
+  margin-bottom: 12px;
+}
+
+.reveal-status__day {
+  margin: 0 0 18px;
+}
+
+.reveal-phone-lead .reveal-status__day {
+  margin: 12px 0 0;
+}
+
+.reveal-status__day .reveal-status__warning-tagged,
+.reveal-status__day .reveal-status__warning {
+  margin: 0;
+}
+
+.reveal-status__day .reveal-status__warning {
   font-size: 13px;
   color: var(--look-ink-2);
+}
+
+/* card-notes-two (UIUX-card-notes-READY.md items 12 and 14): every no-match warning line that stands over the
+   photograph, the one kept in view and the list opened, on G1 as built, wears words-on-flight-one's thin dark rim
+   (UIUX-phone3d-READY.md W1, as on the phone flight's notes and the legend's title); on the phone only a clip's rising
+   sentence block stands over the picture, the lines on the sheet's own black need nothing. No box, no panel.
+   W2 (item 12, as the phone's sideways first sentence, one step more): measured with W1 alone by contrast_words.zsh at
+   1512 by 900, the opened list on rp-c-03 at 4.03 and the kept daylight sentence on rp-c-09 at 2.45, both under 4.5 */
+.reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__warning,
+.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns li,
+.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead .reveal-status__day .reveal-status__warning {
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000, 0 0 3px #000;
 }
 
 .reveal-status__warns .look-i {
@@ -2282,6 +2314,15 @@
 .reveal-phone-scroll.is-column .reveal-phone-go {
   display: block;
   margin: 0;
+}
+
+/* card-notes-two (UIUX-card-notes-READY.md item 7): on the phone's no-match screen the caret circle stands after the
+   screen's last action in its row, the rows' own 10 px apart and centred on the button, upright or on its side */
+.reveal-phone-go:has(> .reveal-notes-caret),
+.reveal-phone-scroll.is-column .reveal-phone-go:has(> .reveal-notes-caret) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .reveal-phone-scroll.is-column .reveal-status__warns {
   flex-basis: 100%;

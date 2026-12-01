@@ -48,7 +48,7 @@ import { hintChoice, markRingPx, pressedMark, type Box, type DrawnRing, type Hin
 import { useNamesReadAhead } from './namesAhead.js';
 import { NAME_MEASURE_STYLE, useNameWidth } from './useNameWidth.js';
 import { PhoneAlignRefused, PhoneNoMatch } from './PhoneNoMatch.js';
-import { StatusWarnItem } from './StatusWarning.js';
+import { StatusDaySun, StatusWarnItem, isDaylightSunWarning } from './StatusWarning.js';
 import { ColumnCaret } from './ColumnCaret.js';
 
 /** How long Real sky takes to dissolve in or out: the motion record's view change (reveal.css .real-sky). */
@@ -1372,9 +1372,19 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   const [warnsOpenFor, setWarnsOpenFor] = useState<string | null>(null);
   const warnsOpen = warnsOpenFor === warnsKey;
   useEffect(() => {
-    if (there || skyOnScreen) setWarnsOpenFor(null);
-  }, [there, skyOnScreen]);
+    // Real sky asked for, or a flight: the column's moment is being left
+    if (skyShown) setWarnsOpenFor(null);
+  }, [skyShown]);
   const photoWarnsFolded = !compareShown && status.warnings.length > 0;
+  // card-notes-two (UIUX-card-notes-READY.md items 7 and 11): on the no-match column a daytime or civil twilight Sun
+  // sentence, the reason, stays in view under the outcome sentence; every other warning folds behind the circle, which
+  // stands after the column's last action (the row's own 10 px), or alone in the row's place; none while aligning
+  const daySun = aligning ? undefined : status.warnings.find(isDaylightSunWarning);
+  const noMatchFolded = aligning ? [] : status.warnings.filter((warning) => warning !== daySun);
+  const noMatchDaySun = daySun !== undefined ? <StatusDaySun warning={daySun} columnTagged={ringsTagged} /> : null;
+  // `last` false where a later block of the column holds the last action
+  const noMatchActs = (buttons: React.ReactElement[], last = true): React.ReactNode =>
+    noMatchFolded.length === 0 || !last ? buttons : buttons.length === 0 ? warnsCaret : [...buttons.slice(0, -1), <div key="caret-row" className="reveal-status__act-row">{buttons.at(-1)}{warnsCaret}</div>];
   const warnsCaret = <ColumnCaret open={warnsOpen} onToggle={() => setWarnsOpenFor(warnsOpen ? null : warnsKey)} className="reveal-notes-caret" testId="status-notes-caret" />;
   useLayoutEffect(() => {
     const warnsBox = warnsRef.current?.getBoundingClientRect();
@@ -1486,7 +1496,8 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
         <div key="unmatched" className={ringsTagged ? 'reveal-status is-unmatched has-predicted' : 'reveal-status is-unmatched'} data-testid="reveal-status" data-moment="unmatched" role="status">
           {ringsTagged && <EvidenceTag evidenceClass="predicted" />}
           {compareShown ? (
-            // Restored here too: the fixed sentence leads; the warnings stay under it
+            // Restored here too: the fixed sentence leads; the warnings stay under it, one press away (card-notes-two),
+            // a daylight Sun sentence above Download as above the column's other actions
             <>
               {restoredDrawn && (
                 <p className="reveal-status__note">
@@ -1494,7 +1505,9 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   <span>{DISCLOSURES.restoration}</span>
                 </p>
               )}
+              {noMatchDaySun}
               {downloadAction}
+              {noMatchFolded.length > 0 && <div className="reveal-status__act">{warnsCaret}</div>}
             </>
           ) : aligning ? (
             // Aligning (D24): what to do, how, Solve from here and Cancel 10 px apart, then the live readout and where the
@@ -1521,21 +1534,23 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
           ) : keptRefusal !== null ? (
             <div className="align-refused">
               <p className="reveal-status__lead">{keptRefusal}</p>
-              {restoreOffered && (
-                <div className="align-refused__acts">
-                  <SecondAction label="Restore" onClick={() => onRestore?.()} />
-                </div>
+              {noMatchDaySun}
+              {(restoreOffered || noMatchFolded.length > 0) && (
+                <div className="align-refused__acts">{noMatchActs(restoreOffered ? [<SecondAction key="restore" label="Restore" onClick={() => onRestore?.()} />] : [])}</div>
               )}
             </div>
           ) : keptRefused ? (
             // Refused after Solve from here (D24 step 4): the alignment kept, drawn as predicted at its pose
             <div className="align-refused">
               <p className="reveal-status__lead">No stars matched near your alignment.</p>
+              {noMatchDaySun}
               <p className="align-refused__kept">Your alignment is kept, drawn as predicted.</p>
               <div className="align-refused__acts">
-                <MainAction label="Line it up again" onClick={() => setAligning({ pose: keptRefused.pose, from: keptRefused.from })} />
-                {status.predictedSky && <SecondAction label="Show predicted sky" onClick={() => onShowPredictedSky?.()} />}
-                {restoreOffered && <SecondAction label="Restore" onClick={() => onRestore?.()} />}
+                {noMatchActs([
+                  <MainAction key="again" label="Line it up again" onClick={() => setAligning({ pose: keptRefused.pose, from: keptRefused.from })} />,
+                  ...(status.predictedSky ? [<SecondAction key="predicted" label="Show predicted sky" onClick={() => onShowPredictedSky?.()} />] : []),
+                  ...(restoreOffered ? [<SecondAction key="restore" label="Restore" onClick={() => onRestore?.()} />] : []),
+                ])}
               </div>
             </div>
           ) : (
@@ -1545,21 +1560,28 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
                   {line}
                 </p>
               ))}
+              {/* card-notes-two (item 11): a daytime or civil twilight Sun sentence, the reason, kept under the sentence */}
+              {noMatchDaySun}
               {/* D25 item 5 under the tag rule (UIUX-tagplaces-DECIDED-BY-LEAD.md place 4): the early marks' source line kept */}
               {earlyKept && <p className="reveal-status__from">{EARLY_SOURCE_WORDS[early!.source]}</p>}
-              {status.predictedSky && <MainAction label="Show predicted sky" onClick={() => onShowPredictedSky?.()} />}
+              {status.predictedSky && noMatchActs([<MainAction key="predicted" label="Show predicted sky" onClick={() => onShowPredictedSky?.()} />], !(alignOffered || restoreOffered))}
               {/* Line it up yourself 16 px under Show predicted sky (D24), Restore 10 px under it (D10; the lead, 06:39) */}
               {(alignOffered || restoreOffered) && (
                 <div className="reveal-status__act">
-                  {alignOffered && <SecondAction label="Line it up yourself" onClick={() => setAligning(alignStart)} />}
-                  {restoreOffered && <SecondAction label="Restore" onClick={() => onRestore?.()} />}
+                  {noMatchActs([
+                    ...(alignOffered ? [<SecondAction key="align" label="Line it up yourself" onClick={() => setAligning(alignStart)} />] : []),
+                    ...(restoreOffered ? [<SecondAction key="restore" label="Restore" onClick={() => onRestore?.()} />] : []),
+                  ])}
                 </div>
               )}
+              {/* card-notes-two (item 7): with no action, the circle alone in the row's place */}
+              {noMatchFolded.length > 0 && !status.predictedSky && !alignOffered && !restoreOffered && <div className="reveal-status__act">{warnsCaret}</div>}
             </>
           )}
-          {!aligning && status.warnings.length > 0 && (
+          {/* card-notes-two (item 7): the other warnings one press away; open, the hairline and the list under the row */}
+          {noMatchFolded.length > 0 && warnsOpen && (
             <ul ref={warnsRef} className="reveal-status__warns" style={warnsGivesWay ? { visibility: 'hidden' } : undefined}>
-              {status.warnings.map((warning) => (
+              {noMatchFolded.map((warning) => (
                 <StatusWarnItem key={warning} warning={warning} columnTagged={ringsTagged} />
               ))}
             </ul>

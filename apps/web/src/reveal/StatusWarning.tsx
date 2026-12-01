@@ -1,6 +1,26 @@
 import React from 'react';
 import { EvidenceTag, LookIcon } from '../look/index.js';
-import { isPredictedFigureWarning } from './revealStatus.js';
+import { isPredictedFigureWarning, isSunPhaseWarning } from './revealStatus.js';
+
+/**
+ * card-notes-two (UIUX-card-notes-READY.md item 11): the Sun's sentence whose band is daytime or civil twilight, read
+ * from its own words as sky_phase writes them. On a no-match screen it is the reason, not a detail (on rp-c-09 the one
+ * line that says the photo was taken in daylight), so it stays in view while every other warning folds.
+ */
+export function isDaylightSunWarning(warning: string): boolean {
+  return isSunPhaseWarning(warning) && /: (daytime|civil twilight), by the /.test(warning);
+}
+
+/**
+ * The daylight Sun sentence kept in view on a no-match screen (item 11): the column's own sentence look (StatusWarning,
+ * with the Predicted tag directly over it where the column does not lead with one), set 12 px under the outcome sentence
+ * and above the actions at 13 px in ink 66 percent (reveal.css .reveal-status__day).
+ */
+export const StatusDaySun: React.FC<{ warning: string; columnTagged: boolean }> = ({ warning, columnTagged }) => (
+  <div className="reveal-status__day">
+    <StatusWarning warning={warning} columnTagged={columnTagged} />
+  </div>
+);
 
 /**
  * One of the solve's warnings as the reveal's status column draws it: the info icon and its words (cautions, decided

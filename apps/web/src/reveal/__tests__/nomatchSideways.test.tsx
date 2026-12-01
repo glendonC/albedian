@@ -156,8 +156,10 @@ describe('nomatch-sideways-one: the no-match photo held on its side', () => {
     screen.scrollTop = 120;
     act(() => screen.dispatchEvent(new Event('scroll')));
     expect(document.documentElement.style.getPropertyValue('--phone-scroll')).toBe('');
+    // card-notes-two: the warnings one press away behind the caret circle after Restore; opened here
+    act(() => (screen.querySelector('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
     // The order is upright's: the sentence, Show predicted sky (filled), Line it up yourself, Restore, the warnings
-    const order = [...screen.querySelectorAll('.reveal-phone-lead, button, .reveal-status__warns')].map((el) => (el.tagName === 'BUTTON' ? el.textContent : el.className));
+    const order = [...screen.querySelectorAll('.reveal-phone-lead, button:not(.reveal-notes-caret), .reveal-status__warns')].map((el) => (el.tagName === 'BUTTON' ? el.textContent : el.className));
     expect(order).toEqual(['reveal-phone-lead', 'Show predicted sky', 'Line it up yourself', 'Restore', 'reveal-status__warns']);
     expect(screen.querySelector('button')!.className).toContain('look-main');
     // Upright: the whole screen scrolls and the photo moves up with it

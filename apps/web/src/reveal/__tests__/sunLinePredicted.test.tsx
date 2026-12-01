@@ -234,6 +234,7 @@ describe('the Predicted tag over the Sun sentence on the phone', () => {
         }),
       );
     });
+    openWarnings();
     const status = q('[data-testid="reveal-phone-scroll"] [data-testid="reveal-status"]')!;
     const tags = predictedTags(status);
     expect(tags).toHaveLength(1);

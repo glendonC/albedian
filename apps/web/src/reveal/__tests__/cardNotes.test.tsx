@@ -11,6 +11,7 @@ import { poseSession, sample } from '../../components/__tests__/poseSessions.js'
 import { LOOK_ICON_PATHS } from '../../look/index.js';
 import { RevealPhoto } from '../RevealPhoto.js';
 import { StarCard } from '../StarCard.js';
+import { isDaylightSunWarning } from '../StatusWarning.js';
 import { starCardFacts } from '../starCardFacts.js';
 
 // card-notes-one (UIUX-card-notes-READY.md, the lead's ruling TWO, 1 Dec 13:17): the star card's notes and the reveal
@@ -220,32 +221,177 @@ describe("the reveal's column: its warnings one press away (items 6 and 7)", () 
     expectCaret(q('[data-testid="status-notes-caret"]')!, false);
   });
 
+  it("closes again on Real sky, its moment left as for a flight (AUDIT-C's gap)", () => {
+    const s = withWarnings('plate_calibrated', [OTHER]);
+    showReveal(s);
+    press(q('[data-testid="status-notes-caret"]')!);
+    expect(q('.reveal-status__warns')).not.toBeNull();
+    showReveal(s, { realSky: true });
+    showReveal(s);
+    expect(q('[data-testid="reveal-status"]')!.getAttribute('data-moment')).toBe('photo');
+    expect(q('.reveal-status__warns')).toBeNull();
+    expectCaret(q('[data-testid="status-notes-caret"]')!, false);
+  });
+
   it('sets the open warnings at 13 px in ink 66 percent, and the circle 10 px after the last button', () => {
-    expect(declarationsOf(".reveal-status[data-moment='photo'] .reveal-status__warns li")).toEqual({ 'font-size': '13px', color: 'var(--look-ink-2)' });
     expect(declarationsOf('.reveal-status__act-row')).toEqual({ display: 'flex', 'align-items': 'center', gap: '10px' });
   });
 });
 
-// The lead, 13:31 on 1 Dec (item 8): the no-match column's fold waits for UIUX's word on a day photo (rp-c-09, whose
-// daylight only a warning says); until then its warnings stay in view as they are, on the laptop and the phone
-describe('the no-match column and the phone\'s no-match screen: unchanged until UIUX rules item 8', () => {
+// card-notes-two (UIUX-card-notes-READY.md item 11, the lead's 13:46 line): on a no-match screen the Sun's sentence stays
+// in view when its band is daytime or civil twilight (on rp-c-09 the one line that says the photo was taken in
+// daylight), with its Predicted tag directly under the outcome sentence, 12 px under it, 13 px at ink 66 percent, above
+// the actions; every other warning folds as item 7 says. On a solved photo it folds with the rest.
+const SUN_DAY = "The Sun was up, about 10 degrees above the horizon: daytime, by the US Naval Observatory's definitions, so any stars above the horizon were outshone by daylight.";
+const SUN_CIVIL = "The Sun was about 1 degree below the horizon: civil twilight, by the US Naval Observatory's definitions (its centre 50 arcminutes to 6 degrees below), when sunlight scattered in the upper atmosphere still lights the sky.";
+const SUN_HORIZON = "The Sun was on the horizon, rising or setting: daytime, by the US Naval Observatory's definitions, so the stars listed were above the horizon but outshone by daylight.";
+const SUN_NAUTICAL = "The Sun was about 9 degrees below the horizon: nautical twilight, by the US Naval Observatory's definitions (6 to 12 degrees below), when the horizon can still be seen.";
+
+describe('which Sun sentence stays in view on a no-match screen (item 11)', () => {
+  it('knows the daytime and civil twilight bands by their own words, and no other band or warning', () => {
+    for (const w of [SUN_DAY, SUN_CIVIL, SUN_HORIZON]) expect(isDaylightSunWarning(w), w).toBe(true);
+    for (const w of [
+      SUN,
+      SUN_NAUTICAL,
+      OTHER,
+      'The sky is not lined up over the picture: the brightest glare is too wide to be the Sun\'s.',
+      `${SUN_DAY} `.replace('daytime', 'dusk'),
+      // a band's words in a sentence that is not the Sun's
+      "The Moon was about 40 percent lit: daytime, by the US Naval Observatory's definitions.",
+    ])
+      expect(isDaylightSunWarning(w), w).toBe(false);
+  });
+});
+
+describe('the no-match column and the phone\'s no-match screen: the warnings one press away (items 7 and 11)', () => {
   const noMatch = (warnings: string[]) => withWarnings('horizon_predicted_only', warnings);
-  it('keeps the no-match warnings in view after the hairline, with no circle, at their own 12 px', () => {
+  const phone = (warnings: string[]) =>
+    act(() => {
+      root.render(createElement(RevealPhoto, { session: noMatch(warnings), onSelectFinding: noop, onHome: noop, viewportWidthPx: 390, viewportHeightPx: 844, phone: true, restoration: { phase: 'idle' }, onRestore: noop, onShowPredictedSky: noop } as unknown as Parameters<typeof RevealPhoto>[0]));
+    });
+
+  it('folds every warning by night, the circle after the last action, the 24 px sentence and every action in view', () => {
     showReveal(noMatch([OTHER, SUN]), { onRestore: noop, restoration: { phase: 'idle' } });
     const column = q('[data-testid="reveal-status"]')!;
     expect(column.getAttribute('data-moment')).toBe('unmatched');
+    expect(column.querySelector('.reveal-status__lead')!.nextElementSibling!.classList.contains('reveal-status__day')).toBe(false);
+    expect(column.querySelector('.reveal-status__warns')).toBeNull();
+    expect(column.textContent).not.toContain(OTHER);
+    const buttons = [...column.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(buttons.slice(-2)).toEqual(['Restore', 'More details']);
+    expect(column.querySelector('.reveal-status__act-row')!.lastElementChild!.getAttribute('data-testid')).toBe('status-notes-caret');
+    press(q('[data-testid="status-notes-caret"]')!);
     expect([...column.querySelectorAll('.reveal-status__warns > li')].map((li) => li.textContent)).toEqual([OTHER, `Predicted${SUN}`]);
-    expect(q('[data-testid="status-notes-caret"]')).toBeNull();
-    expect(declarationsOf('.reveal-status__warns li')['font-size']).toBe('12px');
   });
 
-  it("keeps the phone's no-match warnings in view, with no circle", () => {
-    act(() => {
-      root.render(createElement(RevealPhoto, { session: noMatch([OTHER, SUN]), onSelectFinding: noop, onHome: noop, viewportWidthPx: 390, viewportHeightPx: 844, phone: true, restoration: { phase: 'idle' }, onRestore: noop, onShowPredictedSky: noop } as unknown as Parameters<typeof RevealPhoto>[0]));
-    });
+  it('keeps a daytime Sun sentence in view under the outcome sentence with its tag, above the actions, and folds the rest', () => {
+    showReveal(noMatch([OTHER, SUN_DAY]), { onRestore: noop, restoration: { phase: 'idle' } });
+    const column = q('[data-testid="reveal-status"]')!;
+    const day = column.querySelector('.reveal-status__lead')!.nextElementSibling!;
+    expect(day.className).toBe('reveal-status__day');
+    expect(day.textContent).toBe(`Predicted${SUN_DAY}`);
+    expect(day.querySelector('.look-tag[data-evidence-class="predicted"]')).not.toBeNull();
+    // above the actions
+    expect(day.compareDocumentPosition(column.querySelector('button')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(column.querySelector('.reveal-status__warns')).toBeNull();
+    expect(column.textContent).not.toContain(OTHER);
+    press(q('[data-testid="status-notes-caret"]')!);
+    expect([...column.querySelectorAll('.reveal-status__warns > li')].map((li) => li.textContent)).toEqual([OTHER]);
+  });
+
+  it('keeps a civil twilight Sun sentence in view too, and draws no circle when it is the only warning', () => {
+    showReveal(noMatch([SUN_CIVIL]));
+    const column = q('[data-testid="reveal-status"]')!;
+    expect(column.querySelector('.reveal-status__day')!.textContent).toBe(`Predicted${SUN_CIVIL}`);
+    expect(q('[data-testid="status-notes-caret"]')).toBeNull();
+    expect(column.querySelector('.reveal-status__warns')).toBeNull();
+    // Show predicted sky alone: no row is wrapped for a circle that is not there
+    expect(column.querySelector('.reveal-status__act-row')).toBeNull();
+  });
+
+  it('puts the circle after Show predicted sky when that is the column\'s only action', () => {
+    showReveal(noMatch([OTHER]));
+    const row = q('[data-testid="reveal-status"] .reveal-status__act-row')!;
+    expect([...row.children].map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Show predicted sky', 'More details']);
+  });
+
+  it('folds a daytime Sun sentence with the rest on a solved photo', () => {
+    showReveal(withWarnings('plate_calibrated', [OTHER, SUN_DAY]));
+    expect(q('.reveal-status__day')).toBeNull();
+    expect(q('[data-testid="reveal-status"]')!.textContent).not.toContain(SUN_DAY);
+    press(q('[data-testid="status-notes-caret"]')!);
+    expect([...container.querySelectorAll('.reveal-status__warns > li')].map((li) => li.textContent)).toEqual([OTHER, `Predicted${SUN_DAY}`]);
+  });
+
+  it("folds the phone screen's warnings after its last action, a daytime Sun sentence kept under the sentence", () => {
+    phone([OTHER, SUN_DAY]);
     const screen = q('[data-testid="reveal-phone-scroll"]')!;
+    const lead = screen.querySelector('.reveal-phone-lead')!;
+    expect(lead.lastElementChild!.className).toBe('reveal-status__day');
+    expect(lead.lastElementChild!.textContent).toBe(`Predicted${SUN_DAY}`);
+    expect(screen.querySelector('.reveal-status__warns')).toBeNull();
+    const caret = screen.querySelector('[data-testid="status-notes-caret"]')!;
+    expectCaret(caret, false);
+    expect(caret.previousElementSibling!.textContent).toBe('Restore');
+    press(caret);
+    expect([...screen.querySelectorAll('.reveal-status__warns > li')].map((li) => li.textContent)).toEqual([OTHER]);
+  });
+
+  it("folds every phone warning by night, and closes again on a new photo", () => {
+    phone([OTHER, SUN]);
+    const screen = q('[data-testid="reveal-phone-scroll"]')!;
+    expect(screen.querySelector('.reveal-status__day')).toBeNull();
+    expect(screen.querySelector('.reveal-status__warns')).toBeNull();
+    press(screen.querySelector('[data-testid="status-notes-caret"]')!);
     expect([...screen.querySelectorAll('.reveal-status__warns > li')].map((li) => li.textContent)).toEqual([OTHER, `Predicted${SUN}`]);
-    expect(screen.querySelector('[data-testid="status-notes-caret"]')).toBeNull();
+    const other = noMatch([OTHER, SUN]);
+    act(() => {
+      root.render(createElement(RevealPhoto, { session: { ...other, sourceAsset: { ...other.sourceAsset!, sha256: 'e'.repeat(64) } }, onSelectFinding: noop, onHome: noop, viewportWidthPx: 390, viewportHeightPx: 844, phone: true, restoration: { phase: 'idle' }, onRestore: noop, onShowPredictedSky: noop } as unknown as Parameters<typeof RevealPhoto>[0]));
+    });
+    expect(q('.reveal-status__warns')).toBeNull();
+  });
+
+  it('sets the kept sentence 12 px under the outcome sentence at 13 px in ink 66 percent, and every open warning so', () => {
+    expect(declarationsOf('.reveal-status__lead:has(+ .reveal-status__day)')).toEqual({ 'margin-bottom': '12px' });
+    expect(declarationsOf('.reveal-status__day')).toEqual({ margin: '0 0 18px' });
+    expect(declarationsOf('.reveal-phone-lead .reveal-status__day')).toEqual({ margin: '12px 0 0' });
+    expect(declarationsOf('.reveal-status__day .reveal-status__warning-tagged,\n.reveal-status__day .reveal-status__warning')).toEqual({ margin: '0' });
+    expect(declarationsOf('.reveal-status__day .reveal-status__warning')).toEqual({ 'font-size': '13px', color: 'var(--look-ink-2)' });
+    expect(declarationsOf('.reveal-status__warns li')).toEqual({ '--look-ic': '13px', display: 'flex', gap: '7px', 'font-size': '13px', 'line-height': '1.45', color: 'var(--look-ink-2)' });
+  });
+});
+
+// card-notes-two (UIUX-card-notes-READY.md items 12 and 14): every no-match warning line that stands over the
+// photograph, the one kept in view and the list opened, wears words-on-flight-one's thin dark rim (W1); on the phone the
+// lines on the sheet's own black need nothing, so only a clip's rising sentence block, which stands over the clip, does
+const W1 = '1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000, 0 0 2px #000';
+describe('the no-match warning lines over the photograph: the rim the app gives small words over imagery (items 12, 14)', () => {
+  it("rims the kept Sun sentence and the opened list on the laptop's no-match column, and a phone clip's kept sentence", () => {
+    expect(
+      declarationsOf(
+        ".reveal-status.is-unmatched:not(.is-phone) .reveal-status__day .reveal-status__warning,\n.reveal-status.is-unmatched:not(.is-phone) .reveal-status__warns li,\n.reveal-status.is-unmatched.is-phone.is-clip .reveal-phone-lead .reveal-status__day .reveal-status__warning"
+      )
+    ).toEqual({ 'text-shadow': `${W1}, 0 0 3px #000` });
+  });
+});
+
+// From WEB-UX's handover of the card's part (5314b8579), the two cases this file lacked
+describe('the star card, as WEB-UX checked it', () => {
+  it('is closed on a card opened again', () => {
+    showCard(withNotes(betelgeuse, ['First limit.']));
+    press(q('[data-testid="card-notes-caret"]')!);
+    act(() => root.render(null));
+    showCard(withNotes(betelgeuse, ['First limit.']));
+    expect(q('.reveal-card__notes')).toBeNull();
+    expectCaret(q('[data-testid="card-notes-caret"]')!, false);
+  });
+
+  it('is the same at phone width', () => {
+    showCard(withNotes(betelgeuse, ['First limit.']), { phone: true });
+    expect(q('.reveal-card.is-phone .reveal-card__acts')!.lastElementChild!.getAttribute('data-testid')).toBe('card-notes-caret');
+    expect(q('.reveal-card__notes')).toBeNull();
+    press(q('[data-testid="card-notes-caret"]')!);
+    expect(all('.reveal-card__notes li').map((li) => li.textContent)).toEqual(['First limit.']);
   });
 });
 

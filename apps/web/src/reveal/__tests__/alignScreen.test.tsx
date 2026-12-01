@@ -68,7 +68,7 @@ describe('the entry on the no-match reveal', () => {
   it('puts "Line it up yourself" 16 px under Show predicted sky, and Restore 10 px under it', () => {
     show(unmatched(), { restoration: { phase: 'idle' } as Restoration, onRestore: () => {} });
     const act = q('.reveal-status.is-unmatched .reveal-status__act')!;
-    expect([...act.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Line it up yourself', 'Restore']);
+    expect([...act.querySelectorAll('button:not(.reveal-notes-caret)')].map((b) => b.textContent)).toEqual(['Line it up yourself', 'Restore']);
     expect(act.previousElementSibling!.textContent).toContain('Show predicted sky');
   });
 
@@ -455,7 +455,7 @@ describe('after Solve from here', () => {
     expect(status.firstElementChild!.nextElementSibling!.className).toBe('align-refused');
     expect(status.classList.contains('has-predicted')).toBe(true);
     expect([...status.querySelectorAll('.align-refused p')].map((p) => p.textContent)).toEqual(['No stars matched near your alignment.', 'Your alignment is kept, drawn as predicted.']);
-    expect([...status.querySelectorAll('.align-refused__acts button')].map((b) => b.textContent)).toEqual(['Line it up again', 'Show predicted sky', 'Restore']);
+    expect([...status.querySelectorAll('.align-refused__acts button:not(.reveal-notes-caret)')].map((b) => b.textContent)).toEqual(['Line it up again', 'Show predicted sky', 'Restore']);
     // The rings stay amber and dashed at the kept pose
     expect(q('[data-testid="early-marks"]')!.className).toBe('align-layer is-still');
     expect(q('[data-testid="early-marks"] circle')).not.toBeNull();
@@ -467,7 +467,7 @@ describe('after Solve from here', () => {
     show(session, { alignedFrom: { ...keptOf(session), refusal: sentence }, onRestore: () => {}, restoration: { phase: 'idle' } as Restoration });
     const status = q('.reveal-status.is-unmatched')!;
     expect([...status.querySelectorAll('.align-refused p')].map((p) => p.textContent)).toEqual([sentence]);
-    expect([...status.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Restore']);
+    expect([...status.querySelectorAll('button:not(.reveal-notes-caret)')].map((b) => b.textContent)).toEqual(['Restore']);
     expect(q('[data-testid="early-marks"]')).toBeNull();
     // No tag leads the column; the Sun sentence in its list carries its own (sun-line-predicted-one)
     expect(status.querySelector(':scope > .look-tag')).toBeNull();

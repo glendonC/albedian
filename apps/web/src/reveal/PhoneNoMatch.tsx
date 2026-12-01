@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EvidenceTag, MainAction, SecondAction } from '../look/index.js';
 import type { RevealStatus } from './revealStatus.js';
-import { StatusWarnItem } from './StatusWarning.js';
+import { StatusDaySun, StatusWarnItem, isDaylightSunWarning } from './StatusWarning.js';
+import { ColumnCaret } from './ColumnCaret.js';
 
 /**
  * The no-match reveal at phone width (no-match, approved 2026-11-18, iPhone; #ump-photo): the app's sentence under the
@@ -34,6 +35,18 @@ export const PhoneNoMatch: React.FC<{
 }) => {
   const column = columnLeftPx !== undefined;
   const { screen, onScroll } = usePhoneScroll(assetKey, column);
+  // card-notes-two (UIUX-card-notes-READY.md items 7, 4 and 11): a daytime or civil twilight Sun sentence stays in view
+  // under the sentence; every other warning folds behind the flight column's caret circle after the screen's last
+  // action; closed on every new photo, never on a timer
+  const daySun = status.warnings.find(isDaylightSunWarning);
+  const folded = status.warnings.filter((warning) => warning !== daySun);
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const open = openFor === (assetKey ?? '');
+  const caret =
+    folded.length > 0 ? (
+      <ColumnCaret open={open} onToggle={() => setOpenFor(open ? null : (assetKey ?? ''))} className="reveal-notes-caret" testId="status-notes-caret" />
+    ) : null;
+  const last = onRestore ? 'restore' : onAlign ? 'align' : status.predictedSky ? 'predicted' : 'none';
   return (
     <div
       ref={screen}
@@ -54,27 +67,33 @@ export const PhoneNoMatch: React.FC<{
               {line}
             </p>
           ))}
+          {daySun !== undefined && <StatusDaySun warning={daySun} columnTagged={false} />}
         </div>
         {status.predictedSky && (
           <div className="reveal-phone-go">
             <MainAction label="Show predicted sky" size="phone" onClick={() => onShowPredictedSky()} />
+            {last === 'predicted' && caret}
           </div>
         )}
         {/* Line it up yourself under Show predicted sky, reached by scrolling (D24, UIUX-align-READY.md point 1) */}
         {onAlign && (
           <div className="reveal-phone-go reveal-phone-go--more">
             <SecondAction label="Line it up yourself" size="phone" onClick={() => onAlign()} />
+            {last === 'align' && caret}
           </div>
         )}
         {/* Restore after the screen's own actions, in the laptop's order (d38-2b; UIUX-nomatch-restore-READY.md, UIUX-align-READY.md point 1) */}
         {onRestore && (
           <div className="reveal-phone-go reveal-phone-go--restore">
             <SecondAction label="Restore" size="phone" onClick={() => onRestore()} />
+            {last === 'restore' && caret}
           </div>
         )}
-        {status.warnings.length > 0 && (
+        {/* card-notes-two (UIUX-card-notes-READY.md item 7): with no action, the circle alone in the row's place */}
+        {last === 'none' && caret !== null && <div className="reveal-phone-go">{caret}</div>}
+        {caret !== null && open && (
           <ul className="reveal-status__warns">
-            {status.warnings.map((warning) => (
+            {folded.map((warning) => (
               <StatusWarnItem key={warning} warning={warning} columnTagged={false} />
             ))}
           </ul>

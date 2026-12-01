@@ -381,6 +381,16 @@ describe('the restoration on the reveal (laptop)', () => {
     expect(q('.reveal-legend')).not.toBeNull();
   });
 
+  it("draws no warnings circle under the restored compare, where the fixed sentence holds the status place (card-notes-two, AUDIT-C's gap)", () => {
+    show({ phase: 'idle' }, { onRestore: () => {} });
+    expect(q('[data-testid="status-notes-caret"]')).not.toBeNull();
+    show({ phase: 'done', job: succeeded, variantUrl: '/api/media/x/variants/var_7e6f5a4b3c2d1e0f/file', orientation: { quarterTurnsClockwise: 0, mirrored: false } });
+    drawRestored();
+    expect(q('.reveal-status__note')).not.toBeNull();
+    expect(q('[data-testid="status-notes-caret"]')).toBeNull();
+    expect(q('.reveal-status__warns')).toBeNull();
+  });
+
   it('starts the line at the right edge and sends it to the middle; Original sends it right, Restored left; a press moves it there', async () => {
     show({ phase: 'done', job: succeeded, variantUrl: '/v.png', orientation: { quarterTurnsClockwise: 0, mirrored: false } });
     const compare = q('[data-testid="restore-compare"]') as HTMLElement;
@@ -428,7 +438,8 @@ describe('Restore on the no-match reveal (the lead, 06:39: every upload can be r
     const status = q('.reveal-status.is-unmatched')!;
     expect(status.querySelector('.reveal-status__note')!.textContent).toBe("Restored from the original's own pixels with deterministic filters. Nothing was generated.");
     expect(status.querySelector('.reveal-status__lead')).toBeNull();
-    expect(status.querySelector('.reveal-status__act')).toBeNull();
+    // No Restore; card-notes-two's caret circle for the warnings stands alone in the row's place
+    expect(status.querySelector('.reveal-status__act .look-second')).toBeNull();
     expect(q('[data-testid="restore-compare"]')).not.toBeNull();
   });
 });
@@ -791,6 +802,8 @@ describe('the no-match warnings list gives way to .restore-why within 24 px on t
     try {
       // Overlapping (585 vs 521, as on rp-b-06 at 1440x900): warnings give way, while lead and .restore-why stay visible
       show(stoppedC36, { session });
+      // card-notes-two: the warnings opened, as a person opens them, so the list is there to give way
+      act(() => (q('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
       expect(warnsShown()).toBe(false);
       expect((q('.reveal-status__lead') as HTMLElement).style.visibility).toBe('');
       expect(q('.restore-why p')!.textContent).toContain('so close to black');

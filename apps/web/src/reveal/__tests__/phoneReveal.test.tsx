@@ -210,6 +210,9 @@ describe('the no-match reveal at phone width', () => {
     const button = status.querySelector('.reveal-phone-go button.look-main') as HTMLButtonElement;
     expect(button.textContent).toBe('Show predicted sky');
     expect(button.className).toContain('look-size-phone');
+    // card-notes-two: the warnings one press away behind the caret circle after the screen's last action
+    expect(status.querySelector('.reveal-status__warns')).toBeNull();
+    act(() => (status.querySelector('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
     expect([...status.querySelectorAll('.reveal-status__warns li')].map((li) => li.textContent)).toEqual(['First warning.', 'Second warning.']);
     expect(q('.reveal-phone-counts')).toBeNull();
     act(() => button.click());

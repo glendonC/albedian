@@ -235,7 +235,7 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
     });
     const noMatchStatus = q('[data-testid="reveal-status"]')!;
     expect(noMatchStatus.className).toBe('reveal-status is-unmatched is-phone is-clip');
-    expect([...noMatchStatus.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    expect([...noMatchStatus.querySelectorAll('button:not(.reveal-notes-caret)')].map((b) => b.textContent)).toEqual([
       'Show predicted sky',
       'Line it up yourself',
       'Restore',
@@ -263,7 +263,7 @@ describe('D16 phone clip reveal across calibrated, estimate, no-match, refused-a
     });
     const restoreOnly = q('.reveal-phone-go--restore')!;
     expect(restoreOnly.previousElementSibling!.className).toBe('reveal-phone-lead');
-    expect([...q('[data-testid="reveal-status"]')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Restore']);
+    expect([...q('[data-testid="reveal-status"]')!.querySelectorAll('button:not(.reveal-notes-caret)')].map((b) => b.textContent)).toEqual(['Restore']);
 
     // PhoneAlignRefused on a clip: one rising block at y 638 with Predicted tag + two sentences, Line it up again at 772, Show predicted sky + Restore at 832
     const keptPose: AlignPose = { azDeg: 150, altDeg: 30, rollDeg: 0, fovXDeg: 60, aspect: 9 / 16 };

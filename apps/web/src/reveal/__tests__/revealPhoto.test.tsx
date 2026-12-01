@@ -301,6 +301,8 @@ describe('RevealPhoto: a sky that is not matched to stars', () => {
 
   it("says the app's own sentence with no tag and no mark when nothing lines the sky up, and lists only the classes the photo has", () => {
     show(poseSession(sample('horizon_predicted_only')));
+    // card-notes-two: the warnings opened, as a person opens them
+    act(() => (q('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
     // No tag leads the column; the one tag in it is the Sun sentence's own (sun-line-predicted-one)
     expect(q('.reveal-status')!.firstElementChild!.className).toBe('reveal-status__lead');
     expect(all('.reveal-status .look-tag').map((t) => t.closest('li')?.className)).toEqual(['is-predicted']);
@@ -324,9 +326,13 @@ describe('RevealPhoto: a sky that is not matched to stars', () => {
     expect(main[0]!.querySelector('.look-main__circle path')!.getAttribute('d')).toBe(LOOK_ICON_PATHS['arrow-right']);
     act(() => (main[0] as HTMLButtonElement).click());
     expect(onShowPredictedSky).toHaveBeenCalledTimes(1);
-    // The button sits between the sentence and the warnings
+    // The button sits between the sentence and the warnings; card-notes-two: the caret circle after it in its row, the
+    // warnings in place under that row once it is pressed
+    expect([...q('.reveal-status')!.children].map((el) => el.className)).toEqual(['reveal-status__lead', 'reveal-status__act-row']);
+    expect([...q('.reveal-status__act-row')!.children].map((el) => el.className)).toEqual(['look-main look-size-compact', 'look-icon reveal-notes-caret']);
+    act(() => (q('[data-testid="status-notes-caret"]') as HTMLButtonElement).click());
     const order = [...q('.reveal-status')!.children].map((el) => el.className);
-    expect(order).toEqual(['reveal-status__lead', 'look-main look-size-compact', 'reveal-status__warns']);
+    expect(order).toEqual(['reveal-status__lead', 'reveal-status__act-row', 'reveal-status__warns']);
     const warns = all('ul.reveal-status__warns > li');
     expect(warns.map((li) => li.textContent)).toEqual(['First warning.', 'Second warning.']);
     for (const li of warns) expect(li.querySelector('path')!.getAttribute('d')).toBe(LOOK_ICON_PATHS.info);
@@ -1187,9 +1193,10 @@ describe("the reveal's rules are the approved pages'", () => {
       '--look-ic': '13px',
       display: 'flex',
       gap: '7px',
-      'font-size': '12px',
+      // card-notes-two (UIUX-card-notes-READY.md item 7): open, 13 px at ink 66 percent, as the flight column's open lines
+      'font-size': '13px',
       'line-height': '1.45',
-      color: 'var(--look-ink-3)',
+      color: 'var(--look-ink-2)',
     });
     expect(declarationsOf('.reveal-status__warns .look-i')).toEqual({ flex: 'none', 'margin-top': '2px' });
   });
