@@ -352,6 +352,45 @@ const BODY_PLACE_PATTERN = new RegExp(
   `\\b(?:${[...BODY_PLACE_PHRASES].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\b`
 );
 
+/**
+ * The words that ask about one thing this sky holds that the answer route answers with its own sentence (QUESTION_PHRASES
+ * sky_position and distance in services/voice/answers.py; tests/integration/test_voice_answers_true_two.py keeps the
+ * two equal): BODY_PLACE_PHRASES and the route's COORDINATE_PHRASES. "How high is Rigel?" or "What is the Moon's
+ * azimuth?" about a star or a body the sky holds was refused as "I did not understand "high"" (answers-true-three,
+ * FIELD's walk of main 387f7434f, LEAD ANSWER 17:41 on 1 Dec, scope ruled 18:12); the route answers each in the words
+ * it has on main ("Rigel was 50.2 degrees up, at azimuth 198.4 degrees"). Where a held thing is and how far keep the
+ * describe card a rule reads first.
+ */
+export const HELD_PLACE_PHRASES: ReadonlyArray<string> = [
+  ...BODY_PLACE_PHRASES, 'azimuth', 'coordinates', 'right ascension', 'declination',
+];
+const HELD_PLACE_PATTERN = new RegExp(
+  `\\b(?:${[...HELD_PLACE_PHRASES].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\b`
+);
+
+/**
+ * Of HELD_PLACE_PHRASES, the words that ask a thing's height above the horizon or its azimuth. The route can say them
+ * only of a finding that holds both, which the solve stores where the file gives its place: of any other it says the
+ * right ascension and declination, another question, so such a finding keeps main's refusal of them (answers-true-three).
+ */
+export const HEIGHT_PHRASES: ReadonlyArray<string> = ['how high', 'altitude', 'azimuth'];
+const HEIGHT_PATTERN = new RegExp(`\\b(?:${HEIGHT_PHRASES.map(escapeRegExp).join('|')})\\b`);
+
+/**
+ * Of HELD_PLACE_PHRASES, the words that ask a thing's right ascension or declination. Of a finding that holds its height
+ * and azimuth the route says those two and never the right ascension or declination asked (it says them only as unnamed
+ * lines), so such a finding keeps main's refusal of these words (AUDIT-C's verdict answers-true-three-words, LEAD
+ * ANSWER 19:07 on 1 Dec); of one that holds no height the route says them, as asked.
+ */
+export const EQUATORIAL_PHRASES: ReadonlyArray<string> = ['right ascension', 'declination'];
+const EQUATORIAL_PATTERN = new RegExp(`\\b(?:${EQUATORIAL_PHRASES.map(escapeRegExp).join('|')})\\b`);
+
+/** Whether the finding holds its height above the horizon and its azimuth. */
+function holdsItsHeight(id: string, session: ObservationSession): boolean {
+  const at = session.observationSolution?.findings.find((finding) => finding.id === id)?.skyPosition;
+  return Number.isFinite(at?.altDeg) && Number.isFinite(at?.azDeg);
+}
+
 /** Whether the solve holds the capture time in UTC and the place the answer route's ephemeris needs. */
 function holdsTimeAndPlace(session: ObservationSession): boolean {
   const solution = session.observationSolution;
@@ -1102,14 +1141,25 @@ function parseWithRules(
   // route answers it from the ephemeris. A command, another kind, a star this sky lacks, anything else named or a word
   // no list holds beside it ("how far is Rigel from the Moon", "the distance from zqaaa to the Sun"), or a file with no
   // time or place (each of C38's reasons lacks one) keeps the refusal
+  // answers-true-three (LEAD ANSWER 17:41 on 1 Dec, FIELD's walk of main 387f7434f, scope ruled 18:12): so is how high
+  // one thing this sky holds was, or its coordinates (HELD_PLACE_PHRASES), which were refused as "I did not understand
+  // "high"" where the route answers them with its own sentence; its height or azimuth only where its finding holds
+  // them (HEIGHT_PHRASES), its right ascension or declination only where it does not (EQUATORIAL_PHRASES), so the
+  // route's sentence says what was asked. Where it is and how far keep the describe card a rule reads first
   const placeAsked =
-    BODY_PLACE_PATTERN.test(norm) &&
-    named.present.length === 0 &&
-    named.absent.length === 1 &&
-    Object.hasOwn(PREDICTED_BODY_NAMES, named.absent[0]!.spoken) &&
-    readWording(named.without, BODY_PLACE_PATTERN).unknown === '' &&
-    holdsTimeAndPlace(session) &&
-    skyWasWorkedOut(context, session);
+    skyWasWorkedOut(context, session) &&
+    ((named.present.length === 0 &&
+      named.absent.length === 1 &&
+      Object.hasOwn(PREDICTED_BODY_NAMES, named.absent[0]!.spoken) &&
+      BODY_PLACE_PATTERN.test(norm) &&
+      readWording(named.without, BODY_PLACE_PATTERN).unknown === '' &&
+      holdsTimeAndPlace(session)) ||
+      (named.absent.length === 0 &&
+        named.present.length === 1 &&
+        HELD_PLACE_PATTERN.test(norm) &&
+        readWording(named.without, HELD_PLACE_PATTERN).unknown === '' &&
+        (!HEIGHT_PATTERN.test(norm) || named.present[0]!.ids.every((id) => holdsItsHeight(id, session))) &&
+        (!EQUATORIAL_PATTERN.test(norm) || !named.present[0]!.ids.some((id) => holdsItsHeight(id, session)))));
   // The first refusal of a sentence a rule acted on but did not account for (answers-3b v4)
   let notARequest: VoiceParseResult | undefined;
   for (const rule of VOICE_GRAMMAR.rules) {

@@ -7,22 +7,26 @@ import { sourceRow, type AnswerStatement, type AnswerUnit, type ObservationSolut
  */
 export function valueWords(amount: number, unit: AnswerUnit): string {
   // Three figures at most, with no zeros added after the last one: a catalog's 0.03 is not 0.0300
-  const v = Number(amount.toPrecision(3)).toLocaleString('en-US', { maximumSignificantDigits: 3 });
+  const shown = Number(amount.toPrecision(3));
+  const v = shown.toLocaleString('en-US', { maximumSignificantDigits: 3 });
+  // One of a unit, as the number shown reads, is said in the singular: "1 astronomical unit" (answers-true-three,
+  // FIELD's walk of main 387f7434f, LEAD ANSWER 17:41 on 1 Dec)
+  const s = Math.abs(shown) === 1 ? '' : 's';
   switch (unit) {
     case 'pc':
-      return `${v} parsecs`;
+      return `${v} parsec${s}`;
     case 'au':
-      return `${v} astronomical units`;
+      return `${v} astronomical unit${s}`;
     case 'mag':
       return `magnitude ${v}`;
     case 'K':
       return `${v} kelvin`;
     case 'deg':
-      return `${v} degrees`;
+      return `${v} degree${s}`;
     case 'arcsec':
-      return `${v} arcseconds`;
+      return `${v} arcsecond${s}`;
     case 'px':
-      return `${v} pixels`;
+      return `${v} pixel${s}`;
     case 'fraction':
       return `${v} of 1`;
     case 'count':

@@ -396,3 +396,39 @@ def test_the_app_parsers_body_place_phrases_are_the_routes() -> None:
     assert set(answers.COORDINATE_PHRASES) <= set(phrases["sky_position"])
     height = tuple(phrase for phrase in phrases["sky_position"] if phrase not in answers.COORDINATE_PHRASES)
     assert tuple(single or double for single, double in listed) == height + phrases["distance"]
+
+
+def test_the_app_parsers_held_place_phrases_are_the_routes() -> None:
+    # The app sends a question these phrases ask about one thing this sky holds to the route (answers-true-three, LEAD
+    # ANSWER 17:41 on 1 Dec, scope ruled 18:12: packages/observation/src/voiceParser.ts HELD_PLACE_PHRASES): the body
+    # place phrases and the route's COORDINATE_PHRASES, each a phrase the route reads
+    source = (ROOT / "packages" / "observation" / "src" / "voiceParser.ts").read_text(encoding="utf-8")
+    start = source.index("export const HELD_PLACE_PHRASES")
+    listed = re.findall(r"'([^']+)'|\"([^\"]+)\"", source[source.index("[", start) : source.index("];", start)])
+    assert "...BODY_PLACE_PHRASES" in source[start : source.index("];", start)]
+    phrases = dict(answers.QUESTION_PHRASES)
+    assert tuple(single or double for single, double in listed) == answers.COORDINATE_PHRASES
+    assert set(answers.COORDINATE_PHRASES) <= set(phrases["sky_position"])
+
+
+def test_the_app_parsers_height_phrases_are_the_routes_altitude_and_azimuth() -> None:
+    # The words for which the app asks that a held thing hold its height and azimuth before the route is asked
+    # (answers-true-three: packages/observation/src/voiceParser.ts HEIGHT_PHRASES): each a route phrase for where a
+    # thing was, and none of right ascension, declination or coordinates, which the route says of any finding
+    source = (ROOT / "packages" / "observation" / "src" / "voiceParser.ts").read_text(encoding="utf-8")
+    start = source.index("export const HEIGHT_PHRASES")
+    listed = re.findall(r"'([^']+)'|\"([^\"]+)\"", source[source.index("[", start) : source.index("];", start)])
+    height = tuple(single or double for single, double in listed)
+    assert height == ("how high", "altitude", "azimuth")
+    assert set(height) <= set(dict(answers.QUESTION_PHRASES)["sky_position"])
+
+
+def test_the_app_parsers_equatorial_phrases_are_the_routes_right_ascension_and_declination() -> None:
+    # The words the app sends to the route about a held thing only where its finding holds no height (answers-true-three
+    # v2, AUDIT-C's verdict answers-true-three-words: packages/observation/src/voiceParser.ts EQUATORIAL_PHRASES): the
+    # route's coordinate phrases that name right ascension or declination
+    source = (ROOT / "packages" / "observation" / "src" / "voiceParser.ts").read_text(encoding="utf-8")
+    start = source.index("export const EQUATORIAL_PHRASES")
+    listed = re.findall(r"'([^']+)'|\"([^\"]+)\"", source[source.index("[", start) : source.index("];", start)])
+    assert tuple(single or double for single, double in listed) == ("right ascension", "declination")
+    assert {"right ascension", "declination"} <= set(answers.COORDINATE_PHRASES)

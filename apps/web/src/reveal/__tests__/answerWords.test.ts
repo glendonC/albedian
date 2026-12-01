@@ -95,6 +95,34 @@ describe('valueWords: each unit written out once (C7)', () => {
     expect(valueWords(31371, 'count')).toBe('31,371');
     expect(valueWords(214.4, 'ratio')).toBe('214 times');
   });
+
+  // answers-true-three (LEAD ANSWER 17:41 on 1 Dec, FIELD's walk of main 387f7434f): the Sun's line read "1 astronomical
+  // units"; a unit said once is said in the singular, as the number shown reads it
+  it.each([
+    [1, 'au', '1 astronomical unit'],
+    [1.004, 'au', '1 astronomical unit'],
+    [0.9996, 'au', '1 astronomical unit'],
+    [1, 'pc', '1 parsec'],
+    [1, 'deg', '1 degree'],
+    [-1, 'deg', '-1 degree'],
+    [1, 'arcsec', '1 arcsecond'],
+    [1, 'px', '1 pixel'],
+    [1, 'K', '1 kelvin'],
+    [1, 'mag', 'magnitude 1'],
+    [0.986, 'au', '0.986 astronomical units'],
+    [1.02, 'au', '1.02 astronomical units'],
+    [1.006, 'au', '1.01 astronomical units'],
+    [0, 'deg', '0 degrees'],
+    [-0.6, 'deg', '-0.6 degrees'],
+    [2, 'pc', '2 parsecs'],
+  ] as const)('writes %s %s as "%s"', (amount, unit, said) => {
+    expect(valueWords(amount, unit)).toBe(said);
+  });
+
+  it('writes the Sun\'s line at one astronomical unit with its unit in the singular', () => {
+    const sun = { subject: { kind: 'ephemeris_body', body: 'sun' }, quantity: 'distance', value: { kind: 'number', amount: 1.0001, unit: 'au' }, evidenceClass: 'predicted', source: { kind: 'ephemeris', body: 'sun' } } as unknown as AnswerStatement;
+    expect(statementLine(sun, undefined)).toBe('1 astronomical unit · ERFA ephemeris');
+  });
 });
 
 describe('isQuestion: which words go to the answer route', () => {
@@ -107,6 +135,19 @@ describe('isQuestion: which words go to the answer route', () => {
     // A question the parser has no rule for answering is still a question; a name it cannot find is a command
     expect(isQuestion('What is the second brightest star?', session)).toBe(true);
     expect(isQuestion('Take me to Zorblax', session)).toBe(false);
+  });
+
+  // answers-true-three (LEAD ANSWER 17:41 on 1 Dec): FIELD saw "How high is the Moon?" about a Moon the sky holds say
+  // "I did not understand "high"" on the screen; it goes to the route, and selecting the Moon stays the app's
+  it('sends how high a Moon the sky holds was to the answer route', () => {
+    const { session } = photo();
+    const solution = session.observationSolution!;
+    const first = solution.findings[0]!;
+    const moon = { ...first, id: 'finding-predicted-moon', title: 'Moon', evidenceClass: 'predicted' as const, skyPosition: { ...first.skyPosition!, altDeg: 4.7, azDeg: 125.1 } };
+    const withMoon = { ...session, observationSolution: { ...solution, findings: [...solution.findings, moon] } } as ObservationSession;
+    expect(isQuestion('How high is the Moon?', withMoon)).toBe(true);
+    expect(isQuestion('What is the altitude of the Moon?', withMoon)).toBe(true);
+    expect(isQuestion('select the Moon', withMoon)).toBe(false);
   });
 
   it('keeps a command the parser refuses in its own typed words, so that sentence shows and not the route\'s (deepsky-answer-1)', () => {
