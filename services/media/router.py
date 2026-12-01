@@ -203,20 +203,37 @@ def list_variants(
 # What Restore sends (apiClient.ts startRestoration), so its refusal is the one Restore would make again
 PLAIN_RESTORATION = {"kind": "restoration"}
 
+# refused-on-visit-two (LEAD ANSWER to EXPORT 12:56 on 1 Dec, RESTORE-CLIP's walk B1): the restore's measured refusals
+# (review rows C20 and C36, the photo's and the clip's form), which end a job failed with their own sentence and a kept
+# failed attempt: the contract's failure sentences that say "so it was not restored.", as the web reads them
+# (restoration.ts preRestorationRefusalsOf)
+MEASURED_REFUSALS = frozenset(s for s in media_contract.FAILURE_SENTENCES if s.endswith(", so it was not restored."))
+
 
 def _standing_refusal(store: IngestStore, sha256: str, attempts: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
     """refused-on-visit-one (the lead's ruling (a) at 08:45 on 1 Dec): the contract's StandingRefusal naming the attempt
     of the upload's newest restoration of the plain request, by the runner's own order, when that job ended rejected,
     the restore's producer made it at its current revision (the runner's rule for a current answer) and its attempt is
     listed refused; None otherwise, so Restore runs as today. A newer job of any other ending, or one still at work,
-    leaves no refusal standing."""
+    leaves no refusal standing. refused-on-visit-two: a job that ended failed with one of the measured refusals stands
+    alike, naming its own kept failed attempt with that sentence (the runner's failed ending names none)."""
     subject = media_jobs.RESTORATION_KIND.subject(sha256, PLAIN_RESTORATION)
     plain = [r for r in JobStore(store).jobs_of(sha256) if r.get("kind") == "restoration" and record_subject(r) == subject]
     newest = max(plain, key=lambda r: (instant(r["createdAtUTC"]), len(r["id"]), r["id"]), default=None)
-    if newest is None or newest.get("state") != "rejected" or not media_jobs.RESTORATION_KIND.producer.made(newest):
+    if newest is None or not media_jobs.RESTORATION_KIND.producer.made(newest):
         return None
-    attempt_id = newest.get("attemptId")
-    if not any(a.get("id") == attempt_id and a.get("status") == "rejected" for a in attempts):
+    if newest.get("state") == "rejected":
+        attempt_id = newest.get("attemptId")
+        if not any(a.get("id") == attempt_id and a.get("status") == "rejected" for a in attempts):
+            return None
+    elif newest.get("state") == "failed" and newest.get("error") in MEASURED_REFUSALS:
+        attempt_id = next((a.get("id") for a in attempts
+                           if a.get("jobId") == newest["id"] and a.get("status") == "failed"
+                           and a.get("failureReason") == newest["error"]
+                           and ("attemptId" not in newest or a.get("id") == newest["attemptId"])), None)
+        if attempt_id is None:
+            return None
+    else:
         return None
     return media_contract.StandingRefusal.model_validate({"attemptId": attempt_id}).model_dump(by_alias=True)
 

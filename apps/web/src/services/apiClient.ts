@@ -648,12 +648,15 @@ function refusalOf(attempt: Record<string, unknown> | undefined): { rejection: s
  * route names it (`standingRefusal`, the contract's StandingRefusal) when the upload's newest restoration of what
  * Restore asks for was refused by the restore at its current revision, so Restore would only make it again. With it,
  * that attempt's reason and count, and the job that ended in it, read once, whose rows the refusal shows as at the job's
- * end. Null when none stands, when the key is not the contract's, when the attempt it names is not listed with a reason,
- * when that job cannot be read or is not that refusal, and on any refusal of either route: a visit then offers Restore.
+ * end. A measured refusal (refused-on-visit-two, LEAD ANSWER to EXPORT 12:56 on 1 Dec) ends its job failed and keeps a
+ * failed attempt: then the job, failed with the attempt's own sentence, with no reason or count (its sentence is the
+ * job's, which the hook judges as the job's end does). Null when none stands, when the key is not the contract's, when
+ * the attempt it names is not listed with a reason or a failure, when that job cannot be read or is not that refusal,
+ * and on any refusal of either route: a visit then offers Restore.
  */
 export async function readStandingRefusal(
   sha256: string
-): Promise<{ job: UploadJob; rejection: string; unconfirmedPointCount: number | null } | null> {
+): Promise<{ job: UploadJob; rejection: string | null; unconfirmedPointCount: number | null } | null> {
   const listing = await readListing(sha256).catch(() => null);
   if (listing === null || !listing.ok) return null;
   const body = listing.body as { attempts?: Array<Record<string, unknown>>; standingRefusal?: unknown } | null;
@@ -661,12 +664,21 @@ export async function readStandingRefusal(
   if (!standing.success) return null;
   const attempt = body?.attempts?.find((entry) => entry.id === standing.data.attemptId);
   const refusal = refusalOf(attempt);
-  if (refusal === null || typeof attempt?.jobId !== 'string') return null;
+  const failure = attempt?.status === 'failed' && typeof attempt.failureReason === 'string' ? attempt.failureReason : null;
+  if ((refusal === null && failure === null) || typeof attempt?.jobId !== 'string') return null;
   const answer = await fetchAnswer(`/api/ingest/jobs/${encodeURIComponent(attempt.jobId)}`);
   if (!answer.ok) return null;
   const job = UploadJobSchema.safeParse(await answer.json().catch(() => undefined));
-  if (!job.success || job.data.kind !== 'restoration' || job.data.state !== 'rejected' || job.data.attemptId !== standing.data.attemptId) return null;
-  return { job: job.data, ...refusal };
+  if (!job.success || job.data.kind !== 'restoration') return null;
+  if (refusal !== null) {
+    return job.data.state === 'rejected' && job.data.attemptId === standing.data.attemptId ? { job: job.data, ...refusal } : null;
+  }
+  const failedThere =
+    job.data.state === 'failed' &&
+    job.data.id === attempt.jobId &&
+    job.data.error === failure &&
+    (job.data.attemptId === undefined || job.data.attemptId === standing.data.attemptId);
+  return failedThere ? { job: job.data, rejection: null, unconfirmedPointCount: null } : null;
 }
 
 /**

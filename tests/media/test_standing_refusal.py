@@ -54,6 +54,9 @@ TEMPLATES = _job_templates()
 
 @pytest.fixture()
 def client(tmp_path):
+    # Each test's jobs an hour apart from one in the morning, so the file's tests never run out of hours
+    global _hours
+    _hours = iter(range(1, 24))
     uploads = IngestStore(tmp_path / "store", max_bytes=200_000_000)
     app = create_app()
     app.dependency_overrides[ingest_router.get_ingest_store] = lambda: uploads
@@ -82,10 +85,29 @@ def rejected_attempt_sample() -> dict[str, Any]:
 _hours = iter(range(1, 24))
 
 
+def failed_attempt_sample() -> dict[str, Any]:
+    return next(a for a in contracts.build_media_samples()["valid"]["ProcessingAttempt"] if a["status"] == "failed")
+
+
+# refused-on-visit-two (LEAD ANSWER to EXPORT 12:56 on 1 Dec, from RESTORE-CLIP's walk, B1): the restore's measured
+# refusals, which end a job failed with their own sentence and a kept failed attempt (review rows C20 and C36, the photo's
+# and the clip's form), each "so it was not restored."
+MEASURED = (
+    "Your photo's colour profile cannot be carried into a restored copy, so it was not restored.",
+    "This photo's sky is so close to black that its faintest noise is cut off, so it was not restored.",
+    "This clip's sky is so close to black that its faintest noise is cut off, so it was not restored.",
+)
+
+
 def store_job(client, sha: str, state: str, *, request: dict = PLAIN, kind: str = "restoration",
-              revision: int = REVISION, keep_attempt: bool = True) -> tuple[str, Optional[str]]:
+              revision: int = REVISION, keep_attempt: bool = True, error: Optional[str] = None,
+              names_attempt: bool = True, attempt_reason: Optional[str] = None,
+              attempt_job: Optional[str] = None, attempt_status: str = "failed",
+              named_id: Optional[str] = None) -> tuple[str, Optional[str]]:
     """A job record of the upload in the contract's shape for its kind and state, each one an hour after the last, with
-    its kept attempt for a refused one; (job id, attempt id)."""
+    its kept attempt for a refused one, and for a failed one given `error` its kept failed attempt (`attempt_reason`
+    and `attempt_job` put another reason or job in it, `attempt_status` another status; `names_attempt` False leaves
+    the record naming none, as the runner writes a failed ending, and `named_id` names another); (job id, attempt id)."""
     hour = next(_hours)
     job_id = new_job_id(sha)
     graph = media_jobs.subject(sha, request)
@@ -101,12 +123,25 @@ def store_job(client, sha: str, state: str, *, request: dict = PLAIN, kind: str 
         record["attemptId"] = attempt_id
     if "variantId" in record:
         record["variantId"] = "var_" + job_id[4:20]
+    kept = None
     if state == "rejected" and keep_attempt:
-        attempt = {**rejected_attempt_sample(), "id": attempt_id, "sourceSha256": sha, "graphId": graph, "jobId": job_id,
-                   "startedAtUTC": record["startedAtUTC"], "finishedAtUTC": record["finishedAtUTC"]}
+        kept = {**rejected_attempt_sample(), "id": attempt_id}
+    if state == "failed" and error is not None:
+        record["error"] = error
+        attempt_id = "att_" + job_id[4:20]
+        if names_attempt:
+            record["attemptId"] = named_id or attempt_id
+        else:
+            record.pop("attemptId", None)
+        if keep_attempt:
+            kept = {**failed_attempt_sample(), "id": attempt_id, "failureReason": attempt_reason or error,
+                    "status": attempt_status}
+    if kept is not None:
+        kept = {**kept, "sourceSha256": sha, "graphId": graph, "jobId": attempt_job or job_id,
+                "startedAtUTC": record["startedAtUTC"], "finishedAtUTC": record["finishedAtUTC"]}
         folder = client.uploads.folder(sha) / "attempts"
         folder.mkdir(exist_ok=True)
-        (folder / f"{attempt_id}.json").write_text(json.dumps(attempt))
+        (folder / f"{attempt_id}.json").write_text(json.dumps(kept))
     JobStore(client.uploads).write_record(record)
     return job_id, attempt_id
 
@@ -180,3 +215,72 @@ def test_a_plain_refusal_stands_beside_another_requests_newer_refusal(client) ->
     _, plain = store_job(client, sha, "rejected")
     store_job(client, sha, "rejected", request={"kind": "restoration", "exposureEv": 1.5})
     assert listing(client, sha)["standingRefusal"] == {"attemptId": plain}
+
+
+# refused-on-visit-two (LEAD ANSWER to EXPORT 12:56 on 1 Dec): a measured refusal ends the job failed, not rejected, so
+# it stands as well: the newest plain restoration failed with one of the restore's measured refusals, at its current
+# revision, its kept failed attempt of that job with that sentence named, for a photo and for a clip alike
+
+
+def test_the_measured_refusals_are_the_contracts_three_sentences_that_end_not_restored() -> None:
+    from services.media import router as media_router
+
+    assert media_router.MEASURED_REFUSALS == frozenset(MEASURED)
+    assert all(sentence in contracts.FAILURE_SENTENCES for sentence in MEASURED)
+
+
+@pytest.mark.parametrize("sentence", MEASURED)
+@pytest.mark.parametrize("names_attempt", [False, True], ids=["as the runner ends it", "naming its attempt"])
+def test_a_measured_refusal_at_the_current_revision_stands_and_names_its_failed_attempt(client, sentence: str, names_attempt: bool) -> None:
+    sha = upload(client)
+    _, attempt = store_job(client, sha, "failed", error=sentence, names_attempt=names_attempt)
+    body = listing(client, sha)
+    assert body["standingRefusal"] == {"attemptId": attempt}
+    contracts.StandingRefusal.model_validate(body["standingRefusal"])
+    named = [a for a in body["attempts"] if a["id"] == attempt]
+    assert len(named) == 1 and named[0]["status"] == "failed" and named[0]["failureReason"] == sentence
+
+
+def test_a_measured_refusal_made_by_an_older_revision_does_not_stand(client) -> None:
+    sha = upload(client)
+    store_job(client, sha, "failed", error=MEASURED[2], revision=REVISION - 1)
+    assert "standingRefusal" not in listing(client, sha)
+
+
+@pytest.mark.parametrize("sentence", [
+    "The restoration stopped at its time limit.",
+    "The restoration stopped on an internal error.",
+    "The original changed while the job ran.",
+    "The file could not be decoded.",
+])
+def test_a_failure_that_is_not_a_measured_refusal_never_stands_so_restore_runs_anew(client, sentence: str) -> None:
+    sha = upload(client)
+    store_job(client, sha, "failed", error=sentence)
+    assert "standingRefusal" not in listing(client, sha)
+
+
+def test_a_measured_refusal_stands_only_with_its_own_kept_attempt(client) -> None:
+    # None kept; one kept with another sentence; one kept for another job; one kept that did not fail; the record
+    # naming an attempt that is not the one kept for it
+    for kwargs in ({"keep_attempt": False}, {"attempt_reason": MEASURED[0]}, {"attempt_job": "job_" + "0" * 24},
+                   {"attempt_status": "rejected"}, {"named_id": "att_" + "0" * 16}):
+        sha = upload(client)
+        store_job(client, sha, "failed", error=MEASURED[1], **kwargs)
+        assert "standingRefusal" not in listing(client, sha), kwargs
+
+
+def test_a_measured_refusal_of_another_request_or_under_a_newer_job_does_not_stand(client) -> None:
+    sha = upload(client)
+    store_job(client, sha, "failed", error=MEASURED[2], request={"kind": "restoration", "exposureEv": 1.5})
+    assert "standingRefusal" not in listing(client, sha)
+    _, plain = store_job(client, sha, "failed", error=MEASURED[2])
+    assert listing(client, sha)["standingRefusal"] == {"attemptId": plain}
+    store_job(client, sha, "running")
+    assert "standingRefusal" not in listing(client, sha)
+
+
+def test_a_refusal_after_a_measured_refusal_stands_as_the_newest(client) -> None:
+    sha = upload(client)
+    store_job(client, sha, "failed", error=MEASURED[1])
+    _, rejected = store_job(client, sha, "rejected")
+    assert listing(client, sha)["standingRefusal"] == {"attemptId": rejected}

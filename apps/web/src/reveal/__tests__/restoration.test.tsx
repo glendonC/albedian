@@ -493,6 +493,80 @@ describe('useRestoration on a later visit: the refusal that stands (refused-on-v
     }
   });
 
+  // refused-on-visit-two (LEAD ANSWER to EXPORT 12:56 on 1 Dec, RESTORE-CLIP's walk B1): a measured refusal ends its job
+  // failed with its own sentence and a kept failed attempt; the route names that attempt, and the visit shows it as the
+  // job's end does, for a photo and for a clip
+  const measured = [...preRestorationRefusalsOf()];
+  const clipBlack = measured.find((s) => s.startsWith("This clip's"))!;
+  const failedJob = (error: string): UploadJob => {
+    const { attemptId: _a, ...rest } = restoration('failed');
+    return { ...rest, request: { kind: 'restoration' }, error } as UploadJob;
+  };
+  const failedAttempt = (job: UploadJob, reason = job.error) => ({ id: 'att_5e5e5e5e5e5e5e5e', jobId: job.id, status: 'failed', failureReason: reason });
+  const failedStanding = (job: UploadJob, attempt = failedAttempt(job)) => ({ variants: [], attempts: [attempt], standingRefusal: { attemptId: attempt.id } });
+
+  it("shows a measured refusal that stands in its own words, the photo or the clip unchanged, with its job's rows and no Try again, and starts nothing", async () => {
+    expect(measured).toHaveLength(3);
+    for (const sentence of measured) {
+      const mediaKind = sentence.startsWith("This clip's") ? 'video' : 'image';
+      const job = failedJob(sentence);
+      const calls = serve(failedStanding(job), job);
+      act(() => root.render(createElement(Probe, { sha: sha256, mediaKind })));
+      await until(() => phase() === 'stopped');
+      expect(latest.restoration, sentence).toEqual({
+        phase: 'stopped',
+        job,
+        sentence,
+        subline: mediaKind === 'video' ? 'Your clip is unchanged.' : 'Your photo is unchanged.',
+        canTryAgain: false,
+      });
+      expect(calls).toEqual([`GET /api/media/${sha256}/variants`, `GET /api/ingest/jobs/${job.id}`]);
+      act(() => root.render(createElement(Probe, { sha: null })));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('shows a measured refusal whose job names its own attempt alike', async () => {
+    const job = { ...failedJob(clipBlack), attemptId: 'att_5e5e5e5e5e5e5e5e' } as UploadJob;
+    serve(failedStanding(job), job);
+    act(() => root.render(createElement(Probe, { sha: sha256, mediaKind: 'video' })));
+    await until(() => phase() === 'stopped');
+    expect(latest.restoration).toMatchObject({ sentence: clipBlack, subline: 'Your clip is unchanged.', canTryAgain: false });
+  });
+
+  it('stays idle, Restore offered, where a failed job named is not that measured refusal', async () => {
+    const job = failedJob(clipBlack);
+    const timeLimit = 'The restoration stopped at its time limit.';
+    const cases: Array<[string, Record<string, unknown>, unknown]> = [
+      ['the job failed with no measured refusal', failedStanding(failedJob(timeLimit)), failedJob(timeLimit)],
+      ['the attempt says another sentence', failedStanding(job, failedAttempt(job, measured[0])), job],
+      ['the attempt is another job\'s', failedStanding(job, { ...failedAttempt(job), jobId: running.id.replace(/.$/, (c) => (c === '0' ? '1' : '0')) }), job],
+      ['the attempt did not fail', failedStanding(job, { ...failedAttempt(job), status: 'ready' }), job],
+      ['the job names another attempt', failedStanding(job), { ...job, attemptId: 'att_0000000000000001' }],
+      ['the job did not end failed', failedStanding(job), { ...job, state: 'interrupted' }],
+    ];
+    for (const [why, listing, served] of cases) {
+      serve(listing, served);
+      act(() => root.render(createElement(Probe, { sha: sha256, mediaKind: 'video' })));
+      await settle();
+      expect(phase(), why).toBe('idle');
+      act(() => root.render(createElement(Probe, { sha: null })));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('reads a measured refusal only from a job that ended failed with the attempt\'s own sentence', async () => {
+    const job = failedJob(clipBlack);
+    serve(failedStanding(job), job);
+    expect(await readStandingRefusal(sha256)).toEqual({ job, rejection: null, unconfirmedPointCount: null });
+    vi.restoreAllMocks();
+    await act(async () => await new Promise((r) => setTimeout(r, 5)));
+    // A job the server stopped, its attempt kept with the same sentence: not a failed ending, so none is read
+    const interrupted = { ...restoration('interrupted'), request: { kind: 'restoration' } } as UploadJob;
+    serve(failedStanding(interrupted), interrupted);
+    expect(await readStandingRefusal(sha256)).toBeNull();
+  });
+
   it("asks the listing once for the readers of one task, again in a later task, and a request that never answers holds up no later read", async () => {
     const asked: string[] = [];
     let hang = true;

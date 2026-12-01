@@ -129,8 +129,14 @@ export function useRestoration(
       readStandingRefusal(sha256)
         .then((standing) => {
           if (!live || standing === null) return;
-          const sentence = refusalSentence(standing.rejection, standing.unconfirmedPointCount, kindNow.current);
-          setRestoration((now) => (now.phase === 'idle' ? refused(standing.job, sentence, kindNow.current) : now));
+          // A measured refusal (refused-on-visit-two) is shown as its job's end shows it, and only when that end is a
+          // refusal with no Try again; any other failure leaves Restore offered
+          const view =
+            standing.rejection === null
+              ? restorationOf(standing.job, sha256, kindNow.current)
+              : refused(standing.job, refusalSentence(standing.rejection, standing.unconfirmedPointCount, kindNow.current), kindNow.current);
+          if (view.phase !== 'stopped' || view.canTryAgain) return;
+          setRestoration((now) => (now.phase === 'idle' ? view : now));
         })
         .catch(() => {});
     }
