@@ -197,21 +197,55 @@ export function arrivalBloomOf(star: ArrivalStar, view: StarView): ArrivalBloom 
   const distance = Math.hypot(v[0], v[1], v[2]);
   if (!(distance > 0) || !Number.isFinite(star.magnitude)) return null;
   const p = projectThroughRows(v, view.rows, { crpixX: view.crpixX, crpixY: view.crpixY, scaleRadPerPx: view.scaleRadPerPx, k1: view.k1, k2: view.k2, foldRad: view.foldRad });
-  if (!p.visible) return null;
+  const past = p.visible ? null : carriedPastFold(v, view);
+  if (!p.visible && !past) return null;
+  const at = past ?? p;
   const m = view.storedToScreen;
-  const xPx = m[0] * p.uPx + m[1] * p.vPx + m[2];
-  const yPx = m[3] * p.uPx + m[4] * p.vPx + m[5];
+  const xPx = m[0] * at.uPx + m[1] * at.vPx + m[2];
+  const yPx = m[3] * at.uPx + m[4] * at.vPx + m[5];
   const magnitude = magnitudeAt(star.magnitude, star.earthPc, distance);
-  const disc = discDiameterPx(v, discAngularRadiusRad(magnitude, temperatureOfBMinusV(star.bMinusV ?? Number.NaN)), view, [xPx, yPx]);
+  const diameterPx = arrivalBloomDiameterPx(magnitude, view.viewportWidthPx, view.viewportHeightPx, distance);
+  // glare-past-fold-one: carried past the fold, the glow is drawn while its own radius still reaches the window
+  if (past && !circleReachesWindow(xPx, yPx, diameterPx / 2, view.viewportWidthPx, view.viewportHeightPx)) return null;
+  // (the star's own disc and point stay hidden past the fold, as the stars' shader hides them)
+  const disc = past ? 0 : discDiameterPx(v, discAngularRadiusRad(magnitude, temperatureOfBMinusV(star.bMinusV ?? Number.NaN)), view, [xPx, yPx]);
   return {
     xPx,
     yPx,
-    diameterPx: arrivalBloomDiameterPx(magnitude, view.viewportWidthPx, view.viewportHeightPx, distance),
+    diameterPx,
     coreDiameterPx: cappedBloomDiameterPx(magnitude, view.viewportWidthPx, view.viewportHeightPx),
     discDiameterPx: disc > STAR_SPRITE_PX ? disc : 0,
     glare: ARRIVAL_GLARE_AT_FLOOR * nearStarShare(magnitude, distance),
     tint: star.tint,
   };
+}
+
+/**
+ * glare-past-fold-one (LOOK's frames of fly-own-departure-one; the lead 1 Dec 01:47): past the radius where the photo's
+ * lens folds a direction has no place in the lens model, and the glare was dropped the frame the star crossed it, while
+ * it still covered the window's left fifth. Where a star in front stands past the fold, its place carried on at the dome's
+ * own ratio (dome-past-fold-one: the lens's radius the fold's reach over the fold times the plain one, which meets the
+ * lens at the fold), so its glow slides on off the window; none for a lens that does not fold or a star behind.
+ */
+function carriedPastFold(v: Vec3, view: StarView): { uPx: number; vPx: number } | null {
+  const f = view.foldRad;
+  if (!Number.isFinite(f) || !(f > 0)) return null;
+  const { x, y, z: zRow } = view.rows;
+  const length = Math.hypot(v[0], v[1], v[2]);
+  const z = zRow[0] * v[0] + zRow[1] * v[1] + zRow[2] * v[2];
+  if (!(length > 0) || !(z > 1e-6 * length)) return null;
+  const xRot = (x[0] * v[0] + x[1] * v[1] + x[2] * v[2]) / z;
+  const yRot = (y[0] * v[0] + y[1] * v[1] + y[2] * v[2]) / z;
+  const f2 = f * f;
+  const ratio = 1 + view.k1 * f2 + view.k2 * f2 * f2;
+  return { uPx: view.crpixX + (xRot * ratio) / view.scaleRadPerPx, vPx: view.crpixY - (yRot * ratio) / view.scaleRadPerPx };
+}
+
+/** Whether a circle on the window (CSS px) reaches into it. */
+function circleReachesWindow(xPx: number, yPx: number, radiusPx: number, widthPx: number, heightPx: number): boolean {
+  const dx = xPx < 0 ? -xPx : xPx > widthPx ? xPx - widthPx : 0;
+  const dy = yPx < 0 ? -yPx : yPx > heightPx ? yPx - heightPx : 0;
+  return Math.hypot(dx, dy) < radiusPx;
 }
 
 /**

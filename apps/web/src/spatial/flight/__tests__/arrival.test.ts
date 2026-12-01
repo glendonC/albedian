@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ObservationSession } from '@albedian/contracts';
 import { CATALOG_STAR_TILE_ENCODING_V1 as ENC } from '@albedian/contracts';
-import { raDecToUnitVector, type Vec3 } from '@albedian/camera-rig';
+import { lensFoldRadiusRad, raDecToUnitVector, type Vec3 } from '@albedian/camera-rig';
 import { dispatchAlbedianAction, flightEndOrigin } from '@albedian/observation';
 import { createSyntheticCalibratedSession } from '@albedian/observation/testing';
 import type { CatalogStarCoreTile } from '../../catalogStars/tileCodec.js';
 import { B_MINUS_V_TO_BP_RP, catalogStarTint } from '../../catalogStars/catalogStarTint.js';
 import { flightCameraOf, flightViewCone, placeFinding, screenOfPlacement } from '../flightFrame.js';
-import { starViewOfFlight } from '../starView.js';
+import { starViewOfFlight, type StarView } from '../starView.js';
 import hangar from '../../../../public/models/hangar/hangar.json';
 import { HANGAR_CRAFTS } from '../crafts.js';
 import { craftFrameRadiusM, craftSceneOf, laptopCraftFraming, phoneCraftFraming } from '../craftScene.js';
@@ -628,3 +628,80 @@ describe('the craft at the arrival (the chase camera addition, DECIDED-BY-LEAD 1
   });
 });
 
+
+// glare-past-fold-one (LOOK's frames of fly-own-departure-one; the lead 1 Dec 01:47): at Fly on your own the turn carried
+// Altair across the lens's fold while its glare still covered the window's left fifth, and the glare went in one frame:
+// past the fold the star had no place. It is now carried on at the dome's own ratio and dropped once its glow has left.
+describe('a star past the lens\'s fold keeps its glare until it has left the window (glare-past-fold-one)', () => {
+  const k1 = 0.0246;
+  const k2 = -0.045;
+  const fold = lensFoldRadiusRad(k1, k2);
+  const reach = fold * (1 + k1 * fold ** 2 + k2 * fold ** 4);
+  for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+    // the fold's circle about the window's middle, its reach two fifths of the width out
+    const view: StarView = { rows: { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, crpixX: w / 2, crpixY: h / 2, scaleRadPerPx: reach / (0.4 * w), k1, k2, foldRad: fold, storedToScreen: [1, 0, 0, 0, 1, 0], viewportWidthPx: w, viewportHeightPx: h, observerPc: [0, 0, 0], referencePc: [0, 0, 1] };
+    // Altair at a 3 au hover, toward the window's left at the lens's plain radius r
+    const starAt = (r: number) => {
+      const n = Math.hypot(r, 1);
+      const d = 3 * AU_PC;
+      return { positionPc: [(-r / n) * d, 0, (1 / n) * d] as Vec3, earthPc: 5.13, magnitude: 0.77, tint: [1, 1, 1] as [number, number, number] };
+    };
+    it(`${w} by ${h}: close enough for the star's own disc to show, the disc is not drawn past the fold, as its point is not`, () => {
+      const near = (r: number) => {
+        const n = Math.hypot(r, 1);
+        const d = 0.04 * AU_PC;
+        return { ...starAt(r), bMinusV: 0.22, positionPc: [(-r / n) * d, 0, (1 / n) * d] as Vec3 };
+      };
+      expect(arrivalBloomOf(near(fold * 0.9), view)!.discDiameterPx).toBeGreaterThan(0);
+      const past = arrivalBloomOf(near(fold * 1.001), view);
+      expect(past).not.toBeNull();
+      expect(past!.discDiameterPx).toBe(0);
+    });
+    it(`${w} by ${h}: the glare goes on across the fold with no step, slides on, and leaves only once its glow is off the window`, () => {
+      const inside = arrivalBloomOf(starAt(fold * 0.999), view)!;
+      const past = arrivalBloomOf(starAt(fold * 1.001), view);
+      expect(inside).not.toBeNull();
+      expect(past).not.toBeNull();
+      // no step at the fold: the place carried on meets the lens there
+      expect(Math.abs(past!.xPx - inside.xPx)).toBeLessThan(2);
+      expect(Math.abs(past!.diameterPx - inside.diameterPx)).toBeLessThan(1);
+      // the star's own disc stays hidden past the fold, as its point is
+      expect(past!.discDiameterPx).toBe(0);
+      // and no step toward the window's upper left either, where the vertical carries on too
+      const toUpperLeft = (r: number) => {
+        const n = Math.hypot(r, 1);
+        const d = 3 * AU_PC;
+        return { ...starAt(r), positionPc: [(-r * Math.SQRT1_2 / n) * d, (r * Math.SQRT1_2 / n) * d, (1 / n) * d] as Vec3 };
+      };
+      const upIn = arrivalBloomOf(toUpperLeft(fold * 0.999), view)!;
+      const upPast = arrivalBloomOf(toUpperLeft(fold * 1.001), view)!;
+      expect(upPast).not.toBeNull();
+      expect(Math.hypot(upPast.xPx - upIn.xPx, upPast.yPx - upIn.yPx)).toBeLessThan(2);
+      // further past, the glow slides on outward
+      let was = past!.xPx;
+      for (const s of [1.1, 1.3, 1.6, 2]) {
+        const b = arrivalBloomOf(starAt(fold * s), view);
+        if (!b) break;
+        expect(b.xPx).toBeLessThan(was);
+        was = b.xPx;
+      }
+      // and is dropped only once its whole glow has left the window
+      const gone = (s: number) => {
+        const b = arrivalBloomOf(starAt(fold * s), view);
+        return b === null;
+      };
+      expect(gone(200)).toBe(true);
+      for (let s = 1.001; s < 200; s *= 1.05) {
+        const b = arrivalBloomOf(starAt(fold * s), view);
+        if (b) expect(b.xPx + b.diameterPx / 2).toBeGreaterThan(0);
+      }
+    });
+  }
+
+  it('a lens that does not fold is unchanged', () => {
+    const view: StarView = { rows: { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, crpixX: 720, crpixY: 450, scaleRadPerPx: 1 / 600, k1: 0, k2: 0, foldRad: Number.POSITIVE_INFINITY, storedToScreen: [1, 0, 0, 0, 1, 0], viewportWidthPx: 1440, viewportHeightPx: 900, observerPc: [0, 0, 0], referencePc: [0, 0, 1] };
+    const star = { positionPc: [-2 * AU_PC, 0, 2 * AU_PC] as Vec3, earthPc: 5.13, magnitude: 0.77, tint: [1, 1, 1] as [number, number, number] };
+    const b = arrivalBloomOf(star, view)!;
+    expect(b.xPx).toBeCloseTo(720 - 1 * 600, 6);
+  });
+});
