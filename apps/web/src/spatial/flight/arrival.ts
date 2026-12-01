@@ -137,6 +137,8 @@ export interface ArrivalStar {
   readonly bMinusV?: number;
   /** arrival-own-row-one: how far the row stands from the finding's own row's place, radians (the nearest across every tile wins). */
   readonly matchRad?: number;
+  /** arrival-own-row-two: the row with the catalog and id the finding names (its tile's detail); it wins outright. */
+  readonly ownRow?: true;
 }
 
 /** How near a row must sit to the place flown to: about a minute of arc, and 3 percent of the distance. */
@@ -153,28 +155,43 @@ export function arrivalStarOfTile(tile: CatalogStarCoreTile, referencePc: Vec3, 
   const matchLen = Math.hypot(matchPc[0], matchPc[1], matchPc[2]);
   if (!(refPc > 0) || !(matchLen > 0)) return null;
   let best: ArrivalStar | null = null;
-  let bestAngle = ROW_MATCH_RAD;
   for (let i = 0; i < tile.count; i++) {
-    const d = usableDistancePc({ medianPc: tile.distancePc[i] ?? Number.NaN, kind: distanceKindOf(tile.flags[i] ?? 0) });
-    if (d === null || Math.abs(d - refPc) > SAME_DISTANCE_SHARE * refPc) continue;
-    const x = tile.directions[3 * i] ?? 0;
-    const y = tile.directions[3 * i + 1] ?? 0;
-    const z = tile.directions[3 * i + 2] ?? 0;
-    const len = Math.hypot(x, y, z) || 1;
-    const cos = (x * matchPc[0] + y * matchPc[1] + z * matchPc[2]) / (len * matchLen);
-    const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
-    if (angle > bestAngle) continue;
-    bestAngle = angle;
-    best = {
-      positionPc: [(x / len) * d, (y / len) * d, (z / len) * d],
-      earthPc: d,
-      matchRad: angle,
-      magnitude: tile.magnitude[i] ?? Number.NaN,
-      tint: catalogStarTint(tile.colorIndex[i] ?? Number.NaN, usesBMinusV(tile.flags[i] ?? 0)),
-      bMinusV: usesBMinusV(tile.flags[i] ?? 0) ? (tile.colorIndex[i] ?? Number.NaN) : (tile.colorIndex[i] ?? Number.NaN) / B_MINUS_V_TO_BP_RP,
-    };
+    const row = rowInWindow(tile, i, refPc, matchPc, matchLen);
+    // (as near as the one kept: the later row, as before)
+    if (row && !(row.matchRad! > (best?.matchRad ?? ROW_MATCH_RAD))) best = row;
   }
   return best;
+}
+
+/**
+ * arrival-own-row-two: one row of a tile as the star flown to, where it passes the window (within ROW_MATCH_RAD of
+ * `matchPc` and 3 percent of the distance flown to); `matchRad` says how near. Else null.
+ */
+export function arrivalStarAtRow(tile: CatalogStarCoreTile, i: number, referencePc: Vec3, matchPc: Vec3 = referencePc): ArrivalStar | null {
+  const refPc = Math.hypot(referencePc[0], referencePc[1], referencePc[2]);
+  const matchLen = Math.hypot(matchPc[0], matchPc[1], matchPc[2]);
+  if (!(refPc > 0) || !(matchLen > 0) || !(i >= 0 && i < tile.count)) return null;
+  return rowInWindow(tile, i, refPc, matchPc, matchLen);
+}
+
+function rowInWindow(tile: CatalogStarCoreTile, i: number, refPc: number, matchPc: Vec3, matchLen: number): ArrivalStar | null {
+  const d = usableDistancePc({ medianPc: tile.distancePc[i] ?? Number.NaN, kind: distanceKindOf(tile.flags[i] ?? 0) });
+  if (d === null || Math.abs(d - refPc) > SAME_DISTANCE_SHARE * refPc) return null;
+  const x = tile.directions[3 * i] ?? 0;
+  const y = tile.directions[3 * i + 1] ?? 0;
+  const z = tile.directions[3 * i + 2] ?? 0;
+  const len = Math.hypot(x, y, z) || 1;
+  const cos = (x * matchPc[0] + y * matchPc[1] + z * matchPc[2]) / (len * matchLen);
+  const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
+  if (angle > ROW_MATCH_RAD) return null;
+  return {
+    positionPc: [(x / len) * d, (y / len) * d, (z / len) * d],
+    earthPc: d,
+    matchRad: angle,
+    magnitude: tile.magnitude[i] ?? Number.NaN,
+    tint: catalogStarTint(tile.colorIndex[i] ?? Number.NaN, usesBMinusV(tile.flags[i] ?? 0)),
+    bMinusV: usesBMinusV(tile.flags[i] ?? 0) ? (tile.colorIndex[i] ?? Number.NaN) : (tile.colorIndex[i] ?? Number.NaN) / B_MINUS_V_TO_BP_RP,
+  };
 }
 
 export interface ArrivalBloom {

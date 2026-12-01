@@ -3,7 +3,7 @@ import type {
   CatalogStarTileLayer,
   CatalogStarTileManifest,
 } from '@albedian/contracts';
-import type { CatalogStarAstroTile, CatalogStarCoreTile } from './tileCodec.js';
+import type { CatalogStarAstroTile, CatalogStarCoreTile, CatalogStarDetailTile } from './tileCodec.js';
 import { fetchCatalogManifest, TileFetchStore } from './tileFetchStore.js';
 import {
   normalizeCatalogBaseUrl,
@@ -102,6 +102,14 @@ export class CatalogStarTileLoader {
   /** IAU WGSN names attached to catalog stars by HIP number (`names.json`). */
   loadNames(): Promise<CatalogStarNameIndex> {
     return this.store.loadNames();
+  }
+
+  /**
+   * The detail tile of one tile (each row's catalog id, proper motion, radial velocity and distance bounds, index-aligned
+   * with its core tile), fetched once and kept. arrival-own-row-two: the flight finds the row a finding names by it.
+   */
+  loadDetail(layer: number, pix: number, order: number): Promise<CatalogStarDetailTile> {
+    return this.store.loadDetailTile(layer, pix, order);
   }
 
   /** Full catalog record for one star of a loaded core tile; fetches its detail tile once. */

@@ -1,5 +1,7 @@
 import type { Vec3 } from '@albedian/camera-rig';
-import type { CatalogReference } from '@albedian/contracts';
+import type { CatalogReference, CatalogStarCatalogId } from '@albedian/contracts';
+import { catalogIdAt, catalogOf } from '../catalogStars/codec/starFlags.js';
+import type { CatalogStarDetailTile } from '../catalogStars/codec/tileTypes.js';
 
 /**
  * arrival-own-row-one, cure two (SCIENCE-INGEST-sirius-two-distances-NOTE.md; the lead's 07:14 line): the flight arrives at
@@ -59,9 +61,49 @@ export function rowPlaceAtEpoch(placePc: Vec3, motion: RowMotion | null, toYear:
   return [(u[0] / n) * d, (u[1] / n) * d, (u[2] / n) * d];
 }
 
-/** Of two rows found for the star flown to, the one nearer its own row's place (the first where they are as near): across every tile, not the first or the last to load. */
-export function nearerArrival<T extends { readonly matchRad?: number }>(kept: T | null, found: T | null): T | null {
+/**
+ * Of two rows found for the star flown to, the one nearer its own row's place (the first where they are as near): across
+ * every tile, not the first or the last to load. arrival-own-row-two: the row the finding names by its catalog id wins
+ * outright, kept or found.
+ */
+export function nearerArrival<T extends { readonly matchRad?: number; readonly ownRow?: true }>(kept: T | null, found: T | null): T | null {
   if (!found) return kept;
   if (!kept) return found;
+  if (Boolean(found.ownRow) !== Boolean(kept.ownRow)) return found.ownRow ? found : kept;
   return (found.matchRad ?? Number.POSITIVE_INFINITY) < (kept.matchRad ?? Number.POSITIVE_INFINITY) ? found : kept;
+}
+
+/**
+ * arrival-own-row-two (the lead's 07:44 line; SCIENCE-INGEST-to-SPATIAL-arrival-own-row-NOTE.md): the row a finding names,
+ * by catalog and id. Both solve paths write `catalogSourceId` as "HIP" and the Hipparcos number, or "Gaia DR3" and the
+ * source_id (the contract's SKY_CONTEXT_SOURCE_ID_PATTERNS); an id alone is not unique across the two catalogs.
+ */
+export interface OwnRowId {
+  readonly catalog: CatalogStarCatalogId;
+  /** The number as a decimal string: a Gaia source_id exceeds 2^53. */
+  readonly id: string;
+}
+
+const OWN_ROW_FORMS: readonly [RegExp, CatalogStarCatalogId][] = [
+  [/^HIP ([1-9][0-9]*)$/, 'hipparcos-2007'],
+  [/^Gaia DR3 ([1-9][0-9]*)$/, 'gaia-dr3'],
+];
+
+/** The catalog and id a finding's `catalogSourceId` names; null where it names neither form. */
+export function ownRowIdOf(catalogSourceId: string | undefined): OwnRowId | null {
+  const s = (catalogSourceId ?? '').trim();
+  for (const [form, catalog] of OWN_ROW_FORMS) {
+    const m = form.exec(s);
+    if (m) return { catalog, id: m[1]! };
+  }
+  return null;
+}
+
+/** The index of the row with that catalog (its core flags) and id (its detail tile, index-aligned), or -1. */
+export function ownRowIndexOf(flags: ArrayLike<number>, detail: CatalogStarDetailTile, own: OwnRowId): number {
+  const n = Math.min(flags.length, detail.count);
+  for (let i = 0; i < n; i++) {
+    if (catalogOf(flags[i] ?? 0) === own.catalog && catalogIdAt(detail, i) === own.id) return i;
+  }
+  return -1;
 }

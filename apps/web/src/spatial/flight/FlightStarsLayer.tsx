@@ -5,12 +5,12 @@ import { MOTION_TOKENS } from '@albedian/design-system';
 import { CatalogStarTileLoader } from '../catalogStars/CatalogStarTileLoader.js';
 import { STAR_CATALOG_BASE_URL } from '../catalogStars/field/fieldTypes.js';
 import { catalogStarTint } from '../catalogStars/catalogStarTint.js';
-import { usesBMinusV, type CatalogStarCoreTile } from '../catalogStars/tileCodec.js';
+import { usesBMinusV, type CatalogStarCoreTile, type CatalogStarDetailTile } from '../catalogStars/tileCodec.js';
 import type { CatalogStarView } from '../catalogStars/tileLoaderTypes.js';
 import { FLIGHT_DRAW_LIMIT_MAG, FLIGHT_LOAD_LIMIT_MAG, buildFlightTileArrays, flightCameraOf } from './flightFrame.js';
 import { ARRIVAL_BLOOM_FRAGMENT, ARRIVAL_BLOOM_VERTEX, FLIGHT_STAR_FRAGMENT, FLIGHT_STAR_VERTEX, flightStarUniforms } from './flightStarShader.js';
-import { nearerArrival, rowMotionOf, rowPlaceAtEpoch } from './arrivalRow.js';
-import { ROW_MATCH_RAD, arrivalBloomOf, arrivalGlareRadiusPx, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
+import { nearerArrival, ownRowIdOf, ownRowIndexOf, rowMotionOf, rowPlaceAtEpoch, type OwnRowId } from './arrivalRow.js';
+import { ROW_MATCH_RAD, arrivalBloomOf, arrivalStarAtRow, arrivalGlareRadiusPx, arrivalCraftFraming, arrivalProgress, arrivalShiftOf, arrivalStarOfTile, arrivalViewCone, arrivedFlightCamera, discTintOf, markClearOf, phoneWordsTopPx, type ArrivalBloom, type ArrivalStar } from './arrival.js';
 import type * as THREE from 'three';
 import { FlightCraftLayer, prepareCraftSky, type CraftDrawn, type CraftRenderer } from './FlightCraftLayer.js';
 import { lightCandidateOfFinding, withDrawnStarColour, type LightCandidate } from './craftLight.js';
@@ -56,6 +56,11 @@ export interface FlightTileSource {
   loadFirst?(view: CatalogStarView): Promise<unknown>;
   /** arrival-own-row-one: the tiles' epoch (the catalog loader's manifest, J2016.0), where each row stands. */
   readonly manifest?: { readonly epochJulianYear: number };
+  /**
+   * arrival-own-row-two: a tile's detail (each row's catalog id, index-aligned with its core rows), fetched once and kept;
+   * the row a finding names by its catalog id is found by it. A source without it gives the nearest row only.
+   */
+  loadDetail?(layer: number, pix: number, order: number): Promise<CatalogStarDetailTile>;
 }
 
 export type OpenFlightTiles = (onTile: (tile: CatalogStarCoreTile) => void) => Promise<FlightTileSource>;
@@ -735,7 +740,7 @@ export const FlightStarsLayer: React.FC<{
     // The star is chosen once, at the hand-over: its own catalog row (found during the flight there), else the place
     // flown to; the aim, the pacing and the readout all go by it, so the flight never aims at one and is paced by another
     // version two (DECIDED-BY-LEAD 26 Nov 23:54): free flight has no star, so no hand-over turn, no pacing and no floor
-    pacedStar.current = freeRef.current ? null : nearStarOf(arrivalRef.current, cameraRef.current.referencePc);
+    pacedStar.current = freeRef.current ? null : nearStarOf(rowInHand(), cameraRef.current.referencePc);
     // star-row-in-time-one: the approach never flies on a bare place while its row may yet come. Its pace is taken once
     // the row is in hand (taken up in the loop whenever it comes, steering or not) or its tiles are in with none for it
     // (the record's "else the place flown to", a floor of 1 AU); until then a flight flying on its own holds at its rest
@@ -842,7 +847,7 @@ export const FlightStarsLayer: React.FC<{
       const steeringNow = steeringRef.current;
       const was = steerNow.current;
       if (wasSteering && !steeringNow && was) {
-        if (!freeRef.current && !pacedStar.current && cameraRef.current) pacedStar.current = nearStarOf(arrivalRef.current, cameraRef.current.referencePc);
+        if (!freeRef.current && !pacedStar.current && cameraRef.current) pacedStar.current = nearStarOf(rowInHand(), cameraRef.current.referencePc);
         hands.current = new SteerHands(() => reducedRef.current);
         setSpeed.current = STEER_START_SPEED_PC_S;
         if (pacedStar.current) pacePaced(was.positionPc, pacedStar.current, tau.current === NEAR_STAR_TAU_S && autopilotRef.current);
@@ -853,17 +858,20 @@ export const FlightStarsLayer: React.FC<{
       // star-row-in-time-one: the row taken up whenever it comes, with the turn to its own direction and the approach's
       // pace from where the camera stands; with none, the pace taken once its tiles are in; version two: or once it has
       // waited STAR_ROW_WAIT_S, the row's request given up as a failed one is (a row it brings later still taken up)
-      if (waitedS >= STAR_ROW_WAIT_S) rowKnown.current = true;
+      if (waitedS >= STAR_ROW_WAIT_S && !rowKnown.current) settleRow();
       const flownTo = pacedStar.current;
-      if (was && flownTo && !freeRef.current && bareStar(flownTo)) {
-        const row = arrivalRef.current;
-        if (row) {
+      if (was && flownTo && !freeRef.current) {
+        // arrival-own-row-two: the row in hand once it is known (at once where it is the one the finding names), never a
+        // nearer row the own one may yet replace; and an own row that comes after the row was known is taken up as a
+        // late row is, so the flight never aims at one row and is paced by another
+        const row = rowInHand();
+        if (row && row !== flownTo) {
           pacedStar.current = row;
           handover = startHandover({ positionPc: was.positionPc, rows: was.rows }, row);
           placeDue = true;
           if (autopilotRef.current) pacePaced(was.positionPc, row, true, !steeringNow);
           paceTaken = true;
-        } else if (!paceTaken && rowKnown.current) {
+        } else if (!row && bareStar(flownTo) && !paceTaken && rowKnown.current) {
           if (autopilotRef.current) pacePaced(was.positionPc, flownTo, true, !steeringNow);
           paceTaken = true;
         }
@@ -1160,6 +1168,56 @@ export const FlightStarsLayer: React.FC<{
   const flownRef = useRef<CatalogReference | undefined>(undefined);
   flownRef.current = session.observationSolution?.findings.find((f) => f.id === session.selectedFindingId)?.catalogRef;
   const matchOf = (referencePc: Vec3): Vec3 => rowPlaceAtEpoch(referencePc, rowMotionOf(flownRef.current), source.current?.manifest?.epochJulianYear ?? null);
+  // arrival-own-row-two (the lead's 07:44 line): where the finding names its catalog id and the source gives detail tiles,
+  // the arrival is the row with that catalog and id. Until the details round the place are in (or one failed, or the
+  // wait passed), the nearest row is held back, neither drawn nor flown to; it is the arrival only where no own row came.
+  const heldNearest = useRef<{ star: ArrivalStar; key: string } | null>(null);
+  // the tiles whose detail was asked for this place (each once), and those still to come
+  const ownAsked = useRef(new Set<string>());
+  const ownPending = useRef(new Set<Promise<void>>());
+  const ownIdFor = (src: FlightTileSource): OwnRowId | null => (src.loadDetail ? ownRowIdOf(flownRef.current?.catalogSourceId) : null);
+  /** A row found for the place: the arrival where it is nearer than the one kept for this place, or the finding's own. */
+  const offerArrival = (found: ArrivalStar, placeKey: string): boolean => {
+    const kept = arrivalFor.current === placeKey ? arrivalRef.current : null;
+    if (nearerArrival(kept, found) !== found) return false;
+    arrivalRef.current = found;
+    arrivalFor.current = placeKey;
+    setArrival(found);
+    return true;
+  };
+  /** The row is known, found or not: the nearest held back is the arrival unless the own row came. */
+  const settleRow = () => {
+    rowKnown.current = true;
+    const held = heldNearest.current;
+    heldNearest.current = null;
+    if (held) offerArrival(held.star, held.key);
+  };
+  /** The row in hand for the pace: once known, or at once where it is the row the finding names. */
+  const rowInHand = (): ArrivalStar | null => {
+    const row = arrivalRef.current;
+    return row && (rowKnown.current || row.ownRow) ? row : null;
+  };
+  /** A tile with a row in the window: its detail asked once for this place, and its row with the finding's id offered. */
+  const askOwnRow = (src: FlightTileSource, tile: CatalogStarCoreTile, placeKey: string, own: OwnRowId) => {
+    const tileKey = `${tile.layer}/${tile.pix}`;
+    if (!src.loadDetail || ownAsked.current.has(tileKey)) return;
+    ownAsked.current.add(tileKey);
+    const pending = ownPending.current;
+    const asked: Promise<void> = src.loadDetail(tile.layer, tile.pix, tile.order).then(
+      (detail) => {
+        pending.delete(asked);
+        const flight = cameraRef.current;
+        if (source.current !== src || !flight || keyOfReference(flight.referencePc) !== placeKey) return;
+        const at = ownRowIndexOf(tile.flags, detail, own);
+        const row = at >= 0 ? arrivalStarAtRow(tile, at, flight.referencePc, matchOf(flight.referencePc)) : null;
+        if (row) offerArrival({ ...row, ownRow: true }, placeKey);
+      },
+      () => {
+        pending.delete(asked);
+      }
+    );
+    pending.add(asked);
+  };
   const bloom = useMemo(() => (!cone && arrival && view ? arrivalBloomOf(arrival, view) : null), [arrival, view, cone]);
   // craft-star-light-one: the key in the drawn row's colour, made once for each list and row (AUDIT-D: not on every render)
   const litCandidates = useMemo(() => withDrawnStarColour(keyCandidates, arrival), [keyCandidates, arrival]);
@@ -1182,15 +1240,32 @@ export const FlightStarsLayer: React.FC<{
     rowKnown.current = false;
     const reference = cameraRef.current?.referencePc;
     const around = reference ? rowViewOf(reference) : null;
-    if (!around || !src.loadFirst) {
-      rowKnown.current = true;
+    if (!around) {
+      settleRow();
       return;
     }
     const key = keyOfReference(reference!);
-    const known = () => {
-      if (source.current === src && cameraRef.current && keyOfReference(cameraRef.current.referencePc) === key) rowKnown.current = true;
+    const here = () => source.current === src && cameraRef.current !== null && keyOfReference(cameraRef.current.referencePc) === key;
+    // arrival-own-row-two: and the details of every tile in hand with a row in the window, the own row's among them
+    // (a tile that comes meanwhile asks its own), each in once it is in or has failed
+    const detailsIn = () => {
+      if (!here()) return;
+      const pending = [...ownPending.current];
+      if (!pending.length) settleRow();
+      else void Promise.all(pending).then(detailsIn);
     };
-    src.loadFirst(around).then(known, known);
+    const known = () => {
+      if (!here()) return;
+      const own = ownIdFor(src);
+      const g = gpu.current;
+      if (own && g) {
+        const match = matchOf(reference!);
+        for (const entry of g.tiles.values()) if (arrivalStarOfTile(entry.tile, reference!, match)) askOwnRow(src, entry.tile, key, own);
+      }
+      detailsIn();
+    };
+    if (!src.loadFirst) known();
+    else src.loadFirst(around).then(known, known);
   };
   const onDrag = useCallback((dx: number, dy: number) => setOrbit((o) => dragConeOrbit(o, dx, dy)), []);
   const onWheel = useCallback((dy: number) => setOrbit((o) => zoomConeOrbit(o, dy)), []);
@@ -1223,14 +1298,20 @@ export const FlightStarsLayer: React.FC<{
       // arrival-own-row-one (cure two): the row nearest the finding's own row's place across every tile, whichever loads
       // first or last; a row this tile brings is taken only where it is nearer than the one kept for this place
       const placeKey = keyOfReference(v.referencePc);
-      const found = arrivalStarOfTile(tile, v.referencePc, matchOf(v.referencePc));
-      const kept = arrivalFor.current === placeKey ? arrivalRef.current : null;
-      // (star-row-in-time-one: in the flight's hands from this task on, not from the next render)
-      if (found && nearerArrival(kept, found) === found) {
-        arrivalRef.current = found;
-        arrivalFor.current = placeKey;
-        setArrival(found);
+      const inWindow = arrivalStarOfTile(tile, v.referencePc, matchOf(v.referencePc));
+      // arrival-own-row-two: where the finding names its catalog id, the nearest is held back until the row is known, and
+      // the tile's detail asked for the row with that id
+      const src = source.current;
+      const own = src && inWindow ? ownIdFor(src) : null;
+      let found: ArrivalStar | null = null;
+      if (inWindow && own && !rowKnown.current) {
+        const held = heldNearest.current?.key === placeKey ? heldNearest.current.star : null;
+        heldNearest.current = { star: nearerArrival(held, inWindow)!, key: placeKey };
+      } else if (inWindow && offerArrival(inWindow, placeKey)) {
+        // (star-row-in-time-one: in the flight's hands from this task on, not from the next render)
+        found = inWindow;
       }
+      if (src && own) askOwnRow(src, tile, placeKey, own);
       // The flight's orientation is fixed, so the sky-sphere stars on screen are counted once per tile
       const flight = cameraRef.current;
       entry.noDistanceOnScreen = flight ? noDistanceStarsOnScreen(tile, starViewOfFlight(flight)) : 0;
@@ -1311,9 +1392,14 @@ export const FlightStarsLayer: React.FC<{
   useEffect(() => {
     const g = gpu.current;
     const found = g && camera ? arrivalStarOfTiles(g, camera.referencePc, matchOf(camera.referencePc)) : null;
-    arrivalRef.current = found;
+    // arrival-own-row-two: a new place asks its own details, and holds its nearest back while the own row may come
+    ownAsked.current = new Set();
+    ownPending.current = new Set();
+    const holds = found !== null && source.current !== null && ownIdFor(source.current) !== null;
+    heldNearest.current = holds ? { star: found, key: referenceKey } : null;
+    arrivalRef.current = holds ? null : found;
     arrivalFor.current = referenceKey;
-    setArrival(found);
+    setArrival(arrivalRef.current);
     if (source.current) askRow(source.current);
   }, [referenceKey]);
 
