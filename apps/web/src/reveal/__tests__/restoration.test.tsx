@@ -94,11 +94,14 @@ describe('restorationOf: a job record to what the screen shows', () => {
 
 describe('refusalSentence: one plain sentence per refusal reason (UIUX-restore-stop-QUESTION.md, decided by the lead 06:11)', () => {
   it('words each reason, counting the points of light from the gate, one point singular, naming a clip on video', () => {
-    expect(refusalSentence('unconfirmed_points', 3)).toBe('The restoration showed 3 points of light that are not in your photo, so it was not kept.');
-    expect(refusalSentence('unconfirmed_points', 1)).toBe('The restoration showed 1 point of light that is not in your photo, so it was not kept.');
-    expect(refusalSentence('unconfirmed_points', 3, 'image')).toBe('The restoration showed 3 points of light that are not in your photo, so it was not kept.');
-    expect(refusalSentence('unconfirmed_points', 3, 'video')).toBe('The restoration showed 3 points of light that are not in your clip, so it was not kept.');
-    expect(refusalSentence('unconfirmed_points', 1, 'video')).toBe('The restoration showed 1 point of light that is not in your clip, so it was not kept.');
+    // restore-refusal-true-one (UIUX's ruling of 08:34 on 1 Dec, the addition at the foot of UIUX-restore-stop-READY.md):
+    // "did not match", the gate's own reason, true of a point whose light the restore made and of one whose light it took
+    expect(refusalSentence('unconfirmed_points', 3)).toBe('The restoration did not match your photo at 3 points of light, so it was not kept.');
+    expect(refusalSentence('unconfirmed_points', 1)).toBe('The restoration did not match your photo at 1 point of light, so it was not kept.');
+    expect(refusalSentence('unconfirmed_points', 3, 'image')).toBe('The restoration did not match your photo at 3 points of light, so it was not kept.');
+    expect(refusalSentence('unconfirmed_points', 3, 'video')).toBe('The restoration did not match your clip at 3 points of light, so it was not kept.');
+    expect(refusalSentence('unconfirmed_points', 1, 'video')).toBe('The restoration did not match your clip at 1 point of light, so it was not kept.');
+    expect(refusalSentence('unconfirmed_points', 102, 'image')).toBe('The restoration did not match your photo at 102 points of light, so it was not kept.');
     expect(refusalSentence('star_flux_changed', null)).toBe('The restoration changed how bright a star is, so it was not kept.');
     expect(refusalSentence('star_flux_changed', null, 'video')).toBe('The restoration changed how bright a star is, so it was not kept.');
     expect(refusalSentence('frame_times_differ', null)).toBe("The restored clip's frame times did not match your clip's, so it was not kept.");
@@ -112,6 +115,16 @@ describe('refusalSentence: one plain sentence per refusal reason (UIUX-restore-s
     expect(refusalSentence('something_new', null)).toBeNull();
     expect(refusalSentence('unconfirmed_points', null)).toBeNull();
     expect(refusalSentence('unconfirmed_points', null, 'video')).toBeNull();
+  });
+
+  it('never says the restoration showed light that is not in the photo: a refused point may be light it took (RESTORE-PHOTO walk, 1 Dec)', () => {
+    for (const kind of [undefined, 'image', 'video'] as const) {
+      for (const count of [1, 2, 3, 24, 102]) {
+        const sentence = refusalSentence('unconfirmed_points', count, kind)!;
+        expect(sentence).not.toMatch(/showed|not in your/);
+        expect(sentence).toMatch(/^The restoration did not match your (photo|clip) at \d+ points? of light, so it was not kept\.$/);
+      }
+    }
   });
 });
 
@@ -239,10 +252,10 @@ describe('useRestoration', () => {
     expect(seenStoppedSentences).toEqual([]);
     act(() => releaseVariants());
     await until(() => phase() === 'stopped');
-    expect(seenStoppedSentences).toEqual(['The restoration showed 2 points of light that are not in your photo, so it was not kept.']);
+    expect(seenStoppedSentences).toEqual(['The restoration did not match your photo at 2 points of light, so it was not kept.']);
     expect(latest.restoration).toMatchObject({
       phase: 'stopped',
-      sentence: 'The restoration showed 2 points of light that are not in your photo, so it was not kept.',
+      sentence: 'The restoration did not match your photo at 2 points of light, so it was not kept.',
       subline: 'Your photo is unchanged.',
       canTryAgain: false,
     });
@@ -323,7 +336,7 @@ describe('useRestoration', () => {
     expect(latest.restoration).toEqual({
       phase: 'stopped',
       job: gateRefused,
-      sentence: 'The restoration showed 2 points of light that are not in your clip, so it was not kept.',
+      sentence: 'The restoration did not match your clip at 2 points of light, so it was not kept.',
       subline: 'Your clip is unchanged.',
       canTryAgain: false,
     });

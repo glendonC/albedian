@@ -595,7 +595,7 @@ export async function readPredictedSky(jobId: string): Promise<ObservationSoluti
 
 /**
  * Why a restoration attempt was refused, from the upload's attempt records (`GET /api/media/{sha256}/variants`): its
- * rejection reason and, from its gate, how many points of light the restoration showed that the photo lacks. Null when
+ * rejection reason and, from its gate, at how many points of light the restoration did not match the photo. Null when
  * the attempt is not listed or says no reason.
  */
 export async function readRefusal(

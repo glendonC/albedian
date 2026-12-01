@@ -43,7 +43,9 @@ export const unchangedSentence = (mediaKind?: 'image' | 'video'): string => (med
 
 /**
  * One plain sentence per refusal reason (UIUX-restore-stop-QUESTION.md, decided by the lead 06:11). A reason it does
- * not know, or a count of points it lacks, gives none: a reason code is never shown as words.
+ * not know, or a count of points it lacks, gives none: a reason code is never shown as words. Unconfirmed points say
+ * the gate's own reason, "did not match" (restore-refusal-true-one, UIUX's ruling of 08:34 on 1 Dec): a refused point
+ * may hold light the restore made or light it took from the photo's own star (RESTORE-PHOTO's walk: 86 of 196 taken).
  */
 export function refusalSentence(reason: string, unconfirmedPoints: number | null, mediaKind?: 'image' | 'video'): string | null {
   const noun = mediaKind === 'video' ? 'clip' : 'photo';
@@ -51,8 +53,8 @@ export function refusalSentence(reason: string, unconfirmedPoints: number | null
     case 'unconfirmed_points':
       if (unconfirmedPoints === null) return null;
       return unconfirmedPoints === 1
-        ? `The restoration showed 1 point of light that is not in your ${noun}, so it was not kept.`
-        : `The restoration showed ${unconfirmedPoints} points of light that are not in your ${noun}, so it was not kept.`;
+        ? `The restoration did not match your ${noun} at 1 point of light, so it was not kept.`
+        : `The restoration did not match your ${noun} at ${unconfirmedPoints} points of light, so it was not kept.`;
     case 'star_flux_changed':
       return 'The restoration changed how bright a star is, so it was not kept.';
     case 'frame_times_differ':
