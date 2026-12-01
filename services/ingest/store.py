@@ -82,8 +82,23 @@ def check_declared(file_type: FileType, declared: _Optional[str]) -> None:
         raise Refused(415, f"declared as {name}, but the bytes are {file_type.mime_type}")
 
 
+def _megabytes_at_most(size: int) -> str:
+    """`size` bytes in millions of bytes, as the web writes a file's size (`megabytes` in apps/web/src/reveal/arrival.ts,
+    C28: every file reads in one unit, "2.4 MB"): one decimal from a tenth of a megabyte up, one significant figure
+    below. Rounded down where the web rounds, so a file refused as larger than the limit is larger than what is said:
+    256 MiB, 268,435,456 bytes, is "268.4 MB"."""
+    if size <= 0:
+        return "0 MB"
+    if size >= 100_000:
+        tenths = size // 100_000
+        return f"{tenths // 10}.{tenths % 10} MB"
+    digits = len(str(size))
+    return f"0.{'0' * (6 - digits)}{str(size)[0]} MB"
+
+
 def _too_large(limit: int, kind: _Optional[str]) -> Refused:
-    return Refused(413, f"larger than the {limit}-byte limit" + (f" for a {kind}" if kind else ""))
+    # The limit as a person reads a file's size, not a count of bytes (answers-true-plain-one, LEAD ANSWER 03:13 on 1 Dec)
+    return Refused(413, f"larger than the {_megabytes_at_most(limit)} limit" + (f" for a {kind}" if kind else ""))
 
 
 def _sniff_and_check(head: bytes, declared: _Optional[str]) -> FileType:

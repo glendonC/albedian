@@ -227,7 +227,7 @@ def test_an_upload_over_the_cap_is_refused_before_it_is_kept(tmp_path: Path) -> 
         data = jpeg_bytes(size=(256, 256))
         assert len(data) > 1000
         response = upload(client, data)
-        assert response.status_code == 413 and "1000-byte limit" in response.json()["detail"]
+        assert response.status_code == 413 and "0.001 MB limit" in response.json()["detail"]
         claimed = client.post("/api/ingest", content=b"\xff\xd8\xff", headers={"content-type": "image/jpeg", "content-length": "5000"})
         assert claimed.status_code == 413
     finally:
@@ -250,7 +250,7 @@ def test_a_still_is_capped_lower_than_a_clip(tmp_path: Path, monkeypatch: pytest
     clip = b"\x00\x00\x00\x14ftypqt  \x00\x00\x02\x00qt  " + b"\x00" * 2000
     with pytest.raises(Refused) as refused:
         asyncio.run(store.receive(_chunks(still, 100), "image/jpeg"))
-    assert refused.value.status == 413 and "1000-byte limit for a still" in refused.value.reason
+    assert refused.value.status == 413 and "0.001 MB limit for a still" in refused.value.reason
     assert asyncio.run(store.receive(_chunks(clip, 100), "video/quicktime")).byte_size == len(clip)
     with pytest.raises(Refused, match="for a still"):
         asyncio.run(store.receive(_chunks(b"", 1), "image/heic", declared_length=2000))

@@ -16,7 +16,7 @@ import pytest
 
 from services.contracts import voice as contract
 from services.science import predicted_sky
-from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE
+from services.science.predicted_sky import NO_PLACE, NO_TIME, NO_TIME_OR_PLACE, NO_ZONE, NO_ZONE_OR_PLACE
 from services.voice import answers, claude, intent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -261,3 +261,36 @@ def test_a_camera_time_with_no_zone_and_a_place_keeps_the_sky_not_worked_out(que
             assert question in PHASE_QUESTIONS and isinstance(solution.get("observedAtUTC"), str), answer
             continue
         assert (answer["reason"], answer["sentence"]) == ("photo_not_solved", NOT_WORKED_OUT.format(noun="photo")), answer
+
+
+# answers-true-plain-one (LEAD ANSWER 03:13 on 1 Dec): on a worked out sky, the Moon's phase asked of a file that gives
+# the camera's time but no time zone says so in the reveal's own words, not that the file has no capture time, which is
+# untrue of it. A place or none, the phase wants only the zone
+ZONELESS_PHASE = "The file gives the camera's time but no time zone, which the Moon's phase needs."
+
+
+@pytest.mark.parametrize("noun", answers.NOUNS)
+@pytest.mark.parametrize("warning", [NO_ZONE, NO_ZONE_OR_PLACE])
+@pytest.mark.parametrize("question", PHASE_QUESTIONS)
+def test_the_moons_phase_on_a_worked_out_sky_with_no_time_zone_says_the_zone_is_missing(
+        question: str, warning: str, noun: str) -> None:
+    answer = answers.answer_question(question, {**without_prediction(warning), "observedAtUTC": None}, None, noun=noun)
+    contract.VOICE_ANSWER.validate_python(answer)
+    assert (answer["status"], answer["reason"], answer["sentence"]) == (
+        "unanswerable", "no_time_or_place", ZONELESS_PHASE), answer
+    assert "capture time" not in answer["sentence"]
+
+
+def test_the_zone_sentence_is_the_reveals_own_words_and_fits_an_answer() -> None:
+    assert answers.SENTENCE_PHASE_NO_ZONE == ZONELESS_PHASE
+    reveal_clause = "The file gives the camera's time but no time zone"
+    assert NO_ZONE.startswith(reveal_clause) and ZONELESS_PHASE.startswith(reveal_clause)
+    assert contract.utf16_length(ZONELESS_PHASE) <= contract.ANSWER_SENTENCE_MAX_UTF16
+
+
+@pytest.mark.parametrize("question", PHASE_QUESTIONS)
+def test_the_moons_phase_on_a_worked_out_sky_with_no_capture_time_keeps_its_sentence(question: str) -> None:
+    for warning in (NO_TIME, NO_TIME_OR_PLACE, None):
+        base = without_prediction(warning) if warning else {**SOLUTIONS["plate_calibrated"]}
+        answer = answers.answer_question(question, {**base, "observedAtUTC": None}, None)
+        assert (answer["reason"], answer["sentence"]) == ("no_time_or_place", NO_TIME_SENTENCE.format(noun="photo")), answer

@@ -32,6 +32,7 @@ from services.contracts.designation_tables import (
 )
 from services.contracts.voice import lower_case
 from services.science import deep_sky_catalog, radiometry
+from services.science.predicted_sky import NO_ZONE, NO_ZONE_OR_PLACE
 from services.voice import intent, names
 from services.voice.grammar import VOICE_GRAMMAR, fold
 
@@ -221,6 +222,20 @@ def _says_no_time(solution: dict[str, Any]) -> bool:
     """True when the stored solve says the file has no capture time, with or without a place (NO_TIME, NO_TIME_OR_PLACE)."""
     return any(isinstance(warning, str) and contract.NO_PREDICTION_WARNINGS.get(warning) in _NO_TIME_KINDS
                for warning in solution.get("warnings") or [])
+
+
+# The predicted sky's reasons that say the file gives the camera's time with no time zone, with a place or with none
+# (zone-with-place-one)
+_ZONELESS_WARNINGS = frozenset({NO_ZONE, NO_ZONE_OR_PLACE})
+# The Moon's phase asked of such a file on a worked out sky: the reveal's own words for what the file lacks, and that
+# the phase wants it, where the no-time sentence would say the file has no capture time, which is untrue of a file that
+# gives the camera's (answers-true-plain-one, LEAD ANSWER 03:13 on 1 Dec)
+SENTENCE_PHASE_NO_ZONE = "The file gives the camera's time but no time zone, which the Moon's phase needs."
+
+
+def _says_zoneless(solution: dict[str, Any]) -> bool:
+    """True when the stored solve says the file gives the camera's time but no time zone (NO_ZONE, NO_ZONE_OR_PLACE)."""
+    return any(isinstance(warning, str) and warning in _ZONELESS_WARNINGS for warning in solution.get("warnings") or [])
 
 
 def no_prediction_sentence(name: str, solution: dict[str, Any], noun: str = "photo") -> str | None:
@@ -769,7 +784,8 @@ def answer_question(question: str, solution: dict[str, Any] | None, selected: st
     if kind == "moon_phase":
         moment = solution.get("observedAtUTC")
         if not isinstance(moment, str):
-            return _refused(kind, "no_time_or_place", solution, noun=noun)
+            zoneless = SENTENCE_PHASE_NO_ZONE if _says_zoneless(solution) else None
+            return _refused(kind, "no_time_or_place", solution, sentence=zoneless, noun=noun)
         try:
             statements = moon_statements(moment)
         except ValueError:

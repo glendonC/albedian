@@ -205,9 +205,9 @@ def test_refused_exception_and_frozen_dataclasses(tmp_path: Path) -> None:
     assert (err.status, err.reason, str(err)) == (415, "not supported", "not supported")
 
     too_big_clip = store._too_large(1024, None)
-    assert (too_big_clip.status, too_big_clip.reason) == (413, "larger than the 1024-byte limit")
+    assert (too_big_clip.status, too_big_clip.reason) == (413, "larger than the 0.001 MB limit")
     too_big_still = store._too_large(512, "still")
-    assert (too_big_still.status, too_big_still.reason) == (413, "larger than the 512-byte limit for a still")
+    assert (too_big_still.status, too_big_still.reason) == (413, "larger than the 0.0005 MB limit for a still")
 
     assert dataclasses.is_dataclass(store.FileType)
     assert dataclasses.is_dataclass(store.Received)
@@ -595,12 +595,12 @@ def test_receive_declared_length_and_streaming_exact_cap_boundaries(tmp_path: Pa
     # Declared length right at inside bound succeeds; one past bound fails before creating .partial
     with pytest.raises(store.Refused) as exc_still_decl:
         asyncio.run(s.receive(_iter_chunks([still_exact]), "IMAGE/PNG; q=1", declared_length=101))
-    assert (exc_still_decl.value.status, exc_still_decl.value.reason) == (413, "larger than the 100-byte limit for a still")
+    assert (exc_still_decl.value.status, exc_still_decl.value.reason) == (413, "larger than the 0.0001 MB limit for a still")
     assert not (s.root / ".partial").exists()
 
     with pytest.raises(store.Refused) as exc_clip_decl:
         asyncio.run(s.receive(_iter_chunks([clip_exact]), "video/quicktime", declared_length=201))
-    assert (exc_clip_decl.value.status, exc_clip_decl.value.reason) == (413, "larger than the 200-byte limit")
+    assert (exc_clip_decl.value.status, exc_clip_decl.value.reason) == (413, "larger than the 0.0002 MB limit")
     assert not (s.root / ".partial").exists()
 
     got_still = asyncio.run(s.receive(_iter_chunks([b"", still_exact[:30], b"", still_exact[30:]]), "image/png", declared_length=100))
@@ -617,14 +617,14 @@ def test_receive_declared_length_and_streaming_exact_cap_boundaries(tmp_path: Pa
         asyncio.run(s.receive(_iter_chunks([still_over[:70], still_over[70:]]), "image/png"))
     assert (exc_still_stream.value.status, exc_still_stream.value.reason) == (
         413,
-        "larger than the 100-byte limit for a still",
+        "larger than the 0.0001 MB limit for a still",
     )
 
     with pytest.raises(store.Refused) as exc_clip_stream:
         asyncio.run(s.receive(_iter_chunks([clip_over[:70], clip_over[70:]]), "video/quicktime"))
     assert (exc_clip_stream.value.status, exc_clip_stream.value.reason) == (
         413,
-        "larger than the 200-byte limit for a clip",
+        "larger than the 0.0002 MB limit for a clip",
     )
 
     # Short valid upload (< SNIFF_BYTES) and empty stream ([b"", b""])
