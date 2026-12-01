@@ -1,5 +1,6 @@
 import type { ObservationSession } from '@albedian/contracts';
 import { startPose } from './alignPose.js';
+import { PHONE_DESIGN_HEIGHT_PX, PHONE_DESIGN_WIDTH_PX } from './phoneSlot.js';
 import { skyBodyOf } from './predictedSkyMarks.js';
 import { onScreenWarning } from './revealStatus.js';
 
@@ -25,22 +26,42 @@ export const PREDICTED_SKY_OPEN_ACROSS_DEG = { laptop: 100, phone: 64 } as const
  * predicted-sky-faces-body-one (UIUX-predsky-body-READY.md item 6): the body the sky opens facing, with no heading in the
  * file: the Moon when the predicted sky places it above the horizon, else the Sun when it is up. None with neither up.
  */
-export function facedBody(session: ObservationSession): { title: string; azDeg: number } | null {
+export function facedBody(session: ObservationSession): { title: string; azDeg: number; altDeg: number } | null {
   const up = (kind: 'moon' | 'sun') =>
     session.observationSolution?.findings.find((f) => skyBodyOf(f) === kind && f.skyPosition?.altDeg !== undefined && f.skyPosition.altDeg > 0 && f.skyPosition.azDeg !== undefined);
   const body = up('moon') ?? up('sun');
-  return body ? { title: body.title, azDeg: body.skyPosition!.azDeg! } : null;
+  return body ? { title: body.title, azDeg: body.skyPosition!.azDeg!, altDeg: body.skyPosition!.altDeg! } : null;
 }
 
 /**
  * Where D33's sky opens (decided by the lead 13:23): facing the Moon or the Sun when one is up (facedBody; no contract
  * carries the file's heading yet), else D24's start (the brightest predicted star above the horizon), at the height
  * above. None where neither gives one. Line it up yourself keeps D24's start as it is (item 7).
+ * Facing a body, the phone opens with it PHONE_BODY_SHARE of the way down the window, upright or sideways (the lead's
+ * ruling at 14:00 on 1 Dec, that it stand above the status column and be seen): at 26 degrees a body lower than about
+ * 12 stood under the column and was not drawn, and at the body's own height (the window's middle) the day sentence's
+ * taller column, or a shorter window, still covered it. The horizon then lies under it, D33's ground below.
  */
-export function predictedSkyStart(session: ObservationSession, phone: boolean): { azDeg: number; altDeg: number; acrossDeg: number } | null {
-  const azDeg = facedBody(session)?.azDeg ?? startPose(session)?.pose.azDeg;
+export function predictedSkyStart(
+  session: ObservationSession,
+  phone: boolean,
+  windowPx: { widthPx: number; heightPx: number } = { widthPx: PHONE_DESIGN_WIDTH_PX, heightPx: PHONE_DESIGN_HEIGHT_PX }
+): { azDeg: number; altDeg: number; acrossDeg: number } | null {
+  const body = facedBody(session);
+  const azDeg = body?.azDeg ?? startPose(session)?.pose.azDeg;
   const size = phone ? 'phone' : 'laptop';
-  return azDeg !== undefined ? { azDeg, altDeg: PREDICTED_SKY_OPEN_ALT_DEG[size], acrossDeg: PREDICTED_SKY_OPEN_ACROSS_DEG[size] } : null;
+  const acrossDeg = PREDICTED_SKY_OPEN_ACROSS_DEG[size];
+  const altDeg = phone && body ? body.altDeg - aboveMiddleDeg(acrossDeg, windowPx) : PREDICTED_SKY_OPEN_ALT_DEG[size];
+  return azDeg !== undefined ? { azDeg, altDeg, acrossDeg } : null;
+}
+
+/** How far down the phone's window a faced body stands when the predicted sky opens: a quarter of its height. */
+export const PHONE_BODY_SHARE = 0.25;
+const R = Math.PI / 180;
+/** How many degrees above the view's middle a point straight ahead stands at PHONE_BODY_SHARE down a window this size. */
+function aboveMiddleDeg(acrossDeg: number, { widthPx, heightPx }: { widthPx: number; heightPx: number }): number {
+  const tanHalfHigh = Math.tan((acrossDeg / 2) * R) * (heightPx / Math.max(1, widthPx));
+  return Math.atan((0.5 - PHONE_BODY_SHARE) * 2 * tanHalfHigh) / R;
 }
 
 /** The catalogues the app's star field draws (the There screen names the same two). */

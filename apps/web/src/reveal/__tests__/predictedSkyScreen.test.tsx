@@ -277,6 +277,35 @@ describe('the predicted sky in the app (laptop)', () => {
     expect(q('.reveal-nav .look-views')).toBeNull();
   });
 
+  it("at phone width opens with the faced Moon a quarter of the way down the window, and turns no more as the window's height changes (predicted-sky-faces-body-one)", async () => {
+    const { predictedSkyStart } = await import('../predictedSky.js');
+    (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
+    const size = { w: innerWidth, h: innerHeight };
+    const setWindow = (w: number, h: number) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+    };
+    try {
+      setWindow(390, 740);
+      const session = predictedSky();
+      expect(session.observationSolution!.findings.find((f) => f.id === 'finding-predicted-moon')!.skyPosition!.altDeg).toBeGreaterThan(0);
+      const start = predictedSkyStart(session, true, { widthPx: 390, heightPx: 740 })!;
+      skyLooks.length = 0;
+      renderViewport(session);
+      for (let i = 0; i < 5; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)));
+      expect(skyLooks.at(-1)).toEqual([start.azDeg, start.altDeg, start.acrossDeg]);
+      // Safari's bars coming and going change the window's height; the view the person may have turned is left alone
+      const looks = skyLooks.length;
+      setWindow(390, 664);
+      act(() => window.dispatchEvent(new Event('resize')));
+      for (let i = 0; i < 5; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)));
+      expect(skyLooks.length).toBe(looks);
+    } finally {
+      setWindow(size.w, size.h);
+      delete (window as unknown as Record<string, unknown>).matchMedia;
+    }
+  });
+
   it("at phone width: the close circle top left, the readout with the time and place on one line and the catalogues under it, Back to Moment at the foot", () => {
     (window as unknown as Record<string, unknown>).matchMedia = (query: string) => ({ matches: query.includes('max-width: 720px'), addEventListener: () => {}, removeEventListener: () => {} });
     try {

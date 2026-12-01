@@ -517,10 +517,12 @@ export const SpatialObservatoryViewport: React.FC<
 
   // D33's start (decided 13:23): the predicted sky opens facing D24's start, 30 degrees up (26 on the phone), once
   // each time it opens (the renderer's lookAtSky, added to SPATIAL's files with the lead's yes of 13:30)
-  const skyStart = predictedSkyShown ? predictedSkyStart(session, phone) : null;
+  // predicted-sky-faces-body-one: facing the Moon or the Sun, the phone's open height is worked from the window's size
+  const skyStart = predictedSkyShown ? predictedSkyStart(session, phone, windowSize) : null;
   // go-there-predicted-2: Back to Moment from a flight that left the predicted sky brings back the view it left from
   const keptSkyView = predictedSkyShown ? session.spatialView.skyView : undefined;
-  const skyStartKey = skyStart ? `${session.observationSolution?.id ?? ''}:${skyStart.azDeg}:${skyStart.altDeg}:${skyStart.acrossDeg}:${keptSkyView ? keptSkyView.cameraQuaternionIcrs.join(',') : ''}` : null;
+  // Its open height is left out, so a window's height changing (Safari's bars) never turns a view the person may have turned
+  const skyStartKey = skyStart ? `${session.observationSolution?.id ?? ''}:${skyStart.azDeg}:${skyStart.acrossDeg}:${keptSkyView ? keptSkyView.cameraQuaternionIcrs.join(',') : ''}` : null;
   useEffect(() => {
     if (!skyStart) return;
     if (keptSkyView && rendererRef.current?.lookAtSkyView) rendererRef.current.lookAtSkyView(keptSkyView);

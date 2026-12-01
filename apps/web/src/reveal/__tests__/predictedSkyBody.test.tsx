@@ -58,10 +58,39 @@ const MOON_UP: Place = { id: 'finding-predicted-moon', title: 'Moon', alt: 4.7, 
 const SUN_UP: Place = { id: 'finding-predicted-sun', title: 'Sun', alt: 10.3, az: 286 };
 
 describe('predicted-sky-faces-body-one: where the predicted sky opens', () => {
-  it('faces the Moon when it is up, at the open height and field as today, on the laptop and the phone', () => {
+  it('faces the Moon when it is up: on the laptop at the open height and field as today', () => {
     const session = skyOf([CAPELLA, MOON_UP]);
     expect(predictedSkyStart(session, false)).toEqual({ azDeg: 125, altDeg: PREDICTED_SKY_OPEN_ALT_DEG.laptop, acrossDeg: PREDICTED_SKY_OPEN_ACROSS_DEG.laptop });
-    expect(predictedSkyStart(session, true)).toEqual({ azDeg: 125, altDeg: PREDICTED_SKY_OPEN_ALT_DEG.phone, acrossDeg: PREDICTED_SKY_OPEN_ACROSS_DEG.phone });
+  });
+
+  // The lead's ruling at 14:00 on 1 Dec (WEB-UX-predsky-body-phone-QUESTION.md): at the phone's 26 degrees a body lower
+  // than about 12 degrees stood under the status column and was not drawn (rp-c-03's Moon at 4.7, rp-c-09's Sun at 10.3),
+  // so facing a body the phone opens with it above the column. At the body's own height (the middle of the window) the day
+  // sentence's taller column still covered the Sun, and a shorter window covers the middle; so the body stands a quarter
+  // of the way down the window, upright or sideways, the horizon under it and the ground D33 draws below that
+  const across = PREDICTED_SKY_OPEN_ACROSS_DEG.phone;
+  /** Where a body straight ahead stands, from the window's top, in a window this size opened at this height. */
+  const yOf = (bodyAltDeg: number, openAltDeg: number, w: number, h: number) => {
+    const R = Math.PI / 180;
+    const tanHalfHigh = Math.tan((across / 2) * R) * (h / w);
+    return (h / 2) * (1 - Math.tan((bodyAltDeg - openAltDeg) * R) / tanHalfHigh);
+  };
+  it('on the phone opens with the faced body a quarter of the way down the window, upright or sideways, at any height', () => {
+    for (const [w, h] of [[390, 844], [390, 740], [390, 637], [844, 390]] as const) {
+      for (const body of [MOON_UP, SUN_UP, { ...MOON_UP, alt: 61 }]) {
+        const start = predictedSkyStart(skyOf([CAPELLA, body]), true, { widthPx: w, heightPx: h })!;
+        expect(start.azDeg, `${body.title} ${w}x${h}`).toBe(body.az);
+        expect(start.acrossDeg).toBe(across);
+        expect(yOf(body.alt, start.altDeg, w, h), `${body.title} ${w}x${h}`).toBeCloseTo(h / 4, 6);
+      }
+    }
+    // With no window given, the design's 390 by 844
+    expect(predictedSkyStart(skyOf([CAPELLA, MOON_UP]), true)).toEqual(predictedSkyStart(skyOf([CAPELLA, MOON_UP]), true, { widthPx: 390, heightPx: 844 }));
+  });
+
+  it('on the phone facing a star opens at 26 degrees as today, and the laptop keeps its open height whatever the body', () => {
+    expect(predictedSkyStart(skyOf([CAPELLA, { ...MOON_UP, alt: -3 }]), true, { widthPx: 390, heightPx: 844 })).toEqual({ azDeg: 300, altDeg: PREDICTED_SKY_OPEN_ALT_DEG.phone, acrossDeg: across });
+    expect(predictedSkyStart(skyOf([CAPELLA, SUN_UP]), false, { widthPx: 1512, heightPx: 900 })!.altDeg).toBe(PREDICTED_SKY_OPEN_ALT_DEG.laptop);
   });
 
   it('faces the Sun when the Moon is not up and the Sun is, and the Moon when both are', () => {
@@ -184,6 +213,21 @@ describe("predicted-sky-faces-body-one: a day photo's words", () => {
       expect(shown[1]![1]).toBe(DAY);
       expect([...container.querySelectorAll('.predsky-status .look-tag')].map((t) => t.getAttribute('data-evidence-class'))).toEqual(['predicted', 'simulated']);
     }
+  });
+
+  // AUDIT-C's verdict on the first commit (its one survivor): in the phone's card state the status shows only the two
+  // tags and the Milky Way line, so the day sentence leaves with the heading and the disclosure, as they do
+  it("leaves the sentence out with the heading in the phone's card state, a star's card open", () => {
+    const session = skyOf([CAPELLA, SUN_UP], [DAY]);
+    show({ ...session, selectedFindingId: CAPELLA.id }, true);
+    expect(container.querySelector('.predsky .reveal-card')).not.toBeNull();
+    expect(container.querySelector('.predsky-status__lead')).toBeNull();
+    expect(container.querySelector('.predsky-status__note')).toBeNull();
+    expect(container.querySelector('.predsky-status__phase')).toBeNull();
+    // With no card it stands under the heading (a fresh screen: a closed card keeps the card state through its leave)
+    act(() => root.render(createElement('div')));
+    show(session, true);
+    expect(container.querySelector('.predsky-status__phase')!.textContent).toBe(DAY);
   });
 
   it('shows no sentence on a night photo', () => {
