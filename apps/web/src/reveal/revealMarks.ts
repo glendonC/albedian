@@ -279,8 +279,12 @@ export function revealMarks(
     viewportWidthPx,
     [pickedId]
   );
-  const left = rect.leftPx;
-  const right = rect.leftPx + rect.widthPx;
+  // The sides a name keeps inside: the photo's, or at phone width the part of it shown (names-in-shown-part-one, WEB-UX's
+  // walk of main 5fe7afd71: a landscape photo runs past the window's sides there, and "Wild Duck Cluster" ran past its
+  // right edge; phone-marks-in-slot-one keeps the marks to that part, so no name stands where no picture is either)
+  const sides = shownPx ?? rect;
+  const left = sides.leftPx;
+  const right = sides.leftPx + sides.widthPx;
   // A deep-sky symbol keeps its 12 px and 2 px round it; a star's mark its ring, ticks and gap
   const rooms = placed.map(({ finding, position, symbol }) => {
     const room = symbol === null ? MARK_ROOM_PX : DEEP_SKY_ROOM_PX;
