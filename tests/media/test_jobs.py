@@ -1489,6 +1489,21 @@ def test_a_still_restored_at_restore_revision_twenty_three_reads_the_band_beside
     assert record["graph"]["pipelineVersion"] == variants.PIPELINE_VERSION
 
 
+def test_a_still_restored_at_restore_revision_twenty_five_finds_its_stars_with_the_plateau_detector(client) -> None:
+    # sci-detect: the detector the restore reads its stars with takes a blown
+    # star's near-top flat top as one saturated source, so a frame with such a top finds other stars than at 24
+    from services.media import variants
+
+    assert media_jobs.MEDIA_PRODUCER.revision >= 25
+    assert variants.PIPELINE_VERSION == f"1.{media_jobs.MEDIA_PRODUCER.revision}.0"
+    scene = star_field(11, size=192, count=10, noise_sigma=0.0015, peaks=(0.01, 0.2))
+    sha = upload(client, png16.write_png16(scene.codes.astype(np.uint16), None))
+    job = finished(client, client.post(f"/api/media/{sha}/restore", json={"kind": "restoration"}).json())
+    assert job["state"] == "succeeded", job
+    record = client.get(f"/api/media/{sha}/variants/{job['variantId']}").json()
+    assert record["graph"]["pipelineVersion"] == variants.PIPELINE_VERSION
+
+
 def test_a_restored_still_records_the_share_of_its_own_grain_it_keeps_at_restore_revision_fifteen(client) -> None:
     # fine-noise-floor-one [decided 2026-11-24 and 2026-11-25 by the lead]: the spatial step names the share of the
     # photo's own finest noise the sky keeps (asked 0.35, lowered by the cap in places or not), and the fine noise left
