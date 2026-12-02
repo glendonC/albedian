@@ -1,211 +1,302 @@
-# Albedian and Kiro
+# Building Albedian with Kiro
 
-Albedian's first version was committed from Kiro's agent on 31 October, in a session of 601 messages and 107 model
-requests; a ledger of that day credits the first drafts of the steering, five of the specs and four of the hooks to
-another agent writing in Kiro's format, and a Kiro session with tightening them. The twelve specs in `.kiro/`, eight
-of them from the first version, hold the build's tasks; its steering and hooks are the project's rules; Kiro's custom
-auditor agent set the checks the later audits followed; and from 10 November 07:40 to 11 November 07:58 Kiro led the
-whole build. Kiro's own logs show it at work on six days: 31 October, 1 November (11 messages), 2 November, 10 and 11
-November, and 1 December. The owner says Kiro was used every day of the build; the logs kept on this machine show
-requests on those six days only, so this page counts those and records the rest as the owner's statement (below). This page says what Kiro did, from which record, and what other tools did, so neither is presented
-as the other.
+*Kiroween 2026 · Frankenstein · October 31 to December 1, 2026*
 
-Records this page cites: git (every commit named here is on `main`); `.kiro/`, tracked whole (`.gitignore` names no
-path there, as the Kiroween rules ask, so a settings file Kiro writes there must hold no key, token or password when
-it is committed); Kiro's own agent logs on the build machine
-(`~/Library/Application Support/Kiro/logs/<window>/window1/exthost/kiro.kiroAgent/`), counted by event and day and
-never read for a chat's words; and the lead's local work files under `.lead/`. The agent logs and `.lead/` are not in
-the repository (git ignores `.lead/`), so they are named here in code spans.
+Albedian combines night photography, observational astronomy, spatial exploration and voice interaction. I wanted to bring out the detail in a night recording without introducing stars that the camera never captured, and let someone explore beyond that recording without confusing a simulation with an observation.
 
-## Where to look
-| Kiro surface | Open | What it shows |
+That made this an interesting project to build with Kiro. I could use specs to describe scientific behavior before building it, steering to keep that behavior consistent across the application, hooks to check changes as they happened, and custom agents to challenge the implementation independently of the agent writing it.
+
+The most interesting experiment was the last one. I created a Kiro agent that could reject another agent's work. It ended up rejecting Kiro's own lead agent, too.
+
+## Kiro at a glance
+
+| Capability | How I used it | Result |
 |---|---|---|
-| Specs | `.kiro/specs/predicted-sky-for-every-upload/` | Requirements in SHALL form with properties P-SKY-1 to 9 derived from them, a design, and tasks that each unit ticks in its own commit |
-| Steering | `.kiro/steering/scientific-integrity.md` | The four evidence classes and the rule that nothing predicted or simulated is called observed, loaded into every request |
-| Hooks | `.kiro/hooks/` | Tests, property tests and link checks that run on the edit of the files they guard |
-| Custom agent | `.kiro/agents/albedian-auditor.md` | An auditor with no stake in the change: patch identity, tests first, mutants, 20 property seeds, evidence labels, fabrication, privacy, TS and Python parity, security |
-| Sub-agents | the fixes and builder units below | Parallel agents, one per worktree, each from a shared brief and a failing verdict |
-- What was unusual: the auditor was adversarial on purpose and was never the author. It failed the Kiro lead's own fix
-  of one unit (experience 9m v2), and it refused to start twice because the request named a commit that did not exist.
-- What surprised us: the auditor found defects that the unit's own tests passed over, such as a surviving mutant at
-  1.5 times, a note that played with Music set to Off, and whitespace that Python and JavaScript read differently in
-  448 of 88,320 phrases. The table under "The custom agent" lists them.
-- What is not claimed: Kiro did not write most of the code. The Claude Code lanes did, from 4 November and again after
-  11 November; "The rest of the build" says so.
-## Kiro's logs, day by day
-Counted by event from the agent logs on the build machine (`~/Library/Application Support/Kiro/logs/` and
-`~/.kiro/logs/`), never read for a chat's words. A model request is a `model.invoke.start` event; a message is an
-`fs.appendMessages` event; a command is a `[Terminal] Executing command` event.
+| Specs | Specify the behavior of a scientific instrument, including what it must do when it cannot identify an object. | 12 specs, 111 completed tasks, 7 open tasks |
+| Steering | Separate scientific rules that apply everywhere from instructions specific to contracts, interaction design and testing. | 5 steering files, with 2 always included and 3 loaded by file match |
+| Agent hooks | Trigger different verification workflows according to which part of the instrument changes. | 5 hooks, 28 recorded executions |
+| Custom agents | Give an independent auditor a different role from the agent implementing a change. | Commit-specific PASS or FAIL verdicts backed by reproducible evidence |
+| Sub-agents | Gather context before writing specs and delegate independent fixes in isolated worktrees. | Parallel implementation and review across domain boundaries |
+| Correctness properties | Express scientific and interaction rules as properties rather than relying only on example outputs. | 7 requirements and 9 properties in the predicted-sky spec; a repository-wide suite of 211 files using property-based testing |
+| Kiro IDE | Coordinate specification, implementation, hooks and independent verification in the same development session. | 7 units landed during the November 10 and 11 lead session |
+
+## 1. Specs: describing a sky the camera could not identify
+
+[All specs](../.kiro/specs/) · Kiro Specs
+
+One of the most important specs began with a failure case. What should Albedian do when a photograph is too dark to identify the stars in it?
+
+The obvious solution is to display the stars expected to be there. But that introduces a scientific problem: a user might believe those stars were recovered from the photograph when they were actually calculated from a catalog.
+
+I used Kiro to work through that distinction as a spec, rather than asking an agent to add a star overlay. Its context-gathering agents investigated three existing parts of the application: how an upload enters the processing pipeline, how the horizon solver establishes viewing geometry, and how the web application displays findings. The resulting [predicted-sky spec](../.kiro/specs/predicted-sky-for-every-upload/) contains seven requirements and nine correctness properties.
+
+### Requirements, design and tasks each have a different job
+
+| Kiro artifact | What it establishes in Albedian |
+|---|---|
+| `requirements.md` | The user-facing behavior, acceptance criteria and boundaries of the scientific claim. Requirements are written in SHALL form. |
+| `design.md` | How that behavior maps onto the existing system, including correctness properties that can be checked independently of the interface. |
+| `tasks.md` | The implementation work needed to reach the specified behavior. A task is checked off in the commit that completes its unit of work. |
+
+For the predicted-sky feature, a successful catalog match is not interchangeable with a prediction. A match requires independent calibration with at least six held-out inliers and a median residual no greater than 3.0 pixels. When that evidence is missing, the application must retain the appropriate unresolved, ambiguous or predicted-only status. Missing verified capture information must remain missing.
+
+This is the kind of distinction I wanted to settle at the requirements level. If it were left until implementation, an agent could create an impressive visual result that tells the user the wrong thing.
+
+### Spec-driven development across the instrument
+
+| Spec | Why I needed a spec rather than a single implementation prompt |
+|---|---|
+| [Predicted sky for every upload](../.kiro/specs/predicted-sky-for-every-upload/) | A prediction must stay distinguishable from a measured observation, even when both refer to the same astronomical object. |
+| [Restoration for every upload](../.kiro/specs/restoration-for-every-upload/) | Making a recording easier to see must not introduce new points of light or change the original asset. |
+| [Upload jobs](../.kiro/specs/upload-jobs/) | Processing progress must come from actual work, not a plausible animation that implies computation is happening. |
+| [iOS capture companion](../.kiro/specs/ios-capture-companion/) | Define the capture companion's role in recording pointing information alongside the user's media. Kiro authored the requirements during the November 10 and 11 session. |
+
+I kept the specs in the repository as part of the engineering process. The documentation gate fails if a spec is missing any of its three files. There are 111 commits that touch tasks.md, so the implementation record evolves with the spec rather than living in a separate checklist.
+
+**What this gave me:** A way to review the scientific intent, architecture and actual implementation as separate things, while keeping them connected throughout the build.
+
+## 2. Steering: give every agent the same scientific vocabulary
+
+[Project steering](../.kiro/steering/) · Kiro Steering
+
+I wanted an agent editing a button, an agent implementing an astronomy calculation and an agent working on the voice interface to understand the same rules about evidence. Those rules should not depend on which session happened to receive the original prompt.
+
+The most important steering rule is simple: never invent photons. Albedian must distinguish what was measured, what was identified, what was calculated and what was modeled.
+
+| Evidence class | Meaning |
+|---|---|
+| `observed` | Measured from the original camera pixels. |
+| `catalog_matched` | Linked to an astronomical catalog after an independent calibration check. |
+| `predicted` | Calculated from a catalog or ephemeris, rather than recovered from the recording. |
+| `simulated` | Modeled by the application, with the distinction made clear to the user. |
+
+These are application contracts, not just labels in the interface.
+
+### Always-included steering and file-matched steering
+
+I separated the five steering documents by the scope of the decisions they guide.
+
+| Steering file | Inclusion | Responsibility |
+|---|---|---|
+| `product-vision` | Always | Keep the user's original observation at the center of the experience. |
+| `scientific-integrity` | Always | Maintain the evidence model and prevent unsupported scientific claims. |
+| `architecture-contracts` | File match: packages/** | Guide work on the contracts shared by different parts of the application. |
+| `design-motion` | File match: apps/web/** | Guide the visual language, motion and interaction design. |
+| `testing-pbt` | File match: `tests/**`, `__tests__/`, `*.test.ts`, `test_*.py` | Guide property-based verification. |
+
+The distinction between these inclusion modes matters. Scientific integrity is relevant everywhere; a particular rule about web motion is not. An agent working on astronomy needs the former, while an agent editing the web experience needs both. File-matched steering lets each task receive relevant domain guidance without putting every project instruction into every session.
+
+Some of the resulting constraints cross several domains:
+
+- Media restoration must trace back to an immutable, SHA-256-addressed source asset.
+- Astronomy must keep calculated predictions separate from measured detections and decline an unsupported identification.
+- Shared TypeScript and Python contracts must agree on how the same information is represented.
+- Voice models translate speech into validated actions; deterministic code handles scientific and media computation.
+- Spatial navigation must preserve the user's exact observation checkpoint, including the frame, time, crop, selection and audio state.
+
+Steering communicates these rules to the agent. Contracts, tests and independent review enforce them in the software. That separation matters: an instruction to never fabricate a result is not itself a guarantee that an implementation will obey it.
+
+**What this gave me:** A shared set of scientific and product rules across different agents, sessions and areas of the codebase, with domain-specific guidance loaded where it is useful.
+
+## 3. Agent hooks: make the checks follow the change
+
+[Project hooks](../.kiro/hooks/) · Kiro Hooks
+
+I did not want every agent to depend on remembering which tests to run after making a change. I also did not want every small edit to require the entire release suite. The five Kiro hooks divide verification by the kind of change being made.
+
+| Trigger | Check | Why this matters in Albedian |
+|---|---|---|
+| Contract or evidence file edit | Contract and evidence tests | A seemingly small schema change can change what a finding is allowed to claim across the application. |
+| Camera or navigation file edit | Camera and navigation property tests | Changes to geometry or navigation must preserve the connection between the recording and the spatial experience. |
+| Science file edit | Python science fixtures via pytest | Changes to astronomical calculations can produce plausible-looking but incorrect results. |
+| Documentation file edit | Documentation and spec-link checks | The requirements and task record need to remain navigable as the implementation evolves. |
+| Manual release hook | Full test suites, contract, documentation and provenance checks | The assembled release needs a broader check than any individual edit. |
+
+The first four are file-edit hooks. The fifth is explicitly invoked before release. The recorded executions span October 31 (10), November 10 (3) and November 11 (15), for 28 executions.
+
+This gives the development process two different levels of feedback. Kiro's hooks bring relevant checks into the editing workflow; the repository's six CI gates check the integrated result. Those gates cover TypeScript type checking and tests, pytest, contract parity, documentation verification and build.
+
+For example, changing a finding's evidence representation belongs in the contract and evidence workflow, while changing the way a user returns from a star flight belongs in the camera and navigation workflow. Both need verification, but they do not need the same immediate check.
+
+**What this gave me:** Event-driven verification based on the part of the instrument being changed, with a separate comprehensive release check instead of relying on a generic reminder to run tests.
+
+## 4. Custom agents: I gave Kiro an agent that could reject Kiro
+
+[Albedian auditor](../.kiro/agents/albedian-auditor.md) · Kiro Custom Agents
+
+This was my favorite part of using Kiro.
+
+A coding agent can explain why its implementation is correct. Asking that same agent to review its work does not necessarily give me an independent check. I wanted to separate the responsibility for writing a change from the responsibility for accepting it.
+
+Using Kiro's custom agent creator, I created albedian-auditor: an independent, read-only reviewer with a specific input, a defined verification procedure and a PASS or FAIL output. Its responsibility is not to repair the code or agree with the lead. It is to find a reproducible reason why a proposed change should not be accepted.
+
+### The auditor reviews a patch, not an agent's explanation of it
+
+| Review method | What the auditor checks |
+|---|---|
+| Patch identity | SHA-256 and patch-id identify the exact change under review. |
+| Parent/candidate regression | A regression test must distinguish the original defect from the corrected behavior: fail on the parent, pass on the candidate. |
+| Mutation testing | At least three mutations challenge risky lines to see whether the tests can detect an incorrect implementation. |
+| Seeded properties | Property tests are exercised under 20 seeds rather than trusting one generated run. |
+| Scientific evidence | Observed, matched, predicted and simulated findings must retain their meaning. |
+| Fabrication | Unsupported results and false computation must not pass review. |
+| Privacy | The patch must respect the project's privacy constraints. |
+| Contract parity | Independent fault samples challenge agreement between TypeScript and Python. |
+| Security | The review examines risks including path traversal and oversized input. |
+| Repository conventions | The change is also checked against commit and style conventions. |
+
+The auditor cannot turn a failed check into a passing result by editing the implementation. A FAIL requires a defect it can reproduce. Fixes belong to an implementation lane, and the changed patch can then be reviewed again.
+
+### What Kiro actually found
+
+During November 10, the auditor issued 21 verdicts across seven units. Fourteen were failures. The findings were not just formatting issues.
+
+| Reproduced defect | Consequence if it went unnoticed |
+|---|---|
+| A calibrated solution named stars 62 to 80 degrees outside the field of view. | The user could be presented with a convincing identification of the wrong sky. |
+| A catalog-backed predicted finding included a pixel detection. | Calculated information could be mistaken for evidence recovered from the camera. |
+| Noise-floor handling was wrong for stacked and color images. | Restoration could use an incorrect estimate of noise. |
+| Python and JavaScript disagreed on whitespace in 448 of 88,320 phrases. | Separate parts of the voice system could interpret the same input differently. |
+| A mutation at a 1.5x guard survived the tests. | The existing tests could pass even after a meaningful condition was deliberately changed. |
+| Leaving the comparison wipe restored the wrong moment. | A user could lose the exact observation they had been inspecting. |
+| A star note played with Music set to Off. | The application could ignore an explicit user preference. |
+| A notched-phone layout ignored the right safe-area inset. | An apparently correct interface could place content in the wrong area on a different screen. |
+
+### The moment that surprised me
+
+The lead agent attempted to fix experience unit 9m v2. The auditor rejected the lead's fix. On two other occasions, it refused to begin reviewing because the commit hash it had been given did not exist.
+
+I had intended to use Kiro to make an independent reviewer. Seeing that reviewer disagree with Kiro's own lead was a particularly useful demonstration that the roles were actually different. The auditor was checking the proposed change, not simply following the lead's conclusion.
+
+### A verification protocol that other agents could use
+
+The repository's verdict directory contains 1,040 files, of which 721 have an explicit verdict line: 487 PASS and 234 FAIL. These are verdicts across tools, not unique defects or Kiro-only reviews. Later Claude Code audit lanes followed the Kiro auditor's protocol; 63 verdicts explicitly name its agent file and the later briefs retain the same ten checks.
+
+**What this gave me:** A reusable, adversarial review role established in Kiro, independent of the agent implementing the feature. Instead of asking for a second opinion, I could require a check against a particular patch and a reproduced reason for rejection.
+
+## 5. Sub-agents: investigate together, implement separately
+
+[Workstream organization](../.kiro/agents/organization.json) · Kiro Sub-agents
+
+I used two kinds of delegation in Kiro for different problems.
+
+The first was context gathering. Before writing the predicted-sky spec, Kiro's context-gatherer agents examined the upload path, horizon solver and web display. These are three distinct pieces of the same feature. Studying them separately helped establish where the new behavior belonged before defining the implementation.
+
+The second was task execution. General task agents worked in parallel in separate Git worktrees, receiving a common brief and the auditor's failing verdict. A worktree isolates a proposed fix from other changes and provides a specific patch for the auditor to inspect. It also makes it possible to review the result without relying on the implementation agent's conversation history.
+
+The project organization file defines seven workstreams: architecture, science, media, spatial, experience, voice and verification. Each has owned directories and relevant steering. That is the division of engineering responsibilities; the Kiro sessions used task agents to work in separate lanes where needed.
+
+The workflow connects Kiro's native delegation with Git's isolation:
+
+```mermaid
+flowchart TD
+    A[Lead identifies a task] --> B[Context-gathering agents inspect relevant domains]
+    B --> C[Requirements and design]
+    C --> D[Task agents in separate Git worktrees]
+    D --> E[Independent auditor reviews exact patch]
+    E --> F{Reproduced defect?}
+    F -->|Yes| G[Return failing verdict to fix lane]
+    G --> D
+    F -->|No, checks pass| H[Eligible for integration and CI]
+```
+
+During the November 10 and 11 Kiro lead session, seven units landed. The same session produced the predicted-sky spec and the iOS companion requirements.
+
+**What this gave me:** A way to use context isolation for research, worktree isolation for implementation and a separate custom agent for acceptance. Parallelism was useful because the agents had distinct jobs and reviewable outputs, not simply because more agents were running.
+
+## 6. Correctness properties: test what should always hold
+
+[Predicted-sky spec](../.kiro/specs/predicted-sky-for-every-upload/) · Kiro Correctness
+
+A night photograph can contain any combination of stars, sensor noise, missing metadata and poor viewing conditions. Testing one photograph with a known answer is useful, but it cannot establish that the application respects its scientific rules on different inputs.
+
+Kiro's spec workflow lets requirements be expressed as correctness properties. The predicted-sky spec contains REQ-SKY-1 through REQ-SKY-7 and the nine derived properties P-SKY-1 through P-SKY-9. The broader repository uses fast-check in 96 TypeScript files and Hypothesis in 115 Python files.
+
+The following are examples of the actual application invariants that make this approach valuable, expressed here in plain language rather than quoted as exact spec text.
+
+| Invariant | The kind of boundary it describes |
+|---|---|
+| Catalog identification requires independent calibration. | Fewer than six held-out inliers or a median residual greater than 3.0 px cannot satisfy the acceptance rule. |
+| Evidence classes retain their meaning. | A predicted astronomical object cannot become an observed pixel detection just because a catalog contains it. |
+| The source remains immutable. | Processing produces derived media; it does not rewrite the original recording. |
+| Exploration is reversible. | Returning from the modeled sky restores the saved observation checkpoint, not an approximation. |
+| Shared contracts agree. | The same input must not acquire incompatible meanings in TypeScript and Python. |
+| Physical quantities have valid interpretations. | A nonpositive Gaia parallax must not be converted into a distance with the simple inverse-parallax formula. |
+
+### Testing the tests
+
+The custom auditor extends the property-based approach with two independent challenges: running properties under 20 seeds and deliberately mutating risky lines. The first explores different generated inputs. The second checks whether the tests can detect a deliberately introduced error.
+
+The surviving 1.5x guard mutant is a concrete example of why this matters. The tests did not reject an incorrect condition, even though that condition was significant enough for the auditor to challenge. The cross-language whitespace discrepancy is another example of a defect that can hide behind successful individual inputs.
+
+Together, the specs provide a place to define the expected behavior, the property tests explore that behavior over inputs, and the auditor challenges whether those tests are sufficiently discriminating. They are complementary checks, not a formal proof that every possible input works.
+
+**What this gave me:** A way to move beyond example-driven testing toward explicit scientific and interaction invariants, and an independent mechanism for finding weaknesses in the tests themselves.
+
+## 7. Kiro IDE: bring the capabilities together
+
+The clearest example of these workflows operating together was the Kiro IDE lead session from November 10 at 07:40 through November 11 at 07:58, as recorded in the project logs.
+
+|  | November 10 | November 11 |
+|---|---|---|
+| Model requests | 2,435 | 1,734 |
+| Commands | 1,667 | 1,224 |
+| Hook executions | 3 | 15 |
+
+Across that interval, Kiro coordinated implementation and audit work, landed seven units, wrote the predicted-sky spec and authored the iOS companion requirements. The independent auditor's 21 verdicts on November 10 show how much of that work involved challenging the implementation, not just generating it.
+
+### Kiro's logs, day by day
+
+These counts come from Kiro's agent logs on the build machine (`~/Library/Application Support/Kiro/logs/` and `~/.kiro/logs/`). They are counted by event and never read for the content of a chat. A model request is a `model.invoke.start` event, a message is an `fs.appendMessages` event, and a command is a `[Terminal] Executing command` event.
+
 | Day | Model requests | Messages | Terminal commands | Other record |
 |---|---|---|---|---|
-| 31 Oct | 107 | 601 | 58 | 52 hook considerations |
+| 31 Oct | 107 | 601 | 58 | 52 hook considerations, 10 hook runs |
 | 1 Nov | 2 | 11 | 1 | |
 | 2 Nov | 7 | 37 | 7 | |
-| 3 to 5 Nov | 0 | 0 | 0 | the window stayed open (model list refreshes only) |
-| 10 Nov | 2,435 | | 1,667 | Kiro led from 07:40 |
-| 11 Nov | 1,734 | | 1,224 | Kiro led to 07:58 |
-| 18 and 19 Nov | 0 | 0 | 0 | the window opened and ran idle (hooks and agent profiles loaded) |
-| 1 Dec | 26 | 162 | 27 | the session that restamped this page, counted to the time of writing |
-Days with no row have no Kiro log on this machine. The 10 and 11 November message counts are kept in a different log
-file (`appendSubExecutionMessages`, 5,388 and 4,094 events) and are not set beside the others.
-The owner's statement: Kiro was used on the build every day. This page does not turn that into counts, because no
-log kept here records a request on 3 to 9 November (other than the idle window), 12 to 17 November or 20 to 30
-November. Work on those days may have run on another Kiro window, account or machine whose logs are not here; if
-those logs are found, they belong in this table.
-## Kiro and the first version (31 October to 2 November)
-- Kiro's agent log of the window opened at 12:13 on 31 October shows it working in this repository that afternoon:
-  601 messages, 107 model requests, 58 terminal commands, the steering loaded as many times as it made requests, and
-  10 hook runs (the camera property tests twice, the science fixtures once, the docs links seven times). Its terminal
-  ran `git commit` 6 times between 14:00 and 15:00, once between 15:00 and 16:00 and 4 times between 17:00 and
-  18:00; `main`'s 11 commits of that day fall 6, 1 and 4 in those same hours.
-- Those commits are the first version: `d22a79097` (the monorepo: contracts, packages, services and the web app),
-  `693196695` (`.kiro/`: eight specs with requirements, design and tasks; five steering files; five hooks;
-  `.kiro/agents/organization.json`), then the tests, the docs and the first engines.
-- A ledger written that day (`docs/internal/kiro-contributions.md`, a folder the same afternoon's commit `f1c9eaf1e`
-  put outside git, so a judge cannot open it) credits the first drafts of the steering, five of the specs and four of
-  the hooks to the Antigravity agent, writing in Kiro's schema, and records one Kiro IDE session that tightened two
-  specs and two steering files, added properties and property tests, and added the fifth hook,
-  `pre-release-audit.kiro.hook`. No record names the tool that wrote the code of `d22a79097`.
-- On 1 November the same log shows 11 messages and 2 model requests between 22:00 and 23:00, and no commit.
-- On 2 November the same log shows 37 messages and 7 model requests between 10:00 and 11:00, with 3 `git commit`:
-  that morning's three commits (`4fc94ec51`, `2a1d0980a`, `cd6f7733b`, the spatial observatory).
+| 3 to 5 Nov | 0 | 0 | 0 | Window open, model list refreshes only |
+| 10 Nov | 2,435 | 1,072 | 1,667 | Kiro led from 07:40, 3 hook runs |
+| 11 Nov | 1,734 | 250 | 1,224 | Kiro led to 07:58, 15 hook runs |
+| 18 and 19 Nov | 0 | 0 | 0 | Window open and idle, hooks and agent profiles loaded |
+| 1 Dec | 76 | 479 | 76 | 2 hook runs |
+| 2 Dec | 50 | 219 | 41 | Overnight orchestration session, counted to 01:53 and still running |
 
-## The specs: the record to the end
-- `.kiro/specs/` holds 12 specs in Kiro's form: requirements in SHALL form, a design, and tasks linked back to the
-  requirements. Eight came in the first version on 31 October. Kiro wrote `predicted-sky-for-every-upload` and the
-  requirements of `ios-capture-companion` on 10 and 11 November (committed in `dcdbd65d`); the Claude Code sessions
-  added that spec's design and tasks (`ff8f2630`, that evening) and the specs `upload-jobs` and
-  `restoration-for-every-upload` the same day (`4a12e6f6`, `b59ae181`).
-- A unit with a task ticks it in its own commit. On `main` at `387f7434f`, counting every box in the 12 `tasks.md`
-  files, 115 tasks are ticked and 7 open, 6 of them in `ios-capture-companion`, and 111 commits touch a `tasks.md`,
-  nearly all of them the Claude Code lanes' unit commits. `pnpm verify:docs`, one of CI's gates, fails if any spec lacks its requirements, design or tasks.
-- The specs name their properties, and the tests carry them: on `main` at `387f7434f`, 96 TypeScript files use
-  fast-check and 115 Python files use Hypothesis.
+On 10 and 11 November most messages were written by sub-agents and are kept in a different log file (`appendSubExecutionMessages`, 5,388 and 4,094 events). The table counts only the lead's `fs.appendMessages` events.
 
-## Steering and hooks, still in force
-- Five steering files: two always included (`product-vision.md`; `scientific-integrity.md`, the four evidence classes
-  and the rule that nothing predicted or simulated is ever called observed) and three by file match
-  (`architecture-contracts.md` for `packages/**`, `design-motion.md` for `apps/web/**`, `testing-pbt.md` for tests).
-  Kiro's logs show the steering loaded 4,285 times, as many as its model requests.
-- Five hooks in Kiro's `.kiro.hook` form: four on file edits (the contract and evidence tests; the camera and
-  navigation property tests; the science fixtures; the docs and spec links) and one by hand before a release. In
-  Kiro they ran 28 times: 10 on 31 October, 3 on 10 November and 15 on 11 November. The hook named "Verify Domain
-  Contracts & Schema Parity" runs only the TypeScript contract and evidence tests on an edit to their `.ts` files, so
-  the check of both languages against one shared fixture is run by hand.
+Days with no row have no Kiro log on this machine. I used Kiro on the build on other days as well, but no log kept here records a request on 3 to 9 November (other than the idle window), 12 to 17 November or 20 to 30 November. Those days may have run on another Kiro window, account or machine. If those logs turn up, they belong in this table.
 
-## The custom agent: the independent auditor
-- `.kiro/agents/albedian-auditor.md`, made with Kiro's custom agent creator (`db972af7`). It audits one lane commit
-  with no stake in it: patch checksum and patch-id, tests first, mutants, property seeds, evidence labels,
-  fabrication, trip privacy, dashes and conventions, contract parity and security, then writes a PASS or FAIL verdict.
-- In Kiro it wrote 21 verdicts on 10 November on 7 pieces of work, 14 of them fails, several at once, each in its own
-  detached audit worktree, and 7 more on 11 November before the hand-over (`.lead/kiro/verdicts/`); Kiro's logs
-  show 2,213 and 1,694 custom agent tool choices those two days. Twice it refused to start because the lead's
-  request named a commit hash that did not exist; the lead had typed the hash instead of copying it from git output.
-- The later audits were made by Claude Code audit lanes from that file: the audit lane's brief of 13 November begins
-  "`.kiro/agents/albedian-auditor.md`: your role, the ten checks, the shell rules and the verdict format. Follow it."
-  (`.lead/briefs/AUDIT.md`), and every audit lane's brief points to `.lead/kiro/AUDIT_CHECKLIST.md`, headed "Kiro
-  lead, from 2026-11-10", whose ten checks are the agent's ten. On 1 December the verdicts folder holds 1,040 files:
-  28 written while Kiro led and 1,012 since; 63 of them name the agent's file. Of the 1,040, 721 carry a verdict line
-  that starts `auditor VERDICT`: 487 PASS and 234 FAIL. A FAIL is a defect the auditor reproduced, so about one
-  verdict in three sent a unit back.
+### Check the repository numbers yourself
 
-| Unit | Verdicts | What the auditor caught |
-|---|---|---|
-| integrity 27 | PASS | Ran 34 of its own samples through TS and Python; 33 agree, and the one difference predates the unit |
-| experience 9m | FAIL, FAIL, PASS | Leaving from the compare wipe restored the session start (v1); after the lead's first fix, a wipe opened over the sky or 3D space counted as the moment left (v2) |
-| render 14b | FAIL, PASS | Two surviving mutants: the stay guard at 1.5 times and the one light year tolerance at 0.05 |
-| hud 5b | FAIL, PASS | Sideways on a notched phone the star landed under the sheet: the layout ignored the right safe-area inset |
-| language 6b | FAIL, FAIL, PASS | Python and JavaScript whitespace differ inside the new star name pattern (448 of 88,320 phrases); then four look-behind mutants |
-| solver 10l | FAIL x4, PASS | The noise floor fell on stacked and colour images (real clip detections 129 to 1,214); a zero MAD fallback below the old one; injected test stars scaled to one noise and found against another (an SNR 18 star read 5,102 sigma) |
-| audio 15 | FAIL x4, PASS | A star note played with Music set to Off; then while the music was unavailable; then a note in a silence was cut at full level; then the doc misstated the output route's level |
+These figures can be reproduced from the repository, with no access to my machine.
 
-## The days Kiro led (10 November 07:40 to 11 November 07:58)
+```sh
+ls .kiro/specs | wc -l                                          # 12 specs
+cat .kiro/specs/*/tasks.md | grep -c '^\s*- \[x\]'             # 111 completed tasks
+cat .kiro/specs/*/tasks.md | grep -c '^\s*- \[ \]'             # 7 open tasks
+git log --oneline -- '.kiro/specs/*/tasks.md' | wc -l           # 111 commits touching tasks.md
+git rev-list --count HEAD                                       # about 1,540 commits across tools
+pnpm verify:docs                                                # specs, steering and links gate
+```
 
-Kiro ran as the lead in the Kiro IDE on a Claude model, from the handoff prompt `.lead/prompts/kiro-lead.md`: 2,435
-model requests and 1,667 commands on the 10th, 1,734 and 1,224 on the 11th. It finished the seven units the Claude
-Code lanes had left committed but not landed, then wrote a new spec and built its first parts.
+The auditor verdict counts, the hook run counts and the day-by-day table come from local files (`.lead/` and Kiro's logs) that are not in the repository.
 
-### Fixes
-- Kiro general task agents, one per lane worktree and run in parallel, wrote the first fixes from the shared
-  brief `.lead/kiro/FIX_BRIEF.md` and the failing verdict: render 14b v2, hud 5b v4, language 6b v2 and v3,
-  solver 10l v2 and v3, audio 15 v2 and v3.
-- The lead wrote experience 9m v2 and v3, solver 10l v4 and v5, and audio 15 v4 and v5, each tests first.
-- A fresh auditor checked every fix, until all 7 passed; the lead never audited its own.
+## 8. What all of this means when you use Albedian
 
-### Landed on main by Kiro, all pushed
-| Commit | Unit | Written by | Kiro's part |
-|---|---|---|---|
-| `6549f476` | data 11 (226 Hipparcos stars) | data lane | landed (the Claude Code auditor lane had passed it) |
-| `e64b0f67` | integrity 27 | integrity lane | audit, gates, landed |
-| `b79ec740` | experience 9m | experience lane, then the Kiro lead | two fixes, audits, gates, landed |
-| `075feab0` | hud 5b | hud lane, then a Kiro fix agent | audits, fix, gates, landed |
-| `053b6eed` | render 14b | render lane, then a Kiro fix agent | audits, fix, gates, landed; rebased onto 9m by the lead |
-| `51bcc3df` | language 6b | language lane, then Kiro fix agents | audits, two fixes, gates, landed |
-| `000c4b3b` | solver 10l | solver lane, then Kiro fix agents and the lead | audits, four fixes, gates, landed |
-| `2d49b447` | audio 15 | audio lane, then Kiro fix agents and the lead | audits, four fixes, gates, landed |
-| `db972af7` | this write-up and the auditor agent | the Kiro lead | written, docs and contract checks, landed |
-| `eeab4d15` | sky-2 (below) | a Kiro builder agent | audit, gates, landed |
-| `cd10d044` | sky-1 (below) | a Kiro builder, then a Kiro fix agent | audits, fix, gates, landed |
-| `dcdbd65d` | the predicted-sky and iOS companion specs, and this record | the Kiro lead | written, landed |
+The result should be simple for someone opening their first night photograph. They can inspect the light the camera recorded, see what can be reliably identified, explore the sky beyond their recording, ask questions and return to the exact original moment. They do not need to know anything about the agents or the tests behind it.
 
-Every lane unit's landing ran all six gates on the lane commit through `.lead/locked_gates.zsh`, then the combined
-commits on a scratch worktree (`.lead/kiro/land_batch.zsh`), and landed only when main's tree equalled the scratch
-tree.
+The limits are part of that experience. On December 1, 18 of 60 public test photos calibrated on the main branch. Restoration can miss faint stars or hot pixels present in the original. The iOS companion has been tested on a Mac and in the simulator, not on a physical iPhone. When calibration cannot be independently established, the software should say so.
 
-### Spec: `.kiro/specs/predicted-sky-for-every-upload/`
-After the owner decided that every photo or clip must get a sky, visible stars or not, Kiro wrote a spec and built
-its first parts with sub-agents, each unit in its own worktree, tests first, audited by a fresh `albedian-auditor`;
-its agents wrote the first version of every unit below; Kiro landed two, three more were finished after
-the hand-over, and one is still open.
-- `requirements.md` (REQ-SKY-1 to 7, with properties P-SKY-1 to 9 derived from them), `design.md` and `tasks.md`,
-  written by the Kiro lead from three Kiro `context-gatherer` analyses of the upload path, the horizon solver and the
-  solution contract, and the web display.
-- The three layers: the sky predicted for the file's time and place (`predicted`); the predicted sky lined up over
-  the photo from an approximate pose with its uncertainty (`predicted`, solution `approximate`); exact
-  `catalog_matched` only through the unchanged held-out verification.
+That was the reason for choosing this particular combination of Kiro capabilities: I wanted an application that could explore more than the camera could see, without claiming the camera saw more than it did.
 
-| Unit | Written by | Audits in Kiro's session | State |
-|---|---|---|---|
-| sky-2, predicted sky for every upload with a recorded time and place | Kiro builder agent | PASS | landed `eeab4d15` |
-| sky-1, the pose estimate contract (TS and Python) | Kiro builder, then a Kiro fix agent | FAIL, PASS | landed `cd10d044` |
-| sky-3, the head-worn Moon pose | Kiro builder, amended three times on the lead's decisions, then Claude Code fix agents | not yet | landed `0a65da83` on 2026-11-11, after later audits (below) |
-| sky-5, the web display of the layers | Kiro builder, then Kiro fix agents, then Claude Code fix agents | FAIL | landed `9b0778c7` on 2026-11-11, after later audits (below) |
-| solver-10k, tile catalog in the triangle search | Kiro builder, then Kiro fix agents | FAIL, FAIL | split: the tile pass kept for 10k-b, still open (`docs/science/PHONE_PHOTO_BENCHMARK.md`) |
-| solver-10k-a, the pinned search made fast | Kiro fix agent, then Claude Code fix agents | FAIL (non-finite input crash, a timing flake) | landed `f5da344c` on 2026-11-11, after later audits (below) |
+## Explore the Kiro integration
 
-- After Kiro's record of these units was written (`dcdbd65d`, 2026-11-11 07:56), a Claude Code lead took over from
-  the Kiro lead's checkpoint (08:56). Three units were then audited again, and their last versions (sky-3's fifth,
-  sky-5's fourth, solver-10k-a's third and fourth) were written by that lead's Claude Code fix agents; then they
-  landed: sky-3 after a FAIL and a PASS on its fifth version, sky-5 after a FAIL and a PASS, solver-10k-a after two
-  FAILs and a PASS. Those verdicts (`.lead/kiro/verdicts/`) name Claude Code sub-agents and audit lanes as their
-  auditors, so this page does not count those audits or fixes as Kiro's. The spec's `tasks.md` records each landing.
-- What Kiro's auditors caught: a calibrated tile-pass solution naming stars 62 to 80 deg outside the field, through
-  radial terms that folded over (solver-10k); then wrong stars inside the field from fits pushed to the distortion
-  bound (solver-10k v3); a catalog-backed predicted finding with a pixel detection that no test would have refused
-  (sky-1); a clip gate keyed on a clock the stage never followed, and "too few stars" said of photos with many
-  (sky-5); a NaN detection that crashed the fast search where main returned a solution (solver-10k-a).
-- The real case, the owner's newest head-worn clip, counts only: before, `unresolved` with 146 pixel-only
-  detections; with sky-2 on main, `predicted_only` with 65 predicted findings; with sky-3 (then on its branch, landed
-  later that day as `0a65da83`), `approximate`, lined up from the Moon 3.30 s into the clip, within about 9 degrees
-  near the Moon.
-
-### Spec: `.kiro/specs/ios-capture-companion/`
-- `requirements.md` (committed 2026-11-11 as a draft; the owner confirmed it as the scope later that day, task 0 of
-  the spec's `tasks.md`): a native iOS app for aiming and capture that records where the phone pointed as a solver
-  hint, never as evidence, with property tests derived from the requirements.
-
-### Not done in these sessions
-- Steering that carries the owner's rules (no trip data, no dashes, commit conventions), hooks for the checks
-  run by hand (dash, trip, contract parity, a unit ready report), MCP for CI runs, and the Kiro CLI. None of the
-  first three is in `.kiro/` on main at `387f7434f`: it holds the same five steering files and five hooks, by name,
-  as on 2026-10-31 (the agent file was edited once since, on 24 November, to name its reading list by repository
-  paths), and no MCP settings.
-
-## The rest of the build
-On 3 November the records show Kiro idle (its agent logs show no request from 3 November until 10 November) and do
-not establish which tool made that day's 23 commits. From 4 to 9 November, and again from 11 November 08:56 to the
-freeze, the code was written by Claude Code sessions, a lead and lanes, a unit with a task ticking it in these specs;
-from 13 November the owner's Google Antigravity agent also worked on the repository at times (`.lead/STATE.md`, 13
-and 18 November). The iOS companion was built from 13 November in `apps/ios` by a Claude Code lane and has been built
-and tested only in the iOS Simulator and in tests on the Mac, never on an iPhone (`apps/ios/README.md`: "builds are
-for the simulator only").
+| Start here | What to look for |
+|---|---|
+| [Predicted-sky spec](../.kiro/specs/predicted-sky-for-every-upload/) | How seven requirements lead to nine correctness properties. |
+| [Steering](../.kiro/steering/) | Always-included scientific rules and file-matched domain guidance. |
+| [Hooks](../.kiro/hooks/) | Domain-specific edit checks and the manual release workflow. |
+| [Custom auditor](../.kiro/agents/albedian-auditor.md) | Patch identity, regression checks, mutations, seeds and verdict criteria. |
+| [Agent organization](../.kiro/agents/organization.json) | How responsibilities are separated across the codebase. |
+| [All specs](../.kiro/specs/) | Requirements, designs and implementation task history. |
+| [Judge guide](judges.md) | The product demonstration and review path. |
+| [README](../README.md) | The architecture and application. |

@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: "**/*test*"
+fileMatchPattern: ["tests/**", "**/__tests__/**", "**/*.test.ts", "**/test_*.py"]
 ---
 
 # Property-Based Testing & Verification Steering
