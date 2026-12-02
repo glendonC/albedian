@@ -487,8 +487,24 @@ class ClippedCore(NamedTuple):
     y_px: float
     area_px: int
     spread_px: float
+    # The farthest a pixel of the core lies from its centre, for a core that is not a disk (a trailed star's flat top);
+    # 0 for a core taken at the top code, whose disk of its own area is the reach
+    reach_px: float = 0.0
 
 
+# [proposed] A JPEG writes a blown star's flat top just under the top code (rp-a-06's trailed V 2.98 and 3.28 stars read
+# 0.94 to 1.0 with under 1 pixel in 25 at 1.0 in the frame), so no pixel of it is at the top and the top-code core is
+# missing. A plateau is a connected group of at least PLATEAU_MIN_PX pixels at PLATEAU_LEVEL of the top code or more.
+# A point source of FWHM 3.3 px reads that level over fewer than 12 pixels unless it is itself clipped; the plateau
+# stands in for the top-code cores inside it only where none of them is as large (so a frame whose stars clip to
+# the top code reads as it did).
+PLATEAU_LEVEL = 0.95
+PLATEAU_MIN_PX = 60
+def _core_of(ys: np.ndarray, xs: np.ndarray, with_reach: bool) -> ClippedCore:
+    cx, cy = float(xs.mean()), float(ys.mean())
+    spread = math.sqrt(float(np.var(xs)) + float(np.var(ys)))
+    reach = float(np.max(np.hypot(xs - cx, ys - cy))) if with_reach else 0.0
+    return ClippedCore(cx, cy, int(ys.size), spread, reach)
 def _clipped_core_pixels(luma: np.ndarray) -> list[tuple[ClippedCore, np.ndarray, np.ndarray]]:
     """Each core of `_clipped_cores` with the rows and columns of its pixels."""
     finite = luma[np.isfinite(luma)]
@@ -497,7 +513,8 @@ def _clipped_core_pixels(luma: np.ndarray) -> list[tuple[ClippedCore, np.ndarray
     top = float(np.max(finite))
     if not any(abs(top - scale) <= 1e-9 * scale for scale in FULL_SCALES):
         return []
-    labels, _ = ndimage.label(luma >= top, structure=np.ones((3, 3), dtype=bool))
+    structure = np.ones((3, 3), dtype=bool)
+    labels, _ = ndimage.label(luma >= top, structure=structure)
     cores: list[tuple[ClippedCore, np.ndarray, np.ndarray]] = []
     for index, region in enumerate(ndimage.find_objects(labels), start=1):
         ys, xs = np.nonzero(labels[region] == index)
@@ -505,11 +522,27 @@ def _clipped_core_pixels(luma: np.ndarray) -> list[tuple[ClippedCore, np.ndarray
             continue
         xs = xs + region[1].start
         ys = ys + region[0].start
-        spread = math.sqrt(float(np.var(xs)) + float(np.var(ys)))
-        cores.append((ClippedCore(float(xs.mean()), float(ys.mean()), int(ys.size), spread), ys, xs))
-    return cores
-
-
+        cores.append((_core_of(ys, xs, False), ys, xs))
+    plateau_labels, plateau_count = ndimage.label(luma >= PLATEAU_LEVEL * top, structure=structure)
+    if plateau_count == 0:
+        return cores
+    sizes = np.bincount(plateau_labels.ravel(), minlength=plateau_count + 1)
+    # The plateaus with no top-code core of PLATEAU_MIN_PX pixels in them
+    big_core_labels = {int(plateau_labels[int(round(c.y_px)), int(round(c.x_px))]) for c, _, _ in cores if c.area_px >= PLATEAU_MIN_PX}
+    replaced: set[int] = set()
+    plateaus: list[tuple[ClippedCore, np.ndarray, np.ndarray]] = []
+    for index, region in enumerate(ndimage.find_objects(plateau_labels), start=1):
+        if sizes[index] < PLATEAU_MIN_PX or index in big_core_labels:
+            continue
+        ys, xs = np.nonzero(plateau_labels[region] == index)
+        xs = xs + region[1].start
+        ys = ys + region[0].start
+        plateaus.append((_core_of(ys, xs, True), ys, xs))
+        replaced.add(index)
+    if not plateaus:
+        return cores
+    kept = [t for t in cores if int(plateau_labels[int(t[1][0]), int(t[2][0])]) not in replaced]
+    return kept + plateaus
 def _clipped_cores(luma: np.ndarray) -> list[ClippedCore]:
     """Connected groups (8-neighbour) of at least CLIPPED_CORE_MIN_PX pixels at the data's top code. The top code is
     the frame's largest value when that is a standard full scale (FULL_SCALES); otherwise it is unknown and there is no
@@ -616,12 +649,16 @@ class CoreBoxes(NamedTuple):
     radii: np.ndarray
 
 
+def _core_radius(core: ClippedCore) -> float:
+    """How far from a core's centre a point still lies in it: its own disk grown by one pixel, or its farthest pixel
+    grown by one where the core is not a disk (a plateau)."""
+    return max(math.sqrt(core.area_px / math.pi), core.reach_px) + 1.0
 def _core_boxes(cores: Sequence[ClippedCore]) -> CoreBoxes:
     """The centres of `cores` and each one's radius as `_first_core` tests it: its own disk grown by one pixel."""
     return CoreBoxes(
         np.array([c.x_px for c in cores], dtype=np.float64),
         np.array([c.y_px for c in cores], dtype=np.float64),
-        np.array([math.sqrt(c.area_px / math.pi) + 1.0 for c in cores], dtype=np.float64),
+        np.array([_core_radius(c) for c in cores], dtype=np.float64),
     )
 
 
@@ -634,7 +671,7 @@ def _first_core(x: float, y: float, cores: Sequence[ClippedCore], boxes: CoreBox
     inside = (np.abs(x - boxes.xs) <= boxes.radii) & (np.abs(y - boxes.ys) <= boxes.radii)
     for i in np.flatnonzero(inside).tolist():
         c = cores[i]
-        if math.hypot(x - c.x_px, y - c.y_px) <= math.sqrt(c.area_px / math.pi) + 1.0:
+        if math.hypot(x - c.x_px, y - c.y_px) <= _core_radius(c):
             return i
     return None
 

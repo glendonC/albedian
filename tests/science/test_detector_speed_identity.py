@@ -27,9 +27,11 @@ from services.science.detector import ClippedCore
 
 
 def _brute_first_core(x: float, y: float, cores) -> int | None:
-    """The search as it was: every core in order, the first whose disk grown by one pixel holds the point."""
+    """The search as it was: every core in order, the first whose disk grown by one pixel holds the point; the disk's
+    radius is the core's farthest pixel where that is farther (a plateau core, sci-detect)."""
     return next(
-        (i for i, c in enumerate(cores) if math.hypot(x - c.x_px, y - c.y_px) <= math.sqrt(c.area_px / math.pi) + 1.0),
+        (i for i, c in enumerate(cores)
+         if math.hypot(x - c.x_px, y - c.y_px) <= max(math.sqrt(c.area_px / math.pi), c.reach_px) + 1.0),
         None,
     )
 
@@ -40,6 +42,7 @@ core_st = st.builds(
     y_px=st.floats(0.0, 60.0, allow_nan=False),
     area_px=st.integers(1, 400),
     spread_px=st.just(1.0),
+    reach_px=st.one_of(st.just(0.0), st.floats(0.0, 30.0, allow_nan=False)),
 )
 
 
@@ -56,6 +59,8 @@ core_st = st.builds(
 # Inside the box, outside the disk (the corner); and two cores that both hold the point, the first wins
 @example(cores=[ClippedCore(10.0, 10.0, 50, 1.0)], x=14.5, y=14.5)
 @example(cores=[ClippedCore(10.0, 10.0, 50, 1.0), ClippedCore(11.0, 10.0, 50, 1.0)], x=10.5, y=10.0)
+@example(cores=[ClippedCore(0.0, 0.0, 1, 1.0, 1.0)], x=0.0, y=2.0)
+@example(cores=[ClippedCore(0.0, 0.0, 1, 1.0, 1.0)], x=0.0, y=math.nextafter(2.0, 9.0))
 def test_pbt_the_core_search_finds_the_brute_force_first_core(cores: list, x: float, y: float) -> None:
     boxes = detector._core_boxes(cores)
     assert detector._first_core(x, y, cores, boxes) == _brute_first_core(x, y, cores)

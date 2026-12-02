@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from hypothesis import given, settings, strategies as st
 from scipy import ndimage
 
 from services.science import detector
@@ -653,3 +654,51 @@ def test_a_cores_snr_is_the_statistics_peak_over_its_disk_and_a_core_with_none_a
     assert detector._core_detection(core, snr_map, residual, None, 0.0).snr == 9.0
     snr_map[20, 22] = 0.0
     assert detector._core_detection(core, snr_map, residual, None, 0.0) is None
+
+
+def _near_top_plateau_frame(x: float, y: float, half_x: float, half_y: float, seed: int = 91) -> np.ndarray:
+    """An 8-bit night frame (sky 20, noise 3) with a long trailed star whose flat top sits just under the top code, as
+    a JPEG phone writes a blown star (values 247 to 254, none at 255), and one ordinary clipped star far away so that
+    the frame's largest value is the full scale 255."""
+    frame = 20.0 + np.random.default_rng(seed).normal(0.0, 3.0, (240, 320))
+    yy, xx = np.mgrid[0:240, 0:320]
+    r = np.sqrt(((xx - x) / half_x) ** 2 + ((yy - y) / half_y) ** 2)
+    top = 247.0 + 7.0 * np.random.default_rng(seed + 1).random(frame.shape)
+    frame = np.where(r <= 1.0, top, frame + 230.0 * np.exp(-np.maximum(r - 1.0, 0.0) * half_y / 1.3))
+    _gaussian(frame, 40.3, 30.2, 4000.0, 1.6, radius=15)
+    return np.clip(np.rint(frame), 0, 255)
+
+
+def test_a_long_flat_top_just_under_the_top_code_is_one_saturated_source_at_its_centre() -> None:
+    # Measured on rp-a-06 (V 2.98 and 3.28): a 21 x 10 px plateau at 0.94 to 1.0 whose pixels are not at the top
+    # code gave two ordinary detections 7.5 px either side of the star, none at its centre
+    x, y = 180.0, 120.0
+    frame = _near_top_plateau_frame(x, y, 11.0, 4.5)
+    dets = [d for d in detect_point_sources(frame) if math.hypot(d.x_px - x, d.y_px - y) < 24.0]
+    assert len(dets) == 1, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in dets]
+    assert dets[0].saturated
+    assert math.hypot(dets[0].x_px - x, dets[0].y_px - y) < 1.0
+
+
+def test_a_small_bright_star_just_under_the_top_code_is_not_made_a_plateau_source() -> None:
+    # A point source's pixels above the plateau level number a handful, so its ordinary peak is kept
+    frame = _near_top_plateau_frame(180.0, 120.0, 11.0, 4.5)
+    frame[100:140, 230:270] = 20.0 + np.random.default_rng(5).normal(0.0, 3.0, (40, 40))
+    _gaussian(frame, 250.3, 120.2, 300.0, 1.4, radius=12)
+    frame = np.clip(np.rint(frame), 0, 254)
+    frame[30, 40] = 255
+    frame[30, 41] = 255
+    dets = [d for d in detect_point_sources(frame) if math.hypot(d.x_px - 250.3, d.y_px - 120.2) < 6.0]
+    assert len(dets) == 1 and not dets[0].saturated
+
+
+@settings(max_examples=12, deadline=None)
+@given(
+    x=st.floats(90.0, 260.0), y=st.floats(70.0, 190.0), half_x=st.floats(7.0, 14.0), half_y=st.floats(3.5, 6.0),
+    seed=st.integers(0, 50),
+)
+def test_pbt_a_near_top_plateau_is_one_saturated_source_inside_its_own_extent(x, y, half_x, half_y, seed) -> None:
+    frame = _near_top_plateau_frame(x, y, half_x, half_y, seed)
+    dets = [d for d in detect_point_sources(frame) if math.hypot(d.x_px - x, d.y_px - y) < half_x + 10.0]
+    assert len(dets) == 1, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in dets]
+    assert dets[0].saturated and math.hypot(dets[0].x_px - x, dets[0].y_px - y) < 1.5

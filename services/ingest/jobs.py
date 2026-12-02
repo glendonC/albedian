@@ -1838,8 +1838,11 @@ SOLVE_PRODUCER_FILES = (
 # IC 4703 (`deep_sky_catalog.second_rows_of_one_name`, deep-sky-one-name-one);
 # 43, a camera time with no time zone and a place that did not settle one is said as such (`predicted_sky.NO_ZONE`), not
 # as no capture time (zone-with-place-one); 44, the Moon's no-match line ends with its reason, too low to line it up
-# with (`pose_estimate.MOON_NOT_UP`, answers-true-two)
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 44, SOLVE_PRODUCER_FILES)
+# with (`pose_estimate.MOON_NOT_UP`, answers-true-two); 45, a blown star whose flat top a JPEG writes just under the
+# top code (a connected plateau of at least 60 pixels at 0.95 of it, with no top-code core of that size in it) is one
+# saturated source at the plateau's centre, as a top-code core is, in place of the peaks either side of it
+# (`detector.PLATEAU_LEVEL`, sci-detect)
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 45, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at
