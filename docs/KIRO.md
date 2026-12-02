@@ -5,8 +5,9 @@ requests; a ledger of that day credits the first drafts of the steering, five of
 another agent writing in Kiro's format, and a Kiro session with tightening them. The twelve specs in `.kiro/`, eight
 of them from the first version, hold the build's tasks; its steering and hooks are the project's rules; Kiro's custom
 auditor agent set the checks the later audits followed; and from 10 November 07:40 to 11 November 07:58 Kiro led the
-whole build. Kiro's own logs show it at work on five days: 31 October, 1 November (11 messages), 2 November, and 10
-and 11 November. This page says what Kiro did, from which record, and what other tools did, so neither is presented
+whole build. Kiro's own logs show it at work on six days: 31 October, 1 November (11 messages), 2 November, 10 and 11
+November, and 1 December. The owner says Kiro was used every day of the build; the logs kept on this machine show
+requests on those six days only, so this page counts those and records the rest as the owner's statement (below). This page says what Kiro did, from which record, and what other tools did, so neither is presented
 as the other.
 
 Records this page cites: git (every commit named here is on `main`); `.kiro/`, tracked whole (`.gitignore` names no
@@ -31,6 +32,26 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
   448 of 88,320 phrases. The table under "The custom agent" lists them.
 - What is not claimed: Kiro did not write most of the code. The Claude Code lanes did, from 4 November and again after
   11 November; "The rest of the build" says so.
+## Kiro's logs, day by day
+Counted by event from the agent logs on the build machine (`~/Library/Application Support/Kiro/logs/` and
+`~/.kiro/logs/`), never read for a chat's words. A model request is a `model.invoke.start` event; a message is an
+`fs.appendMessages` event; a command is a `[Terminal] Executing command` event.
+| Day | Model requests | Messages | Terminal commands | Other record |
+|---|---|---|---|---|
+| 31 Oct | 107 | 601 | 58 | 52 hook considerations |
+| 1 Nov | 2 | 11 | 1 | |
+| 2 Nov | 7 | 37 | 7 | |
+| 3 to 5 Nov | 0 | 0 | 0 | the window stayed open (model list refreshes only) |
+| 10 Nov | 2,435 | | 1,667 | Kiro led from 07:40 |
+| 11 Nov | 1,734 | | 1,224 | Kiro led to 07:58 |
+| 18 and 19 Nov | 0 | 0 | 0 | the window opened and ran idle (hooks and agent profiles loaded) |
+| 1 Dec | 26 | 162 | 27 | the session that restamped this page, counted to the time of writing |
+Days with no row have no Kiro log on this machine. The 10 and 11 November message counts are kept in a different log
+file (`appendSubExecutionMessages`, 5,388 and 4,094 events) and are not set beside the others.
+The owner's statement: Kiro was used on the build every day. This page does not turn that into counts, because no
+log kept here records a request on 3 to 9 November (other than the idle window), 12 to 17 November or 20 to 30
+November. Work on those days may have run on another Kiro window, account or machine whose logs are not here; if
+those logs are found, they belong in this table.
 ## Kiro and the first version (31 October to 2 November)
 - Kiro's agent log of the window opened at 12:13 on 31 October shows it working in this repository that afternoon:
   601 messages, 107 model requests, 58 terminal commands, the steering loaded as many times as it made requests, and
