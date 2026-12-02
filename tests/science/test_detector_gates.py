@@ -702,3 +702,73 @@ def test_pbt_a_near_top_plateau_is_one_saturated_source_inside_its_own_extent(x,
     dets = [d for d in detect_point_sources(frame) if math.hypot(d.x_px - x, d.y_px - y) < half_x + 10.0]
     assert len(dets) == 1, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in dets]
     assert dets[0].saturated and math.hypot(dets[0].x_px - x, dets[0].y_px - y) < 1.5
+
+
+def _flat_top_frame(rows: int, cols: int, level: float, core: tuple[int, int, int, int] | None = None, notch: bool = False) -> np.ndarray:
+    """An 8-bit night frame (sky 20, noise 3) with one ordinary clipped star far away (so the largest value is the full
+    scale 255) and a block of `rows` x `cols` pixels all at `level`, its top left pixel at row 100, column 180, in a ring
+    of 200 three pixels wide. `core` is (row, column, rows, columns) of pixels set to 255 inside it; `notch` takes the
+    block's top left pixel out, so it holds one pixel fewer."""
+    frame = 20.0 + np.random.default_rng(3).normal(0.0, 3.0, (240, 320))
+    _gaussian(frame, 40.3, 30.2, 4000.0, 1.6, radius=15)
+    frame[97 : 100 + rows + 3, 177 : 180 + cols + 3] = 200.0
+    frame[100 : 100 + rows, 180 : 180 + cols] = level
+    if notch:
+        frame[100, 180] = 200.0
+    if core is not None:
+        r0, c0, h, w = core
+        frame[r0 : r0 + h, c0 : c0 + w] = 255.0
+    return np.clip(np.rint(frame), 0, 255)
+
+
+def _sources_near(frame: np.ndarray, x: float, y: float) -> list:
+    return [d for d in detect_point_sources(frame) if math.hypot(d.x_px - x, d.y_px - y) < 20.0]
+
+
+# 60 pixels is the least a plateau holds, 0.95 of the top code the least a pixel of it reads. The top code is 255, so
+# the level is 242.25: 243 is over it, 241 under. The numbers are written out here, not read from the detector, so
+# changing either in the detector changes what these frames show
+@pytest.mark.parametrize(
+    ("rows", "cols", "notch", "is_source"),
+    [(6, 10, False, True), (6, 10, True, False), (5, 11, False, False), (12, 10, False, True), (3, 10, False, False)],
+)
+def test_a_flat_top_is_one_saturated_source_from_sixty_pixels_and_not_from_fewer(rows, cols, notch, is_source) -> None:
+    frame = _flat_top_frame(rows, cols, 250.0, notch=notch)
+    found = _sources_near(frame, 185.0, 100.0 + rows / 2.0)
+    if is_source:
+        assert len(found) == 1 and found[0].saturated, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in found]
+        assert math.hypot(found[0].x_px - (179.5 + cols / 2.0), found[0].y_px - (99.5 + rows / 2.0)) < 0.6
+    else:
+        assert not any(d.saturated for d in found), [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in found]
+
+
+@pytest.mark.parametrize(
+    ("level", "is_source"), [(250.0, True), (243.0, True), (241.0, False), (235.0, False), (229.0, False), (220.0, False)]
+)
+def test_a_flat_top_is_a_saturated_source_from_ninety_five_percent_of_the_top_code_and_not_below(level, is_source) -> None:
+    found = _sources_near(_flat_top_frame(6, 10, level), 185.0, 103.0)
+    assert any(d.saturated for d in found) == is_source, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in found]
+
+
+def test_a_star_sized_core_inside_a_flat_top_is_not_a_second_source() -> None:
+    # A 2 x 2 core at the top code in the left end of a 60 pixel flat top: the flat top is the star and stands in for
+    # the core, so the one source sits at the flat top's centre, not at the core nor as a pair with it
+    frame = _flat_top_frame(6, 10, 250.0, core=(102, 181, 2, 2))
+    found = _sources_near(frame, 185.0, 103.0)
+    assert len(found) == 1 and found[0].saturated, [(round(d.x_px, 1), round(d.y_px, 1), d.saturated) for d in found]
+    assert math.hypot(found[0].x_px - 184.5, found[0].y_px - 102.5) < 0.6
+
+
+@pytest.mark.parametrize(("drop_a_pixel", "core_stays"), [(False, True), (True, False)])
+def test_a_core_of_sixty_pixels_in_a_flat_top_stays_the_source_and_one_of_fifty_nine_gives_way(drop_a_pixel, core_stays) -> None:
+    # The flat top is a 6 x 10 core at the top code and 6 rows more at 250. A core of 60 pixels is a star of its own at
+    # its own centre (the frame reads as it did); one of 59 gives way to the flat top's centre
+    frame = _flat_top_frame(12, 10, 250.0, core=(100, 180, 6, 10))
+    if drop_a_pixel:
+        frame[100, 180] = 250.0
+    found = _sources_near(frame, 185.0, 103.0)
+    assert len(found) == 1 and found[0].saturated
+    if core_stays:
+        assert math.hypot(found[0].x_px - 184.5, found[0].y_px - 102.5) < 0.6
+    else:
+        assert math.hypot(found[0].x_px - 184.5, found[0].y_px - 105.5) < 0.6

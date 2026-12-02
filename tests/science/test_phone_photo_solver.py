@@ -1303,12 +1303,12 @@ def test_stellar_pool_orders_flat_topped_stars_of_one_flux_by_the_light_round_th
 def test_stellar_pool_keeps_flux_first_so_the_light_round_a_flat_top_only_breaks_ties() -> None:
     """The wide window never lifts a star past one that scores more than the tolerance above it, and never touches a
     star whose patch is not flat."""
-    from services.science.phone_photo_solver import FLAT_TIE_TOLERANCE, _rank_stellar_candidates
+    from services.science.phone_photo_solver import _rank_stellar_candidates
     luma = np.full((120, 200), 0.2)
     _flat_topped_star(luma, 40, 60, plateau=2, halo=1)
     _flat_topped_star(luma, 140, 60, plateau=2, halo=5)  # the star with more light round it
     bg = np.full_like(luma, 0.2)
-    well_above = PATCH_FLUX * (1.0 + FLAT_TIE_TOLERANCE) * 1.05
+    well_above = PATCH_FLUX * 1.5 * 1.05  # 1.5: the most a tie break raises a score, written out
     plain = _detection(40.0, well_above, 0.2)  # not flat: scored on flux alone
     ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(140.0, PATCH_FLUX, FLAT), plain], max_pool=10)
     assert [d.x_px for d in ranked] == [40.0, 140.0]
@@ -1329,14 +1329,47 @@ def test_stellar_pool_never_ranks_a_flat_topped_star_below_one_of_equal_flux_wit
     for order in ([40.0, 140.0], [140.0, 40.0]):
         ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(x, flux, FLAT) for x in order], max_pool=10)
         assert [d.x_px for d in ranked] == [140.0, 40.0]
-@given(ratio=st.floats(1.01, 20.0), halo=st.integers(min_value=1, max_value=5))
-@settings(max_examples=25, deadline=None)
-def test_stellar_pool_never_lifts_a_flat_topped_star_past_one_scoring_beyond_the_tolerance(ratio: float, halo: int) -> None:
-    from services.science.phone_photo_solver import FLAT_TIE_TOLERANCE, _rank_stellar_candidates
+@given(ratio=st.floats(0.001, 20.0), halo=st.integers(min_value=1, max_value=5), flux=st.floats(1.0, PATCH_FLUX))
+@example(ratio=0.001, halo=5, flux=1.0)
+@settings(max_examples=40, deadline=None)
+def test_stellar_pool_never_lifts_a_flat_topped_star_past_one_scoring_beyond_the_tolerance(ratio: float, halo: int, flux: float) -> None:
+    from services.science.phone_photo_solver import _rank_stellar_candidates
     luma = np.full((120, 200), 0.2)
     _flat_topped_star(luma, 140, 60, plateau=2, halo=halo)
     bg = np.full_like(luma, 0.2)
-    flat = _detection(140.0, PATCH_FLUX, FLAT)
-    other = _detection(40.0, PATCH_FLUX * (1.0 + FLAT_TIE_TOLERANCE) * (1.0 + ratio), 0.3)
+    flat = _detection(140.0, flux, FLAT)
+    other = _detection(40.0, flux * 1.5 * (1.0 + ratio), 0.3)  # 1.5: the most a tie break raises a score, written out
     ranked, _ = _rank_stellar_candidates(luma, luma, bg, [flat, other], max_pool=10)
     assert [d.x_px for d in ranked] == [40.0, 140.0]
+
+
+def _pool_order(stars: list[tuple[float, float, float]], halos: dict[float, int]) -> list[float]:
+    """The x of each star `(x, flux, peak share)` in the order the pool ranks them; the star at x has a flat top 5 pixels
+    across and a halo falling to the sky over `halos[x]` pixels."""
+    from services.science.phone_photo_solver import _rank_stellar_candidates
+
+    luma = np.full((120, 200), 0.2)
+    for x, halo in halos.items():
+        _flat_topped_star(luma, int(x), 60, plateau=2, halo=halo)
+    bg = np.full_like(luma, 0.2)
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(x, flux, share) for x, flux, share in stars], max_pool=10)
+    return [d.x_px for d in ranked]
+
+
+# A patch counts as flat when its peak is at most 0.045 of its sum, written out here: 0.04 is a flat 5 x 5 patch
+@pytest.mark.parametrize(
+    ("share", "lifted"), [(0.04, True), (0.045, True), (0.0451, False), (0.06, False), (0.07, False), (0.099, False), (0.2, False)]
+)
+def test_stellar_pool_breaks_a_tie_only_for_a_patch_whose_peak_is_at_most_045_thousandths_of_its_sum(share, lifted) -> None:
+    # Two stars of one flux, the second with the wide halo: it is first only where its patch counts as flat
+    order = _pool_order([(40.0, PATCH_FLUX, share), (140.0, PATCH_FLUX, share)], {40: 1, 140: 5})
+    assert order == ([140.0, 40.0] if lifted else [40.0, 140.0])
+
+
+def test_stellar_pool_lifts_a_flat_star_with_a_wide_halo_past_a_flat_one_of_a_third_more_flux_and_no_further() -> None:
+    # The most light round a flat top lifts a score by one half: past 1.3 times a plain star's flux, not past 1.5 times
+    # (flux 4, so almost all of the window's light lies outside the patch)
+    flux = 4.0
+    halos = {140: 5}
+    assert _pool_order([(140.0, flux, FLAT), (40.0, flux * 1.3, 0.2)], halos) == [140.0, 40.0]
+    assert _pool_order([(140.0, flux, FLAT), (40.0, flux * 1.5 * 1.001, 0.2)], halos) == [40.0, 140.0]
