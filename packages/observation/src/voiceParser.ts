@@ -376,15 +376,6 @@ const HELD_PLACE_PATTERN = new RegExp(
 export const HEIGHT_PHRASES: ReadonlyArray<string> = ['how high', 'altitude', 'azimuth'];
 const HEIGHT_PATTERN = new RegExp(`\\b(?:${HEIGHT_PHRASES.map(escapeRegExp).join('|')})\\b`);
 
-/**
- * Of HELD_PLACE_PHRASES, the words that ask a thing's right ascension or declination. Of a finding that holds its height
- * and azimuth the route says those two and never the right ascension or declination asked (it says them only as unnamed
- * lines), so such a finding keeps main's refusal of these words (AUDIT-C's verdict answers-true-three-words, LEAD
- * ANSWER 19:07 on 1 Dec); of one that holds no height the route says them, as asked.
- */
-export const EQUATORIAL_PHRASES: ReadonlyArray<string> = ['right ascension', 'declination'];
-const EQUATORIAL_PATTERN = new RegExp(`\\b(?:${EQUATORIAL_PHRASES.map(escapeRegExp).join('|')})\\b`);
-
 /** Whether the finding holds its height above the horizon and its azimuth. */
 function holdsItsHeight(id: string, session: ObservationSession): boolean {
   const at = session.observationSolution?.findings.find((finding) => finding.id === id)?.skyPosition;
@@ -1144,8 +1135,11 @@ function parseWithRules(
   // answers-true-three (LEAD ANSWER 17:41 on 1 Dec, FIELD's walk of main 387f7434f, scope ruled 18:12): so is how high
   // one thing this sky holds was, or its coordinates (HELD_PLACE_PHRASES), which were refused as "I did not understand
   // "high"" where the route answers them with its own sentence; its height or azimuth only where its finding holds
-  // them (HEIGHT_PHRASES), its right ascension or declination only where it does not (EQUATORIAL_PHRASES), so the
-  // route's sentence says what was asked. Where it is and how far keep the describe card a rule reads first
+  // them (HEIGHT_PHRASES), so the route's sentence says what was asked. Its right ascension or declination too, wherever
+  // it is held (answers-coordinates-named-one, LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796): where the
+  // route's sentence says the height and azimuth, its card names the right ascension and declination lines under them
+  // (apps/web/src/reveal/answerWords.ts), and of a thing with no place it says the data holds no value. Where it is and
+  // how far keep the describe card a rule reads first
   const placeAsked =
     skyWasWorkedOut(context, session) &&
     ((named.present.length === 0 &&
@@ -1158,8 +1152,7 @@ function parseWithRules(
         named.present.length === 1 &&
         HELD_PLACE_PATTERN.test(norm) &&
         readWording(named.without, HELD_PLACE_PATTERN).unknown === '' &&
-        (!HEIGHT_PATTERN.test(norm) || named.present[0]!.ids.every((id) => holdsItsHeight(id, session))) &&
-        (!EQUATORIAL_PATTERN.test(norm) || !named.present[0]!.ids.some((id) => holdsItsHeight(id, session)))));
+        (!HEIGHT_PATTERN.test(norm) || named.present[0]!.ids.every((id) => holdsItsHeight(id, session)))));
   // The first refusal of a sentence a rule acted on but did not account for (answers-3b v4)
   let notARequest: VoiceParseResult | undefined;
   for (const rule of VOICE_GRAMMAR.rules) {

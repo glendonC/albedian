@@ -416,6 +416,39 @@ describe('RevealPhoto: an answer takes the card\'s place (ask, approved 2026-11-
     expect(parts).toEqual(['tag:catalog_matched', '265 parsecs · Hipparcos 2007 parallax', 'tag:observed', "87.2 times · this photo's pixels"]);
   });
 
+  // answers-coordinates-named-one (LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796): asked a held star's
+  // declination, the card says its height and azimuth and under them names the right ascension and declination, each
+  // line under the tag it carries
+  it('names the right ascension and declination lines of a held star\'s place, each under its own tag', () => {
+    const session = calibrated();
+    const { index, rigel } = rigelOf(session);
+    const line = (quantity: string, amount: number, field: string) => ({
+      subject: { kind: 'finding', findingId: rigel.id, evidenceClass: 'catalog_matched' },
+      quantity,
+      value: { kind: 'number', amount, unit: 'deg' },
+      evidenceClass: 'catalog_matched',
+      source: { kind: 'solution_field', path: ['findings', index, 'skyPosition', field] },
+    });
+    const reply = {
+      heard: 'What is the declination of Rigel?',
+      answer: {
+        status: 'answered',
+        question: 'sky_position',
+        observationSolutionId: 'sol-synthetic-1',
+        sentence: 'Rigel was 50.2 degrees up, at azimuth 198.4 degrees.',
+        statements: [line('altitude', 50.2, 'altDeg'), line('azimuth', 198.4, 'azDeg'), line('right_ascension', 78.634, 'raDeg'), line('declination', -8.2016, 'decDeg')],
+      },
+    } as unknown as VoiceQuestionReply;
+    show(session, { answer: shown(reply) });
+    const parts = [...q('.reveal-answer__st')!.children].map((el) => (el.classList.contains('look-tag') ? `tag:${el.getAttribute('data-evidence-class')}` : el.textContent));
+    expect(parts).toEqual([
+      'tag:catalog_matched', "50.2 degrees · this photo's solve",
+      'tag:catalog_matched', "198 degrees · this photo's solve",
+      'tag:catalog_matched', "Right ascension 78.6 degrees · this photo's solve",
+      'tag:catalog_matched', "Declination -8.2 degrees · this photo's solve",
+    ]);
+  });
+
   it('lights up the star the answer is about as a picked star, with the line to the answer, and shows no card', () => {
     const session = calibrated();
     const { rigel } = rigelOf(session);

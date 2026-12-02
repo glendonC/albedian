@@ -423,12 +423,37 @@ def test_the_app_parsers_height_phrases_are_the_routes_altitude_and_azimuth() ->
     assert set(height) <= set(dict(answers.QUESTION_PHRASES)["sky_position"])
 
 
-def test_the_app_parsers_equatorial_phrases_are_the_routes_right_ascension_and_declination() -> None:
-    # The words the app sends to the route about a held thing only where its finding holds no height (answers-true-three
-    # v2, AUDIT-C's verdict answers-true-three-words: packages/observation/src/voiceParser.ts EQUATORIAL_PHRASES): the
-    # route's coordinate phrases that name right ascension or declination
-    source = (ROOT / "packages" / "observation" / "src" / "voiceParser.ts").read_text(encoding="utf-8")
-    start = source.index("export const EQUATORIAL_PHRASES")
-    listed = re.findall(r"'([^']+)'|\"([^\"]+)\"", source[source.index("[", start) : source.index("];", start)])
-    assert tuple(single or double for single, double in listed) == ("right ascension", "declination")
-    assert {"right ascension", "declination"} <= set(answers.COORDINATE_PHRASES)
+# answers-coordinates-named-one (LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796): the app now sends the right
+# ascension or declination of any one thing the sky holds to the route, whose card names those two lines. The route's
+# answer on main, pinned: a held star with its height is answered with its sentence and the figure asked among its
+# statements, from the star's own stored place; a thing that holds no place says this photo's data holds no value
+STAR_COORDINATE_QUESTIONS = (
+    ("declination", "What is the declination of Rigel?", "declination", "decDeg"),
+    ("right ascension", "what is rigel's right ascension", "right_ascension", "raDeg"),
+    ("typed in capitals", "WHAT IS THE DECLINATION OF RIGEL?", "declination", "decDeg"),
+)
+
+
+@pytest.mark.parametrize(("kind", "question", "quantity", "field"), STAR_COORDINATE_QUESTIONS, ids=[row[0] for row in STAR_COORDINATE_QUESTIONS])
+def test_a_held_stars_right_ascension_or_declination_is_in_its_card(kind: str, question: str, quantity: str, field: str) -> None:
+    solution = SOLUTIONS["plate_calibrated"]
+    answer = answers.answer_question(question, solution, None)
+    contract.VOICE_ANSWER.validate_python(answer)
+    assert answer["status"] == "answered", answer
+    assert [s["quantity"] for s in answer["statements"]] == ["altitude", "azimuth", "right_ascension", "declination"]
+    rigel = next(f for f in solution["findings"] if f["id"] == "finding-star-rigel")
+    said = statement(answer, quantity)
+    assert said["value"]["amount"] == rigel["skyPosition"][field]
+    assert said["evidenceClass"] == "catalog_matched"
+    assert said["subject"]["findingId"] == "finding-star-rigel"
+    assert answer["sentence"] == "Rigel was 50.2 degrees up, at azimuth 198.4 degrees."
+
+
+@pytest.mark.parametrize("question", ["what is the declination of rigel", "what is the right ascension of rigel"])
+def test_a_held_thing_with_no_place_keeps_a_plain_refusal(question: str) -> None:
+    solution = SOLUTIONS["plate_calibrated"]
+    placeless = {**solution, "findings": [{**f, "skyPosition": None} if f["id"] == "finding-star-rigel" else f
+                                          for f in solution["findings"]]}
+    answer = answers.answer_question(question, placeless, None)
+    assert (answer["status"], answer["reason"], answer["sentence"]) == (
+        "unanswerable", "not_in_the_data", "This photo's data holds no value for that."), answer

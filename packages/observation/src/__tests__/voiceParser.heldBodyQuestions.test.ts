@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ObservationSolutionSchema, type CelestialFinding, type ObservationSession } from '@albedian/contracts';
 import { describe, expect, it } from 'vitest';
-import { BODY_PLACE_PHRASES, EQUATORIAL_PHRASES, HEIGHT_PHRASES, HELD_PLACE_PHRASES, buildActionContext, parseUtteranceToAction } from '../index';
+import { BODY_PLACE_PHRASES, HEIGHT_PHRASES, HELD_PLACE_PHRASES, buildActionContext, parseUtteranceToAction } from '../index';
 import { createSyntheticCalibratedSession } from '../testing/syntheticSessions';
 
 /**
@@ -137,25 +137,34 @@ describe('@albedian/observation voice parser: how high a thing the sky holds was
     }
   );
 
-  // AUDIT-C's verdict answers-true-three-words (LEAD ANSWER 19:07 on 1 Dec): of a finding that holds its height the
-  // route says the height and azimuth, never the right ascension or declination asked, so main's refusal of those
-  // words stands there, one test per kind; of one that holds no height the route says them, as asked
+  // answers-coordinates-named-one (LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796): "What is the
+  // declination of Acrux?" about a star the sky holds with its height said "I did not understand "declination"" (the
+  // ruling of 19:07 on 1 Dec, since the route's sentence says the height and azimuth). The route's card now names its
+  // right ascension and declination lines, so the right ascension or declination of any one held thing is the route's
+  // question, one test per kind: of a star, the Moon and a planet with their height, on the backend's own predicted sky,
+  // and of a finding that holds no height, whose sentence says them
   it.each([
     'what is the declination of rigel',
     "what is rigel's right ascension",
     'Right Ascension of Rigel?',
+    'WHAT IS THE DECLINATION OF RIGEL?',
     "what are rigel's right ascension and declination",
     'declination of the moon',
+    "what is the moon's right ascension",
     'what is the right ascension of jupiter',
-  ])('%s about a thing that holds its height keeps its refusal', (text) => {
+    'declination of the sun',
+  ])('%s about a thing that holds its height goes to the answer route', (text) => {
     const result = parse(text, sky);
-    expect(result.action, text).toBeUndefined();
-    expect(result.refusal?.kind, text).toBe('not_understood');
+    expect(result.refusal, text).toBeUndefined();
+    expect(result.action, text).toMatchObject({ type: 'question.ask' });
   });
 
-  it.each(["what is the moon's right ascension", 'declination of saturn'])('%s keeps its refusal on the backend\'s own predicted sky', (text) => {
-    expect(parse(text, horizon).refusal?.kind, text).toBe('not_understood');
-  });
+  it.each(["what is the moon's right ascension", 'declination of saturn', 'what is the declination of uranus'])(
+    '%s goes to the route on the backend\'s own predicted sky',
+    (text) => {
+      expect(parse(text, horizon).action?.type, text).toBe('question.ask');
+    }
+  );
 
   it.each(["what are rigel's coordinates", 'what is the right ascension of rigel', 'declination of the moon'])(
     '%s about a thing that holds no height goes to the route, which says them',
@@ -164,6 +173,19 @@ describe('@albedian/observation voice parser: how high a thing the sky holds was
     }
   );
 
+  // A thing the sky holds with no place at all goes to the route too, whose sentence on main is "This photo's data holds
+  // no value for that."; a body below the horizon, or one a file with no place cannot predict, keeps its refusal in the
+  // words it has on main, and none calls declination a word the app does not know
+  it('keeps a plain refusal of the right ascension or declination of a body the sky does not hold', () => {
+    const placeless = { ...base, observationSolution: { ...solution, findings: [...solution.findings, { ...placed('Moon'), skyPosition: undefined }] } } as ObservationSession;
+    expect(parse('what is the declination of the moon', placeless).action?.type).toBe('question.ask');
+    for (const [text, session] of [['what is the declination of jupiter', horizon], ["what is mars's right ascension", sky]] as const) {
+      const result = parse(text, session);
+      expect(result.action, text).toBeUndefined();
+      expect(result.refusal?.kind, text).toBe('not_in_this_sky');
+    }
+  });
+
   it('asks both the height and the azimuth of the finding, and of each finding the name stands for', () => {
     const rigel = solution.findings.find((f) => f.id === 'finding_rigel')!;
     const half = (at: Partial<NonNullable<CelestialFinding['skyPosition']>>) =>
@@ -171,20 +193,20 @@ describe('@albedian/observation voice parser: how high a thing the sky holds was
     for (const [session, text] of [[half({ altDeg: 50.2 }), 'How high is Rigel?'], [half({ azDeg: 198.4 }), "what is rigel's azimuth"]] as const) {
       expect(parse(text, session).refusal?.kind, text).toBe('not_understood');
     }
-    // Two findings under one name, one of them with no height: neither is the route's to answer
+    // Two findings under one name, one of them with no height: its height is neither's to answer
     const first = solution.findings[0]!;
     const named = (id: string, at: object) => ({ ...first, id, title: 'Moon', skyPosition: { ...first.skyPosition!, ...at } }) as CelestialFinding;
     for (const pair of [[named('finding-moon-a', { altDeg: 30, azDeg: 100 }), named('finding-moon-b', {})], [named('finding-moon-b', {}), named('finding-moon-a', { altDeg: 30, azDeg: 100 })]]) {
       const session = { ...base, observationSolution: { ...solution, findings: [...solution.findings, ...pair] } } as ObservationSession;
       expect(parse('how high is the moon', session).refusal?.kind).toBe('not_understood');
-      expect(parse('declination of the moon', session).refusal?.kind).toBe('not_understood');
+      // Its declination is the route's to answer of either one, as its coordinates are
+      expect(parse('declination of the moon', session).action?.type).toBe('question.ask');
     }
   });
 
   it('reads the coordinate words for a held thing only', () => {
     expect(HELD_PLACE_PHRASES).toEqual([...BODY_PLACE_PHRASES, 'azimuth', 'coordinates', 'right ascension', 'declination']);
     expect(HEIGHT_PHRASES).toEqual(['how high', 'altitude', 'azimuth']);
-    expect(EQUATORIAL_PHRASES).toEqual(['right ascension', 'declination']);
     const result = parse("what is vega's azimuth", sky);
     expect(result.action).toBeUndefined();
     expect(result.refusal?.kind).toBe('not_in_this_sky');

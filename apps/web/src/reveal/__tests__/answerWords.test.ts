@@ -80,6 +80,47 @@ describe('statementLine: the small line under an answer, in the approved form "v
     expect(at({ source: { kind: 'solution_field', path: ['findings', index, 'catalogRef', 'parallaxMas', 'median'] } } as Partial<AnswerStatement>)).toBeNull();
     expect(at({ value: { kind: 'text', text: 'Vega' } } as unknown as Partial<AnswerStatement>)).toBeNull();
   });
+
+  // answers-coordinates-named-one (LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796): the How high answer of
+  // a held star showed its right ascension and declination as two unnamed lines ("187 degrees", "-63.1 degrees"); each
+  // now says its name first, as C7 writes "magnitude {v}", and no other line takes a name
+  it('names a right ascension line and a declination line before the value, and no other line', () => {
+    const { session, index } = photo();
+    const sol = session.observationSolution;
+    const at = (quantity: string, amount: number, path: ReadonlyArray<string | number>) =>
+      statementLine({ ...distanceStatement(index), quantity, value: { kind: 'number', amount, unit: 'deg' }, source: { kind: 'solution_field', path } } as unknown as AnswerStatement, sol);
+    const sky = (field: string) => ['findings', index, 'skyPosition', field];
+    expect(at('right_ascension', 186.6496, sky('raDeg'))).toBe("Right ascension 187 degrees · this photo's solve");
+    expect(at('declination', -63.0991, sky('decDeg'))).toBe("Declination -63.1 degrees · this photo's solve");
+    expect(at('declination', 1.0004, sky('decDeg'))).toBe("Declination 1 degree · this photo's solve");
+    expect(at('right_ascension', 78.634, ['findings', index, 'catalogRef', 'raDeg'])).toBe('Right ascension 78.6 degrees · Hipparcos 2007');
+    expect(at('declination', -8.2016, ['findings', index, 'catalogRef', 'decDeg'])).toBe('Declination -8.2 degrees · Hipparcos 2007');
+    // Its height and azimuth are said in the sentence and keep their lines as they were
+    expect(at('altitude', 33.24, sky('altDeg'))).toBe("33.2 degrees · this photo's solve");
+    expect(at('azimuth', 158.7, sky('azDeg'))).toBe("159 degrees · this photo's solve");
+    // A name for a line only where the line is written: a path to another star's row writes none
+    expect(at('declination', -63.0991, ['findings', index + 100000, 'skyPosition', 'decDeg'])).toBeNull();
+  });
+
+  it('names a body\'s right ascension and declination from the ephemeris the same way', () => {
+    const { session } = photo();
+    const solution = session.observationSolution!;
+    const first = solution.findings[0]!;
+    const moon = { ...first, id: 'finding-predicted-moon', title: 'Moon', evidenceClass: 'predicted' as const, catalogRef: undefined, skyPosition: { raDeg: 212.16, decDeg: -11.94, uncertaintyArcsec: 38, altDeg: 4.73, azDeg: 125.11 } };
+    const sol = { ...solution, findings: [...solution.findings, moon] } as ObservationSolution;
+    const moonIndex = sol.findings.length - 1;
+    const line = (quantity: string, amount: number, field: string) =>
+      statementLine({
+        subject: { kind: 'finding', findingId: 'finding-predicted-moon', evidenceClass: 'predicted' },
+        quantity,
+        value: { kind: 'number', amount, unit: 'deg' },
+        evidenceClass: 'predicted',
+        source: { kind: 'solution_field', path: ['findings', moonIndex, 'skyPosition', field] },
+      } as unknown as AnswerStatement, sol);
+    expect(line('right_ascension', 212.16, 'raDeg')).toBe('Right ascension 212 degrees · ERFA ephemeris');
+    expect(line('declination', -11.94, 'decDeg')).toBe('Declination -11.9 degrees · ERFA ephemeris');
+    expect(line('altitude', 4.73, 'altDeg')).toBe('4.73 degrees · ERFA ephemeris');
+  });
 });
 
 describe('valueWords: each unit written out once (C7)', () => {
@@ -148,6 +189,19 @@ describe('isQuestion: which words go to the answer route', () => {
     expect(isQuestion('How high is the Moon?', withMoon)).toBe(true);
     expect(isQuestion('What is the altitude of the Moon?', withMoon)).toBe(true);
     expect(isQuestion('select the Moon', withMoon)).toBe(false);
+  });
+
+  // answers-coordinates-named-one (LEAD ANSWER 13:38 on 2 Dec): FIELD saw "What is the declination of Acrux?" about a
+  // star the sky holds with its height say "I did not understand "declination"" on the screen; it goes to the route,
+  // whose card now names the declination line
+  it('sends the declination or the right ascension of a thing the sky holds with its height to the answer route', () => {
+    const { session, star } = photo();
+    const solution = session.observationSolution!;
+    const findings = solution.findings.map((f) => (f.id === star.id ? { ...f, skyPosition: { ...f.skyPosition!, altDeg: 33.2, azDeg: 158.7 } } : f));
+    const held = { ...session, observationSolution: { ...solution, findings } } as ObservationSession;
+    expect(isQuestion(`What is the declination of ${star.title}?`, held)).toBe(true);
+    expect(isQuestion(`What is the right ascension of ${star.title}?`, held)).toBe(true);
+    expect(isQuestion(`select ${star.title}`, held)).toBe(false);
   });
 
   it('keeps a command the parser refuses in its own typed words, so that sentence shows and not the route\'s (deepsky-answer-1)', () => {

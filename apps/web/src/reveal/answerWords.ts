@@ -79,5 +79,16 @@ export function statementLine(statement: AnswerStatement, solution: ObservationS
   const source = sourceWords(statement, solution);
   if (source === null) return null;
   if (statement.quantity === 'detected_source_count') return source;
-  return `${valueWords(statement.value.amount, statement.value.unit)} · ${source}`;
+  return `${LINE_NAMES[statement.quantity] ?? ''}${valueWords(statement.value.amount, statement.value.unit)} · ${source}`;
 }
+
+/**
+ * The lines that say their name before the value, as C7 writes "magnitude {v}": a place's right ascension and
+ * declination, which an answer about where a thing was shows under the height and azimuth its sentence says, so each
+ * line says which it is (answers-coordinates-named-one, LEAD ANSWER 13:38 on 2 Dec, FIELD's walk of main e1d40c796:
+ * "187 degrees" and "-63.1 degrees" read as two more heights). No other line takes a name.
+ */
+const LINE_NAMES: Partial<Record<AnswerStatement['quantity'], string>> = {
+  right_ascension: 'Right ascension ',
+  declination: 'Declination ',
+};
