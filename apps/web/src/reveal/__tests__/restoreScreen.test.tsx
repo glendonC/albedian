@@ -903,6 +903,9 @@ describe("the restoration's rules are the approved page's", () => {
     expect(declarationsOf('.restore-why.is-refused')).toEqual({ gap: '10px' });
     expect(declarationsOf('.restore-why .restore-why__sub')).toEqual({ margin: '0', 'font-size': '14px', 'line-height': '1.45', color: 'var(--look-ink-2)', 'letter-spacing': '-0.005em' });
     expect(declarationsOf('.reveal-status__note')).toEqual({ '--look-ic': '13px', display: 'flex', gap: '7px', margin: '0 0 18px', 'font-size': '12px', 'line-height': '1.45', color: 'var(--look-ink-3)' });
+    // download-at-once: the sentence's room is set as the sentence is, line for line, and not seen
+    expect(declarationsOf('.reveal-status__room')).toEqual({ ...declarationsOf('.reveal-status__note'), visibility: 'hidden' });
+    expect(declarationsOf('.reveal-status__room .look-i')).toEqual(declarationsOf('.reveal-status__note .look-i'));
   });
 });
 
@@ -955,6 +958,46 @@ describe('Download (D10 and D22; the lead, 07:25: GET .../variants/{variantId}/e
     show(done, { session: poseSession({ ...sample('horizon_predicted_only') } as ObservationSolution) });
     drawRestored();
     expect(q('.reveal-status.is-unmatched .reveal-status__note')!.nextElementSibling).toBe(download()!);
+  });
+
+  // download-at-once (VIDEO's break on main 8985b91ed, 2 Dec): pressed the moment it stood after a fresh restore,
+  // Download saved nothing, because the sentence came with the restored picture's first drawn frame above it and moved
+  // it 53 px down under the press (.units/download-at-once). The sentence's room is kept, unseen, from the moment the
+  // compare stands, so Download stands where it stays and the sentence comes into that room
+  for (const [where, session] of [
+    ['a matched photo', calibrated],
+    ['the no-match reveal', () => poseSession({ ...sample('horizon_predicted_only') } as ObservationSolution)],
+  ] as const) {
+    it(`stands where it stays on ${where}: the sentence's room kept unseen above it until the restored picture is drawn`, () => {
+      show(done, { session: session() });
+      const status = q('.reveal-status')!;
+      const button = download()!;
+      const at = [...status.children].indexOf(button);
+      const room = q('.reveal-status__room')!;
+      expect(q('.reveal-status__note')).toBeNull();
+      expect(room.getAttribute('aria-hidden')).toBe('true');
+      expect(room.textContent).toBe("Restored from the original's own pixels with deterministic filters. Nothing was generated.");
+      expect(room.querySelector('.look-i')).not.toBeNull();
+      expect(room.nextElementSibling).toBe(button);
+      drawRestored();
+      expect(q('.reveal-status__room')).toBeNull();
+      // A new element, so the sentence words in as it mounts (motion.css), as before
+      expect(room.isConnected).toBe(false);
+      expect(q('.reveal-status__note')!.nextElementSibling).toBe(button);
+      // The same button in the same place: never put back, never moved down a row
+      expect(download()).toBe(button);
+      expect([...status.children].indexOf(button)).toBe(at);
+    });
+  }
+
+  it('keeps no room where no restored picture is drawn: with Original pixels pressed, or none to draw', () => {
+    show(done, { originalPixels: true });
+    expect(q('.reveal-status__room')).toBeNull();
+    show({ ...done, noCopy: true } as Restoration);
+    expect(q('[data-testid="restore-compare"]')).toBeNull();
+    expect(download()).toBeDefined();
+    expect(q('.reveal-status__room')).toBeNull();
+    expect(q('.reveal-status__note')).toBeNull();
   });
 });
 

@@ -267,6 +267,8 @@ describe('the list under Download (D36)', () => {
     await showDone();
     expect(q('[data-testid="restore-compare"]')).toBeNull();
     expect(q('.reveal-status__note')).toBeNull();
+    // download-at-once: and no room kept for it, since no restored picture is coming
+    expect(q('.reveal-status__room')).toBeNull();
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Download')).toBe(true);
     expect(container.querySelector('.restore-versions__row')!.getAttribute('aria-busy')).toBe('true');
     // Two versions, the older drawn: the sentence stands once its picture has its first frame
@@ -278,7 +280,10 @@ describe('the list under Download (D36)', () => {
     );
     await showDone();
     expect(q('.reveal-status__note')).toBeNull();
+    // download-at-once: its room kept unseen until then, so Download does not move when it comes
+    expect(q('.reveal-status__room')!.nextElementSibling!.textContent).toBe('Download');
     act(() => void q('[data-testid="restore-compare"] .restore-compare__pic img')!.dispatchEvent(new Event('load')));
+    expect(q('.reveal-status__room')).toBeNull();
     expect(q('.reveal-status__note')!.textContent).toBe("Restored from the original's own pixels with deterministic filters. Nothing was generated.");
   });
 
@@ -289,6 +294,7 @@ describe('the list under Download (D36)', () => {
     await showDone({ restoration: { ...restoration, firstNeed: true } });
     expect(q('[data-testid="restore-compare"]')).toBeNull();
     expect(q('.reveal-status__note')).toBeNull();
+    expect(q('.reveal-status__room')).toBeNull();
     // Without the mark the same restoration is drawn at once, as before
     await showDone({ restoration });
     expect(q('[data-testid="restore-compare"]')).not.toBeNull();

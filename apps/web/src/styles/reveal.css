@@ -2501,6 +2501,39 @@
   flex: none;
   margin-top: 3px;
 }
+/* download-at-once: the sentence's room, and the little-grain line's with it, kept unseen above Download until the
+   restored picture is drawn, each set as the line it keeps room for, so Download stands where it stays */
+.reveal-status__room {
+  --look-ic: 13px;
+  display: flex;
+  gap: 7px;
+  margin: 0 0 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--look-ink-3);
+  visibility: hidden;
+}
+.reveal-status__room .look-i {
+  flex: none;
+  margin-top: 2px;
+}
+.reveal-status__room:has(+ .reveal-status__room-grain) {
+  margin-bottom: 8px;
+}
+.reveal-status__room-grain {
+  --look-ic: 13px;
+  display: flex;
+  gap: 7px;
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--look-ink-2);
+  visibility: hidden;
+}
+.reveal-status__room-grain .look-i {
+  flex: none;
+  margin-top: 3px;
+}
 /* The compare, in the photo's own frame (CMP_CSS in .cache/uiux/restore/build.mjs) */
 .restore-compare {
   position: absolute;

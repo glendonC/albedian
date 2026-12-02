@@ -139,6 +139,35 @@ describe("little-grain-note-one: the laptop's status place", () => {
     expect(lines('[data-testid="reveal-status"] > p').map(([cls]) => cls)).toEqual(['reveal-status__note', 'reveal-status__grain']);
   });
 
+  // download-at-once (VIDEO's break, 2 Dec): the line comes with the sentence at the restored picture's first drawn
+  // frame, so its room is kept, unseen, with the sentence's, and Download stands where it stays
+  it('keeps its room with the sentence\'s until the restored picture is drawn, so Download never moves', async () => {
+    answer([GRAINY], [attempt('att_00000000000000a1', [NOTE_LITTLE_GRAIN_PHOTO])]);
+    await showDone();
+    const status = q('[data-testid="reveal-status"]')!;
+    const download = [...status.querySelectorAll('button')].find((b) => b.textContent === 'Download')!;
+    const at = [...status.children].indexOf(download);
+    expect(lines('[data-testid="reveal-status"] > p')).toEqual([
+      ['reveal-status__room', DISCLOSURES.restoration],
+      ['reveal-status__room-grain', NOTE_LITTLE_GRAIN_PHOTO],
+    ]);
+    const roomGrain = q('.reveal-status__room-grain')!;
+    expect(roomGrain.getAttribute('aria-hidden')).toBe('true');
+    expect(roomGrain.querySelector('svg.look-i path')!.getAttribute('d')).toBe(LOOK_ICON_PATHS.info);
+    expect(roomGrain.nextElementSibling).toBe(download);
+    drawn();
+    expect(lines('[data-testid="reveal-status"] > p').map(([cls]) => cls)).toEqual(['reveal-status__note', 'reveal-status__grain']);
+    expect(roomGrain.isConnected).toBe(false);
+    expect([...status.querySelectorAll('button')].find((b) => b.textContent === 'Download')).toBe(download);
+    expect([...status.children].indexOf(download)).toBe(at);
+  });
+
+  it('keeps no room for a line the restoration shown does not carry', async () => {
+    answer([GRAINY], [attempt('att_00000000000000a1', ['Clipped regions were left out of the gate.'])]);
+    await showDone();
+    expect(lines('[data-testid="reveal-status"] > p').map(([cls]) => cls)).toEqual(['reveal-status__room']);
+  });
+
   it("stands it the same in the no-match column's restored place", async () => {
     const unmatched = poseSession(sample('horizon_predicted_only'));
     const usha = unmatched.sourceAsset!.sha256;
@@ -215,6 +244,10 @@ describe('little-grain-note-one: its look', () => {
     expect(declarationsOf('.reveal-status__note:has(+ .reveal-status__grain)')).toEqual({ 'margin-bottom': '8px' });
     expect(declarationsOf('.reveal-status__grain')).toEqual({ '--look-ic': '13px', display: 'flex', gap: '7px', margin: '0 0 18px', 'font-size': '13px', 'line-height': '1.45', color: 'var(--look-ink-2)' });
     expect(declarationsOf('.reveal-status__grain .look-i')).toEqual({ flex: 'none', 'margin-top': '3px' });
+    // download-at-once: its room is set as the line is, line for line, and not seen
+    expect(declarationsOf('.reveal-status__room-grain')).toEqual({ ...declarationsOf('.reveal-status__grain'), visibility: 'hidden' });
+    expect(declarationsOf('.reveal-status__room-grain .look-i')).toEqual(declarationsOf('.reveal-status__grain .look-i'));
+    expect(declarationsOf('.reveal-status__room:has(+ .reveal-status__room-grain)')).toEqual(declarationsOf('.reveal-status__note:has(+ .reveal-status__grain)'));
   });
 
   it("holds the phone's block at the fixed sentence's place, the sentence in its flow and the note 8 px under it", () => {

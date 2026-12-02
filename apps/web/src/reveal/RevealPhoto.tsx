@@ -1129,6 +1129,32 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
   // restored-disclosure-one (UIUX-cliprestore-READY.md, ruled 00:44 on 27 Nov): the Restored sentence stands from the
   // restored picture's first drawn frame while the compare draws it, never while the original is drawn alone
   const [restoredDrawn, setRestoredDrawn] = useState(false);
+  // download-at-once (VIDEO's break, 2 Dec): on the laptop the sentence's room is kept, unseen, from the moment the
+  // compare stands until its restored picture is drawn, so Download stands where it stays and a press the moment it
+  // stands is never taken by the sentence arriving above it; the little-grain line comes with the sentence, so its room
+  // is kept with it
+  const restoredNote = restoredDrawn ? (
+    <React.Fragment key="restored-note">
+      <p className="reveal-status__note">
+        <LookIcon name="info" />
+        <span>{DISCLOSURES.restoration}</span>
+      </p>
+      {grainLine}
+    </React.Fragment>
+  ) : compareShown && drawable && frame && asset ? (
+    <React.Fragment key="restored-room">
+      <p className="reveal-status__room" aria-hidden="true">
+        <LookIcon name="info" />
+        <span>{DISCLOSURES.restoration}</span>
+      </p>
+      {littleGrain && (
+        <p className="reveal-status__room-grain" aria-hidden="true">
+          <LookIcon name="info" />
+          <span>{NOTE_LITTLE_GRAIN_PHOTO}</span>
+        </p>
+      )}
+    </React.Fragment>
+  ) : null;
   // voice-restore-one: the restored version on screen, for the session, so "make the sky clearer" finds what is shown.
   // voice-compare-one version two (AUDIT-C's FAIL): away from the recording (the flight, Real sky, the sky leaving) the
   // version last shown stays the session's, so voice there answers what the session holds; on the recording, only the
@@ -1510,15 +1536,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
             // Restored here too: the fixed sentence leads; the warnings stay under it, one press away (card-notes-two),
             // a daylight Sun sentence above Download as above the column's other actions
             <>
-              {restoredDrawn && (
-                <>
-                  <p className="reveal-status__note">
-                    <LookIcon name="info" />
-                    <span>{DISCLOSURES.restoration}</span>
-                  </p>
-                  {grainLine}
-                </>
-              )}
+              {restoredNote}
               {noMatchDaySun}
               {downloadAction}
               {noMatchFolded.length > 0 && <div className="reveal-status__act">{warnsCaret}</div>}
@@ -1606,15 +1624,7 @@ export const RevealPhoto: React.FC<RevealPhotoProps> = ({
         {compareShown ? (
           // Once restored, the status place holds the fixed sentence (REQ-RST-9.3), verbatim
           <>
-            {restoredDrawn && (
-              <>
-                <p className="reveal-status__note">
-                  <LookIcon name="info" />
-                  <span>{DISCLOSURES.restoration}</span>
-                </p>
-                {grainLine}
-              </>
-            )}
+            {restoredNote}
             {downloadAction}
           </>
         ) : (
