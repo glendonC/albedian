@@ -16,6 +16,21 @@ it is committed); Kiro's own agent logs on the build machine
 never read for a chat's words; and the lead's local work files under `.lead/`. The agent logs and `.lead/` are not in
 the repository (git ignores `.lead/`), so they are named here in code spans.
 
+## Where to look
+| Kiro surface | Open | What it shows |
+|---|---|---|
+| Specs | `.kiro/specs/predicted-sky-for-every-upload/` | Requirements in SHALL form with properties P-SKY-1 to 9 derived from them, a design, and tasks that each unit ticks in its own commit |
+| Steering | `.kiro/steering/scientific-integrity.md` | The four evidence classes and the rule that nothing predicted or simulated is called observed, loaded into every request |
+| Hooks | `.kiro/hooks/` | Tests, property tests and link checks that run on the edit of the files they guard |
+| Custom agent | `.kiro/agents/albedian-auditor.md` | An auditor with no stake in the change: patch identity, tests first, mutants, 20 property seeds, evidence labels, fabrication, privacy, TS and Python parity, security |
+| Sub-agents | the fixes and builder units below | Parallel agents, one per worktree, each from a shared brief and a failing verdict |
+- What was unusual: the auditor was adversarial on purpose and was never the author. It failed the Kiro lead's own fix
+  of one unit (experience 9m v2), and it refused to start twice because the request named a commit that did not exist.
+- What surprised us: the auditor found defects that the unit's own tests passed over, such as a surviving mutant at
+  1.5 times, a note that played with Music set to Off, and whitespace that Python and JavaScript read differently in
+  448 of 88,320 phrases. The table under "The custom agent" lists them.
+- What is not claimed: Kiro did not write most of the code. The Claude Code lanes did, from 4 November and again after
+  11 November; "The rest of the build" says so.
 ## Kiro and the first version (31 October to 2 November)
 - Kiro's agent log of the window opened at 12:13 on 31 October shows it working in this repository that afternoon:
   601 messages, 107 model requests, 58 terminal commands, the steering loaded as many times as it made requests, and
@@ -40,12 +55,11 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
   requirements of `ios-capture-companion` on 10 and 11 November (committed in `dcdbd65d`); the Claude Code sessions
   added that spec's design and tasks (`ff8f2630`, that evening) and the specs `upload-jobs` and
   `restoration-for-every-upload` the same day (`4a12e6f6`, `b59ae181`).
-- A unit with a task ticks it in its own commit. On `main` at `5fe7afd71`, counting every box in the 12 `tasks.md`
-  files, 111 tasks are ticked and 7 open, 6 of them in `ios-capture-companion`, and 111 commits touch a `tasks.md`:
-  30 ticks came in the first version, 1 on 10 and 11 November, and 80 since 12 November, in the Claude Code lanes'
-  unit commits. `pnpm verify:docs`, one of CI's gates, fails if any spec lacks its requirements, design or tasks.
-- The specs name their properties, and the tests carry them: on `main` at `5fe7afd71`, 96 TypeScript files use
-  fast-check and 112 Python files use Hypothesis.
+- A unit with a task ticks it in its own commit. On `main` at `387f7434f`, counting every box in the 12 `tasks.md`
+  files, 115 tasks are ticked and 7 open, 6 of them in `ios-capture-companion`, and 111 commits touch a `tasks.md`,
+  nearly all of them the Claude Code lanes' unit commits. `pnpm verify:docs`, one of CI's gates, fails if any spec lacks its requirements, design or tasks.
+- The specs name their properties, and the tests carry them: on `main` at `387f7434f`, 96 TypeScript files use
+  fast-check and 115 Python files use Hypothesis.
 
 ## Steering and hooks, still in force
 - Five steering files: two always included (`product-vision.md`; `scientific-integrity.md`, the four evidence classes
@@ -69,8 +83,10 @@ the repository (git ignores `.lead/`), so they are named here in code spans.
 - The later audits were made by Claude Code audit lanes from that file: the audit lane's brief of 13 November begins
   "`.kiro/agents/albedian-auditor.md`: your role, the ten checks, the shell rules and the verdict format. Follow it."
   (`.lead/briefs/AUDIT.md`), and every audit lane's brief points to `.lead/kiro/AUDIT_CHECKLIST.md`, headed "Kiro
-  lead, from 2026-11-10", whose ten checks are the agent's ten. On 1 December the verdicts folder holds 1,010 files:
-  28 written while Kiro led and 982 since; 63 of them name the agent's file.
+  lead, from 2026-11-10", whose ten checks are the agent's ten. On 1 December the verdicts folder holds 1,040 files:
+  28 written while Kiro led and 1,012 since; 63 of them name the agent's file. Of the 1,040, 721 carry a verdict line
+  that starts `auditor VERDICT`: 487 PASS and 234 FAIL. A FAIL is a defect the auditor reproduced, so about one
+  verdict in three sent a unit back.
 
 | Unit | Verdicts | What the auditor caught |
 |---|---|---|
@@ -160,8 +176,9 @@ the hand-over, and one is still open.
 ### Not done in these sessions
 - Steering that carries the owner's rules (no trip data, no dashes, commit conventions), hooks for the checks
   run by hand (dash, trip, contract parity, a unit ready report), MCP for CI runs, and the Kiro CLI. None of the
-  first three is in `.kiro/` on main at `5fe7afd71`: it holds the same five steering files and five hooks, by name,
-  as on 2026-10-31, and no MCP settings.
+  first three is in `.kiro/` on main at `387f7434f`: it holds the same five steering files and five hooks, by name,
+  as on 2026-10-31 (the agent file was edited once since, on 24 November, to name its reading list by repository
+  paths), and no MCP settings.
 
 ## The rest of the build
 On 3 November the records show Kiro idle (its agent logs show no request from 3 November until 10 November) and do
