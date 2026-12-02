@@ -1841,7 +1841,8 @@ SOLVE_PRODUCER_FILES = (
 # with (`pose_estimate.MOON_NOT_UP`, answers-true-two); 45, a blown star whose flat top a JPEG writes just under the
 # top code (a connected plateau of at least 60 pixels at 0.95 of it, with no top-code core of that size in it) is one
 # saturated source at the plateau's centre, as a top-code core is, in place of the peaks either side of it
-# (`detector.PLATEAU_LEVEL`, sci-detect)
+# (`detector.PLATEAU_LEVEL`, sci-detect), and the phone solver's pool breaks a tie between flat-topped stars by the
+# light round each (`phone_photo_solver.FLAT_TIE_TOLERANCE`, sci-rank)
 SOLVE_PRODUCER = Producer("albedian.solve_chain", 45, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of

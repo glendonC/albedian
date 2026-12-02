@@ -1270,3 +1270,65 @@ def test_a_held_out_star_the_reported_solution_was_refined_on_says_so(ci00_frame
     assert says and says == {(f.source_detection.x_px, f.source_detection.y_px) for f in named} & set(refined_on)
     assert all(f.verified_by_holdout for f in named if pps.NAMING_REFINE_STAR_NOTE in f.limitations)
     assert not any(pps.NAMING_REFINE_STAR_NOTE in f.limitations and pps.NAMING_FIT_STAR_NOTE in f.limitations for f in named)
+def _flat_topped_star(luma: np.ndarray, x: int, y: int, plateau: int, halo: int) -> None:
+    """A star whose 5 x 5 patch is flat at the top: a plateau of 0.9 and a halo falling to the sky over `halo` pixels."""
+    yy, xx = np.mgrid[0 : luma.shape[0], 0 : luma.shape[1]]
+    r = np.maximum(np.abs(yy - y), np.abs(xx - x)).astype(float)
+    profile = np.clip(0.9 * (1.0 - (r - plateau) / halo), 0.0, 0.9)
+    np.maximum(luma, 0.2 + profile, out=luma)
+def _detection(x: float, flux: float, ratio: float) -> SourceDetection:
+    return SourceDetection(
+        x_px=x, y_px=60.0, flux=flux, snr=50.0, fwhm_px=3.3, centroid_uncertainty_px=0.1, peak_to_total_ratio=ratio
+    )
+FLAT = 0.04  # the share a flat 5 x 5 patch gives: 1 / 25
+PATCH_FLUX = 22.5  # the 5 x 5 patch of such a star: 25 pixels at 0.9
+def test_stellar_pool_orders_flat_topped_stars_of_one_flux_by_the_light_round_the_flat_top() -> None:
+    """A flat-topped star's 5 x 5 flux is the same however much light lies round it, so two such stars tie. The pool then
+    reads the 11 x 11 window, and the star with more light round its top ranks first."""
+    from services.science.phone_photo_solver import _rank_stellar_candidates
+    luma = np.full((120, 200), 0.2)
+    _flat_topped_star(luma, 40, 60, plateau=2, halo=1)  # little light outside the flat top
+    _flat_topped_star(luma, 140, 60, plateau=2, halo=5)  # a wide halo
+    bg = np.full_like(luma, 0.2)
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(40.0, PATCH_FLUX, FLAT), _detection(140.0, PATCH_FLUX, FLAT)], max_pool=10)
+    assert [d.x_px for d in ranked] == [140.0, 40.0]
+def test_stellar_pool_keeps_flux_first_so_the_light_round_a_flat_top_only_breaks_ties() -> None:
+    """The wide window never lifts a star past one that scores more than the tolerance above it, and never touches a
+    star whose patch is not flat."""
+    from services.science.phone_photo_solver import FLAT_TIE_TOLERANCE, _rank_stellar_candidates
+    luma = np.full((120, 200), 0.2)
+    _flat_topped_star(luma, 40, 60, plateau=2, halo=1)
+    _flat_topped_star(luma, 140, 60, plateau=2, halo=5)  # the star with more light round it
+    bg = np.full_like(luma, 0.2)
+    well_above = PATCH_FLUX * (1.0 + FLAT_TIE_TOLERANCE) * 1.05
+    plain = _detection(40.0, well_above, 0.2)  # not flat: scored on flux alone
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(140.0, PATCH_FLUX, FLAT), plain], max_pool=10)
+    assert [d.x_px for d in ranked] == [40.0, 140.0]
+    # a star that is not flat keeps its flux score even where the same light lies round it
+    close = _detection(40.0, PATCH_FLUX * 1.2, 0.2)
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(140.0, PATCH_FLUX, FLAT), close], max_pool=10)
+    assert [d.x_px for d in ranked] == [140.0, 40.0]  # the flat star lies within the tolerance: the wide window lifts it
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(140.0, PATCH_FLUX, 0.2), close], max_pool=10)
+    assert [d.x_px for d in ranked] == [40.0, 140.0]  # the same two with no flat patch: flux alone
+@given(halo=st.integers(min_value=1, max_value=5), more=st.integers(min_value=1, max_value=3), flux=st.floats(5.0, PATCH_FLUX))
+@settings(max_examples=25, deadline=None)
+def test_stellar_pool_never_ranks_a_flat_topped_star_below_one_of_equal_flux_with_less_light(halo: int, more: int, flux: float) -> None:
+    from services.science.phone_photo_solver import _rank_stellar_candidates
+    luma = np.full((120, 200), 0.2)
+    _flat_topped_star(luma, 40, 60, plateau=2, halo=halo)
+    _flat_topped_star(luma, 140, 60, plateau=2, halo=halo + more)
+    bg = np.full_like(luma, 0.2)
+    for order in ([40.0, 140.0], [140.0, 40.0]):
+        ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(x, flux, FLAT) for x in order], max_pool=10)
+        assert [d.x_px for d in ranked] == [140.0, 40.0]
+@given(ratio=st.floats(1.01, 20.0), halo=st.integers(min_value=1, max_value=5))
+@settings(max_examples=25, deadline=None)
+def test_stellar_pool_never_lifts_a_flat_topped_star_past_one_scoring_beyond_the_tolerance(ratio: float, halo: int) -> None:
+    from services.science.phone_photo_solver import FLAT_TIE_TOLERANCE, _rank_stellar_candidates
+    luma = np.full((120, 200), 0.2)
+    _flat_topped_star(luma, 140, 60, plateau=2, halo=halo)
+    bg = np.full_like(luma, 0.2)
+    flat = _detection(140.0, PATCH_FLUX, FLAT)
+    other = _detection(40.0, PATCH_FLUX * (1.0 + FLAT_TIE_TOLERANCE) * (1.0 + ratio), 0.3)
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [flat, other], max_pool=10)
+    assert [d.x_px for d in ranked] == [40.0, 140.0]

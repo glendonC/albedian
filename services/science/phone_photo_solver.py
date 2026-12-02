@@ -1474,6 +1474,18 @@ def evaluate_coincidence_gate(
 # =============================================================================================
 
 
+# A detection's flux counts a 5 x 5 patch. Where that patch is flat (its peak at most this share of its sum; a flat patch
+# gives 0.04), it holds no more than a clipped core's top, so stars of very different brightness tie on flux: on rp-b-09
+# the brightest of the five brightest stars ranked 72nd and another 1211th [measured, run base of sci-pool].
+FLAT_PATCH_PEAK_SHARE = 0.045
+FLAT_PATCH_WINDOW_HALF_PX = 5
+# For such a detection the light in the 11 x 11 window breaks a tie, and only a tie: its score is raised by at most this
+# share, in proportion to the share of that light outside the 5 x 5 patch, so it never passes a star that scores more
+# than this share above it. Raising the flux itself to the window's (sci-pool's flat45) promoted so many flat stars that
+# a wrong-by-the-check solve passed on rp-a-12 and two calibrations were lost [measured]. [proposed] 0.5: over the 27
+# photos the check solves it put 71 of the 135 brightest stars in the top 65 where 63 were, with no photo losing 3 stars
+# on catalog stars from its top 65 [measured, offline]
+FLAT_TIE_TOLERANCE = 0.5
 def _rank_stellar_candidates(
     image: np.ndarray,
     luma: np.ndarray,
@@ -1531,6 +1543,11 @@ def _rank_stellar_candidates(
         # consistent solution (80 of its 85 ranked detections on catalog stars), and ranked by flux it calibrated with
         # 49 findings confirmed [tested, realsky-4 v2 report]
         score = d.flux / noise_scale
+        if d.peak_to_total_ratio <= FLAT_PATCH_PEAK_SHARE:
+            half = FLAT_PATCH_WINDOW_HALF_PX
+            wide = float(np.sum(np.maximum(res[max(0, y0 - half) : y0 + half + 1, max(0, x0 - half) : x0 + half + 1], 0.0)))
+            if wide > 0.0:
+                score *= 1.0 + FLAT_TIE_TOLERANCE * min(1.0, max(0.0, (wide - d.flux) / wide))
 
         p = res[y0 - 2 : y0 + 3, x0 - 2 : x0 + 3]
         c = max(float(p[2, 2]), 1e-6)
