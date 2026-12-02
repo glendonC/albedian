@@ -14,7 +14,7 @@ The most interesting experiment was the last one. I created a Kiro agent that co
 |---|---|---|
 | Specs | Specify the behavior of a scientific instrument, including what it must do when it cannot identify an object. | 12 specs, 111 completed tasks, 7 open tasks |
 | Steering | Separate scientific rules that apply everywhere from instructions specific to contracts, interaction design and testing. | 5 steering files, with 2 always included and 3 loaded by file match |
-| Agent hooks | Trigger different verification workflows according to which part of the instrument changes. | 5 hooks, 28 recorded executions |
+| Agent hooks | Trigger different verification workflows according to which part of the instrument changes. | 5 hooks, 31 recorded runs to 2 December |
 | Custom agents | Give an independent auditor a different role from the agent implementing a change. | Commit-specific PASS or FAIL verdicts backed by reproducible evidence |
 | Sub-agents | Gather context before writing specs and delegate independent fixes in isolated worktrees. | Parallel implementation and review across domain boundaries |
 | Correctness properties | Express scientific and interaction rules as properties rather than relying only on example outputs. | 7 requirements and 9 properties in the predicted-sky spec; a repository-wide suite of 211 files using property-based testing |
@@ -82,7 +82,7 @@ I separated the five steering documents by the scope of the decisions they guide
 | `scientific-integrity` | Always | Maintain the evidence model and prevent unsupported scientific claims. |
 | `architecture-contracts` | File match: packages/** | Guide work on the contracts shared by different parts of the application. |
 | `design-motion` | File match: apps/web/** | Guide the visual language, motion and interaction design. |
-| `testing-pbt` | File match: `tests/**`, `__tests__/`, `*.test.ts`, `test_*.py` | Guide property-based verification. |
+| `testing-pbt` | File match: `tests/**`, `**/__tests__/**`, `**/*.test.ts`, `**/test_*.py` | Guide property-based verification. |
 
 The distinction between these inclusion modes matters. Scientific integrity is relevant everywhere; a particular rule about web motion is not. An agent working on astronomy needs the former, while an agent editing the web experience needs both. File-matched steering lets each task receive relevant domain guidance without putting every project instruction into every session.
 
@@ -112,7 +112,7 @@ I did not want every agent to depend on remembering which tests to run after mak
 | Documentation file edit | Documentation and spec-link checks | The requirements and task record need to remain navigable as the implementation evolves. |
 | Manual release hook | Full test suites, contract, documentation and provenance checks | The assembled release needs a broader check than any individual edit. |
 
-The first four are file-edit hooks. The fifth is explicitly invoked before release. The recorded executions span October 31 (10), November 10 (3) and November 11 (15), for 28 executions.
+The first four are file-edit hooks. The fifth is explicitly invoked before release. Kiro's logs record 31 hook runs: October 31 (10), November 10 (3), November 11 (15), December 1 (2) and December 2 (1).
 
 This gives the development process two different levels of feedback. Kiro's hooks bring relevant checks into the editing workflow; the repository's six CI gates check the integrated result. Those gates cover TypeScript type checking and tests, pytest, contract parity, documentation verification and build.
 
@@ -247,7 +247,7 @@ Across that interval, Kiro coordinated implementation and audit work, landed sev
 
 ### Kiro's logs, day by day
 
-These counts come from Kiro's agent logs on the build machine (`~/Library/Application Support/Kiro/logs/` and `~/.kiro/logs/`). They are counted by event and never read for the content of a chat. A model request is a `model.invoke.start` event, a message is an `fs.appendMessages` event, and a command is a `[Terminal] Executing command` event.
+These counts come from Kiro's agent logs on the build machine (`~/Library/Application Support/Kiro/logs/`). They are counted by event and never read for the content of a chat. A model request is a `model.invoke.start` event, a message is an `fs.appendMessages.ok` event, and a command is a `[Terminal] Executing command` event. Each event name is matched at the start of the log message, so a command whose text contains an event name is not counted. [`scripts/kiro-log-counts.sh`](../scripts/kiro-log-counts.sh) produces the table.
 
 | Day | Model requests | Messages | Terminal commands | Other record |
 |---|---|---|---|---|
@@ -259,7 +259,7 @@ These counts come from Kiro's agent logs on the build machine (`~/Library/Applic
 | 11 Nov | 1,734 | 250 | 1,224 | Kiro led to 07:58, 15 hook runs |
 | 18 and 19 Nov | 0 | 0 | 0 | Window open and idle, hooks and agent profiles loaded |
 | 1 Dec | 76 | 479 | 76 | 2 hook runs |
-| 2 Dec | 50 | 219 | 41 | Overnight orchestration session, counted to 01:53 and still running |
+| 2 Dec | 179 | 417 | 165 | 1 hook run; overnight orchestration session, still running when counted |
 
 On 10 and 11 November most messages were written by sub-agents and are kept in a different log file (`appendSubExecutionMessages`, 5,388 and 4,094 events). The table counts only the lead's `fs.appendMessages` events.
 
