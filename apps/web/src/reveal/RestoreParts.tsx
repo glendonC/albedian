@@ -34,6 +34,20 @@ export function compareLabelTop(frameTopPx: number): number | null {
   return frameTopPx + LABEL_INSET_PX < under ? under - frameTopPx : null;
 }
 
+/** The laptop's status column's right edge: .reveal-status stands 36 px in and 300 px wide. */
+export const STATUS_RIGHT_PX = 36 + 300;
+
+/**
+ * download-at-once's second commit (FIELD's walk of main e1d40c796): where the photo's frame starts under the laptop's
+ * status column (a landscape photo filling the window's height), the Original label, 24 px inside the frame, would stand
+ * on the column's Restored sentence; it stands 24 px clear of the column there instead, its distance from the frame's
+ * edge; elsewhere none (the label keeps its 24 px).
+ */
+export function compareLabelLeft(frameLeftPx: number): number | null {
+  const clear = STATUS_RIGHT_PX + LABEL_INSET_PX;
+  return frameLeftPx + LABEL_INSET_PX < clear ? clear - frameLeftPx : null;
+}
+
 /** The restoration job's own steps, in the counts' place, drawn as the working screen draws a solve's (D10). */
 export const RestoreSteps: React.FC<{ job: UploadJob; still?: boolean }> = ({ job, still = false }) => {
   // C19 item 1: a step with no total shows the time passed; a still's four rows from the press (still-rows-four-one)
@@ -415,12 +429,14 @@ export const RestoreCompare: React.FC<{
   // A clip's labels sit 18 px down at the window's middle band, clear of the logo and the views (D34 item 1); the
   // phone's 16 px in (D10 item 5)
   const labelTop = clip || slot ? null : compareLabelTop(rect.topPx);
+  const labelLeft = clip || slot ? null : compareLabelLeft(rect.leftPx);
   const boxStyle = {
     left: `${boxRect.leftPx}px`,
     top: `${boxRect.topPx}px`,
     width: `${boxRect.widthPx}px`,
     height: `${boxRect.heightPx}px`,
     ...(labelTop === null ? {} : { '--compare-label-top': `${labelTop}px` }),
+    ...(labelLeft === null ? {} : { '--compare-label-left': `${labelLeft}px` }),
     ...(fade ? { maskImage: fade, WebkitMaskImage: fade } : {}),
   } as React.CSSProperties;
   const style = { ...boxStyle, '--split': `${split}%` } as React.CSSProperties;

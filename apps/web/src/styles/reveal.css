@@ -2623,7 +2623,8 @@
   backdrop-filter: blur(14px);
 }
 .restore-compare__label.is-left {
-  left: 24px;
+  /* Clear of the status column where the frame starts under it (RestoreParts.tsx compareLabelLeft) */
+  left: var(--compare-label-left, 24px);
 }
 .restore-compare__label.is-right {
   right: 24px;

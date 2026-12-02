@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { orientedSize, type ObservationSession, type UploadJob } from '@albedian/contracts';
 import { poseSession, sample } from '../../components/__tests__/poseSessions.js';
 import { phoneSlotCrop } from '../phoneSlot.js';
+import { compareLabelLeft } from '../RestoreParts.js';
 import { RevealPhoto } from '../RevealPhoto.js';
 import { winningPointer } from './winningPointer.js';
 
@@ -99,6 +100,10 @@ describe("the compare's labels above the star marks (AUDIT-B's finding, the lead
     );
     expect((layer as HTMLElement).style.maskImage).toBe((q('[data-testid="restore-compare"]') as HTMLElement).style.maskImage);
     const compare = q('[data-testid="restore-compare"]') as HTMLElement;
+    // download-at-once's second commit: the Original label's place clear of the status column, the same in the layer
+    const clear = compareLabelLeft(parseFloat(compare.style.left));
+    expect(compare.style.getPropertyValue('--compare-label-left')).toBe(clear === null ? '' : `${clear}px`);
+    expect((layer as HTMLElement).style.getPropertyValue('--compare-label-left')).toBe(compare.style.getPropertyValue('--compare-label-left'));
     act(() => labels()[1]!.click());
     expect(compare.style.getPropertyValue('--split')).toBe('0%');
     act(() => labels()[0]!.click());

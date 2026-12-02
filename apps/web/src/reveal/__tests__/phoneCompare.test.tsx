@@ -118,6 +118,7 @@ describe('a ready restoration at phone width (D10 item 5)', () => {
     expect(compare.querySelector('.restore-compare__pic img')!.getAttribute('src')).toBe(`/api/media/${sha}/variants/${NEWER.id}/file`);
     expect([...container.querySelectorAll('.restore-compare__label')].map((b) => b.textContent)).toEqual(['Original', 'Restored']);
     expect(compare.style.getPropertyValue('--compare-label-top')).toBe('');
+    expect(compare.style.getPropertyValue('--compare-label-left')).toBe('');
   });
 
   it('says the fixed sentence under it and puts Download where Ask out loud sits, saving the one shown', async () => {

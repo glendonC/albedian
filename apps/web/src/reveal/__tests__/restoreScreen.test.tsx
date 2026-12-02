@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import postcss from 'postcss';
-import { compareLabelTop, LOGO_FOOT_PX, RestoreSteps } from '../RestoreParts.js';
+import { compareLabelLeft, compareLabelTop, LOGO_FOOT_PX, RestoreSteps, STATUS_RIGHT_PX } from '../RestoreParts.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { orientedSize, type CelestialFinding, type ObservationSession, type ObservationSolution, type UploadJob } from '@albedian/contracts';
 import { poseSession, sample, starsOf } from '../../components/__tests__/poseSessions.js';
@@ -876,7 +876,7 @@ describe("the restoration's rules are the approved page's", () => {
       '-webkit-backdrop-filter': 'blur(14px)',
       'backdrop-filter': 'blur(14px)',
     });
-    expect(declarationsOf('.restore-compare__label.is-left')).toEqual({ left: '24px' });
+    expect(declarationsOf('.restore-compare__label.is-left')).toEqual({ left: 'var(--compare-label-left, 24px)' });
     // C19 item 2: where the frame's top reaches the logo, both labels move down together to 12 px under its foot
     expect(LOGO_FOOT_PX).toBe(51);
     expect(compareLabelTop(45)).toBeNull();
@@ -893,6 +893,31 @@ describe("the restoration's rules are the approved page's", () => {
     expect(at(0)).toBe('63px');
     expect(at(45)).toBe('');
     expect(declarationsOf('.restore-compare__label.is-right')).toEqual({ right: '24px' });
+  });
+
+  // download-at-once's second commit (FIELD's walk of main e1d40c796): a wide photo's frame starts under the status
+  // column, so its Original label, 24 px inside the frame, stood on the Restored sentence; there it stands 24 px clear of
+  // the column instead, as it stands 24 px inside the frame elsewhere
+  it('keeps the Original label 24 px clear of the status column, at a landscape and a portrait shape', async () => {
+    expect(declarationsOf('.reveal-status')).toMatchObject({ left: '36px', width: '300px' });
+    expect(STATUS_RIGHT_PX).toBe(336);
+    expect(compareLabelLeft(45)).toBe(315);
+    expect(compareLabelLeft(0)).toBe(360);
+    expect(compareLabelLeft(-60)).toBe(420);
+    expect(compareLabelLeft(335)).toBe(25);
+    expect(compareLabelLeft(336)).toBeNull();
+    expect(compareLabelLeft(420)).toBeNull();
+    const { RestoreCompare } = await import('../RestoreParts.js');
+    const leftOf = (rect: { leftPx: number; topPx: number; widthPx: number; heightPx: number }, extra: Record<string, unknown> = {}) => {
+      act(() => root.render(createElement(RestoreCompare, { rect, src: '/v.png', originalSrc: '/o.png', ...extra })));
+      return (container.querySelector('[data-testid="restore-compare"]') as HTMLElement).style.getPropertyValue('--compare-label-left');
+    };
+    // A landscape photo at 1440 by 900 (3 by 2, 1350 wide from x 45): the label from x 360, 24 px past the column's edge
+    expect(leftOf({ leftPx: 45, topPx: 0, widthPx: 1350, heightPx: 900 })).toBe('315px');
+    // A portrait photo (2 by 3, 600 wide from x 420): its own 24 px, clear of the column already
+    expect(leftOf({ leftPx: 420, topPx: 0, widthPx: 600, heightPx: 900 })).toBe('');
+    // The phone's slot keeps its 16 px (no column beside it)
+    expect(leftOf({ leftPx: -200, topPx: 118, widthPx: 790, heightPx: 520 }, { slot: { leftPx: 0, topPx: 118, widthPx: 390, heightPx: 520 } })).toBe('');
   });
 
   it('puts Restore 16 px under the status lines, Cancel where Try again sits, and the sentence as the cautions are set', () => {
