@@ -1486,6 +1486,8 @@ FLAT_PATCH_WINDOW_HALF_PX = 5
 # photos the check solves it put 71 of the 135 brightest stars in the top 65 where 63 were, with no photo losing 3 stars
 # on catalog stars from its top 65 [measured, offline]
 FLAT_TIE_TOLERANCE = 0.5
+
+
 def _rank_stellar_candidates(
     image: np.ndarray,
     luma: np.ndarray,

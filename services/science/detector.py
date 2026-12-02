@@ -500,11 +500,15 @@ class ClippedCore(NamedTuple):
 # the top code reads as it did).
 PLATEAU_LEVEL = 0.95
 PLATEAU_MIN_PX = 60
+
+
 def _core_of(ys: np.ndarray, xs: np.ndarray, with_reach: bool) -> ClippedCore:
     cx, cy = float(xs.mean()), float(ys.mean())
     spread = math.sqrt(float(np.var(xs)) + float(np.var(ys)))
     reach = float(np.max(np.hypot(xs - cx, ys - cy))) if with_reach else 0.0
     return ClippedCore(cx, cy, int(ys.size), spread, reach)
+
+
 def _clipped_core_pixels(luma: np.ndarray) -> list[tuple[ClippedCore, np.ndarray, np.ndarray]]:
     """Each core of `_clipped_cores` with the rows and columns of its pixels."""
     finite = luma[np.isfinite(luma)]
@@ -543,6 +547,8 @@ def _clipped_core_pixels(luma: np.ndarray) -> list[tuple[ClippedCore, np.ndarray
         return cores
     kept = [t for t in cores if int(plateau_labels[int(t[1][0]), int(t[2][0])]) not in replaced]
     return kept + plateaus
+
+
 def _clipped_cores(luma: np.ndarray) -> list[ClippedCore]:
     """Connected groups (8-neighbour) of at least CLIPPED_CORE_MIN_PX pixels at the data's top code. The top code is
     the frame's largest value when that is a standard full scale (FULL_SCALES); otherwise it is unknown and there is no
@@ -649,10 +655,14 @@ class CoreBoxes(NamedTuple):
     radii: np.ndarray
 
 
+
+
 def _core_radius(core: ClippedCore) -> float:
     """How far from a core's centre a point still lies in it: its own disk grown by one pixel, or its farthest pixel
     grown by one where the core is not a disk (a plateau)."""
     return max(math.sqrt(core.area_px / math.pi), core.reach_px) + 1.0
+
+
 def _core_boxes(cores: Sequence[ClippedCore]) -> CoreBoxes:
     """The centres of `cores` and each one's radius as `_first_core` tests it: its own disk grown by one pixel."""
     return CoreBoxes(

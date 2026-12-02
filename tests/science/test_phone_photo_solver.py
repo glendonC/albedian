@@ -1270,18 +1270,26 @@ def test_a_held_out_star_the_reported_solution_was_refined_on_says_so(ci00_frame
     assert says and says == {(f.source_detection.x_px, f.source_detection.y_px) for f in named} & set(refined_on)
     assert all(f.verified_by_holdout for f in named if pps.NAMING_REFINE_STAR_NOTE in f.limitations)
     assert not any(pps.NAMING_REFINE_STAR_NOTE in f.limitations and pps.NAMING_FIT_STAR_NOTE in f.limitations for f in named)
+
+
 def _flat_topped_star(luma: np.ndarray, x: int, y: int, plateau: int, halo: int) -> None:
     """A star whose 5 x 5 patch is flat at the top: a plateau of 0.9 and a halo falling to the sky over `halo` pixels."""
     yy, xx = np.mgrid[0 : luma.shape[0], 0 : luma.shape[1]]
     r = np.maximum(np.abs(yy - y), np.abs(xx - x)).astype(float)
     profile = np.clip(0.9 * (1.0 - (r - plateau) / halo), 0.0, 0.9)
     np.maximum(luma, 0.2 + profile, out=luma)
+
+
 def _detection(x: float, flux: float, ratio: float) -> SourceDetection:
     return SourceDetection(
         x_px=x, y_px=60.0, flux=flux, snr=50.0, fwhm_px=3.3, centroid_uncertainty_px=0.1, peak_to_total_ratio=ratio
     )
+
+
 FLAT = 0.04  # the share a flat 5 x 5 patch gives: 1 / 25
 PATCH_FLUX = 22.5  # the 5 x 5 patch of such a star: 25 pixels at 0.9
+
+
 def test_stellar_pool_orders_flat_topped_stars_of_one_flux_by_the_light_round_the_flat_top() -> None:
     """A flat-topped star's 5 x 5 flux is the same however much light lies round it, so two such stars tie. The pool then
     reads the 11 x 11 window, and the star with more light round its top ranks first."""
