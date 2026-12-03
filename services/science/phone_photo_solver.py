@@ -1596,7 +1596,10 @@ def _rodrigues(omega: np.ndarray) -> np.ndarray:
 
 
 # The diagonal fields of view the refinement fits between, in degrees (its bounds' own literals)
-REFINE_FOV_MIN_DEG = 25.0
+# The lower bound was 25 deg, a phone lens's; a frame the 35 mm tag or a person's alignment names narrower (a
+# telephoto, a zoom: rp-b-04's 19.9 deg) was started at 25 deg and held there, so the right pose was fitted at a wrong
+# scale and refused (hinted-1) [measured: the check's pose on rp-b-04 passed with the bound at 5 deg and not at 25]
+REFINE_FOV_MIN_DEG = 5.0
 REFINE_FOV_MAX_DEG = 145.0
 # Radial distortion regularization weights toward `(k1_0, k2_0)`: `(25.0, 60.0)` from 5 training pairs up, and twice
 # that shrinkage `(50.0, 120.0)` when only 3 or 4 training pairs constrain the six camera parameters (refine-2)
@@ -1671,7 +1674,7 @@ def _refine_phone_camera_wcs(
 
     if not allow_dist:
         x0 = np.array([0.0, 0.0, 0.0, fov0], dtype=np.float64)
-        lb = np.array([-0.12, -0.12, -0.12, max(25.0, fov0 * 0.94)], dtype=np.float64)
+        lb = np.array([-0.12, -0.12, -0.12, max(REFINE_FOV_MIN_DEG, fov0 * 0.94)], dtype=np.float64)
         ub = np.array([0.12, 0.12, 0.12, min(145.0, fov0 * 1.06)], dtype=np.float64)
 
         def residuals_rigid(params: np.ndarray) -> np.ndarray:
@@ -1728,7 +1731,7 @@ def _refine_phone_camera_wcs(
     x0 = np.array([0.0, 0.0, 0.0, fov0, k1_0, k2_0], dtype=np.float64)
     k1_bound = 0.05 if lens_model == "kannala-brandt" else 0.14
     k2_bound = 0.025 if lens_model == "kannala-brandt" else 0.045
-    lb = np.array([-0.15, -0.15, -0.15, max(25.0, fov0 * 0.88), -k1_bound, -k2_bound], dtype=np.float64)
+    lb = np.array([-0.15, -0.15, -0.15, max(REFINE_FOV_MIN_DEG, fov0 * 0.88), -k1_bound, -k2_bound], dtype=np.float64)
     ub = np.array([0.15, 0.15, 0.15, min(145.0, fov0 * 1.12), k1_bound, k2_bound], dtype=np.float64)
     if fit_principal_point:
         reach = PRINCIPAL_POINT_RANGE_FRACTION * max(w, h)
@@ -2135,6 +2138,49 @@ def _horizon_inliers(d_rays: np.ndarray, rotations: np.ndarray, u_cat: np.ndarra
     return np.count_nonzero(np.max(sim, axis=2) >= cos_gate, axis=1)
 
 
+# The horizon search matches pairs of detections to pairs of catalog stars to within 0.85 deg, over the 110 brightest
+# stars above the horizon. Those numbers fit a wide frame: about 15 of the 110 fall in a 61 deg frame. In a narrower one
+# the same 0.85 deg is a larger share of the frame (190 px of rp-b-04's 4032, a field of 19.9 deg), so a wrong pose
+# collects detections that lie near one star (23 detections on 10 stars, against 5 for the right pose), and the 110
+# stars hold 5 stars of the frame, none among the pool's rays. Below `NARROW_FIELD_DEG` the angle gate and the pair
+# window shrink with the field (the same share of the frame as at 60 deg), and the catalog grows with the square of its
+# ratio so a frame holds as many stars as at 60 deg, to at most `HORIZON_CATALOG_MAX`. At 60 deg and above nothing
+# changes. [proposed; measured on rp-b-04: gate and window 0.2 deg with 1000 stars found the check's pose to 0.05 deg
+# in 7.4 s, where 0.85 deg found a wrong one with 110, 300, 600 and 1000]
+NARROW_FIELD_DEG = 60.0
+HORIZON_CATALOG_STARS = 110
+HORIZON_CATALOG_MAX = 1000
+HORIZON_GATE_DEG = 0.85
+
+
+def narrow_field_share(fov_diagonal_deg: float) -> float:
+    """The share of the wide-frame search's angle gate a frame of this diagonal keeps: 1 from `NARROW_FIELD_DEG` up."""
+    return min(1.0, max(float(fov_diagonal_deg), 1.0) / NARROW_FIELD_DEG)
+
+
+def horizon_catalog_size(narrowest_fov_deg: float) -> int:
+    """How many of the brightest stars above the horizon the horizon search matches against: 110 for a field of 60 deg
+    or wider, more as the field narrows (its square), to `HORIZON_CATALOG_MAX`."""
+    share = narrow_field_share(narrowest_fov_deg)
+    return min(HORIZON_CATALOG_MAX, int(math.ceil(HORIZON_CATALOG_STARS / (share * share))))
+
+
+# The 35 mm tag gives the field to a few percent, and the pair search finds a pose only within about 1.5 percent of the
+# true field (the 0.85 deg window over pairs up to 0.85 of the diagonal): on rp-a-06 the tag's 63.4 deg, 3.2 percent over
+# the check's 61.5, found a wrong pose, and 61 to 62.5 deg found the check's to 0.4 deg [measured]. After the tag's own
+# field the horizon search tries these multiples of it, nearest first, and keeps the pose that holds most stars; the gate
+# is the same. The measured tag errors of the 14 tagged photos with a time and a place are 0.1 to 4.0 percent apart from
+# the crops [measured, run combined2]; 3 percent steps over 6 percent either way cover them [proposed]
+TAG_FIELD_RUNGS = (0.97, 1.03, 0.94, 1.06)
+
+
+def tag_field_models(fov_models: Sequence[tuple[float, str]]) -> list[tuple[float, str]]:
+    """The horizon search's fields for a photo whose camera gives its field: the tag's own models, then the tag's
+    first field times each of `TAG_FIELD_RUNGS` (Brown-Conrady, the fit's own model; the fit frees the scale)."""
+    tag_fov = fov_models[0][0]
+    return [*fov_models, *((tag_fov * rung, "brown-conrady") for rung in TAG_FIELD_RUNGS)]
+
+
 def _search_horizon_attitude(
     pool: Sequence[SourceDetection],
     width: int,
@@ -2147,8 +2193,9 @@ def _search_horizon_attitude(
     on_candidate: Callable[[int, int], None] | None,
     takes: Callable[[np.ndarray], np.ndarray] = _attitude_prior_takes,
     hint: tuple[np.ndarray, float] | None = None,
+    whole_pool: bool = False,
 ) -> PhoneCameraWCS | None:
-    search_pool = pool[:38] if len(fov_models) > 2 else pool
+    search_pool = pool if whole_pool or len(fov_models) <= 2 else pool[:38]
     m_len = len(search_pool)
     if m_len < 6 or len(u_cat) < 6:
         return None
@@ -2176,10 +2223,10 @@ def _search_horizon_attitude(
     best_score = 0
     best_wcs: PhoneCameraWCS | None = None
     evaluated = 0
-    cos_gate = math.cos(math.radians(0.85))
-    tol_deg = 0.85
-
     for fov_deg, lens_model in fov_models:
+        # The angle gate and the pair window of this field: 0.85 deg at 60 deg and wider (narrow-field-1)
+        tol_deg = HORIZON_GATE_DEG * narrow_field_share(fov_deg)
+        cos_gate = math.cos(math.radians(tol_deg))
         temp_wcs = PhoneCameraWCS.from_rotation_and_intrinsics(
             rot_matrix=np.eye(3, dtype=np.float64),
             fov_diagonal_deg=fov_deg,
@@ -3302,7 +3349,10 @@ def _solve_phone_photo_with(
             # changed which stars a calibrated solve named [tested]; P1 as amended allows it [proposed next]
             hint_vec = sky_frame.icrs_to_sky_vec(np.array([hint_ra_deg]), np.array([hint_dec_deg]))[0]
             hint = (hint_vec, float(hint_radius_deg))
-        vis_idx = np.flatnonzero(above)[:110]
+        # A field the camera's tag gives is tried with its near multiples; a field the caller sweeps, or none, is as it was
+        tagged = fov_diagonal_deg is not None and fov_candidates_deg is None
+        horizon_fovs = tag_field_models(fov_models) if tagged else list(fov_models)
+        vis_idx = np.flatnonzero(above)[: horizon_catalog_size(min(f for f, _ in horizon_fovs))]
         if vis_idx.size >= 6:
             initial_wcs = _search_horizon_attitude(
                 pool,
@@ -3312,10 +3362,11 @@ def _solve_phone_photo_with(
                 enu_b[vis_idx],
                 ra_b[vis_idx],
                 dec_b[vis_idx],
-                fov_models,
+                horizon_fovs,
                 on_candidate,
                 attitude_prior,
                 hint,
+                whole_pool=tagged,
             )
 
     if initial_wcs is None and (sky_frame is None or catalog_stars is not None or whole_sky):
