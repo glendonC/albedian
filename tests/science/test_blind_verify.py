@@ -47,6 +47,15 @@ def test_the_right_pose_scores_every_detection_it_holds_and_a_far_pose_a_chance_
     assert pps._blind_verify_score(_right(), dets, tree) == pps.BLIND_VERIFY_DETECTIONS
     assert pps._blind_verify_score(_camera(200.0, 45.0, 0.0, TRUE_FOV_DEG), dets, tree) < 0.4 * pps.BLIND_VERIFY_DETECTIONS
     assert pps._blind_verify_score(_right(), [], tree) == 0
+def test_a_detection_counts_within_point_four_two_degrees_of_a_star_and_not_at_point_six() -> None:
+    from dataclasses import replace
+    dets, tree = _sky(), _tree()
+    head = pps.BLIND_VERIFY_DETECTIONS
+    # The frame is 2000 px across 70 deg: 6 px is about 0.2 deg, 17 px about 0.6 deg
+    near = [replace(d, x_px=d.x_px + 6.0) for d in dets]
+    far = [replace(d, x_px=d.x_px + 17.0) for d in dets]
+    assert pps._blind_verify_score(_right(), near, tree) >= 0.9 * head
+    assert pps._blind_verify_score(_right(), far, tree) <= 0.3 * head
 def test_a_pose_the_search_count_refuses_is_kept_where_the_pool_stands_it_out(monkeypatch: pytest.MonkeyPatch) -> None:
     # 12 against 9 elsewhere is 1.33 times, under the 1.5: by the search's count the pose is refused, as it was
     dets = _sky()
