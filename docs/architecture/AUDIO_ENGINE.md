@@ -4,12 +4,14 @@ Status: **Locally implemented and tested capability**. Pure mappings and the mus
 covered by property tests (`[tested]`); the Web Audio graph and the three musical directions over
 the landing are exercised and measured in headless Chrome on macOS (`[tested]`). The primary audio
 architecture is music first (section 13): a composed, adaptive musical score in which the catalog
-stars on screen play the data layer (`apps/web/src/audio/music/`). The continuous Planck-voice sky
+stars in the 3D renderer camera's view play the data layer (`apps/web/src/audio/music/`); on a solved
+photo that camera is covered and its stars are not the ones the screen shows (section 13.7,
+`[tested]`). The continuous Planck-voice sky
 feed (`SkyAudioFeed`, section 8) remains implemented and tested, with the application's `skyAudio`
 singleton configured with continuous star voices disabled (`voices: false`). Where the music's
 samples are served (development with `serveSources.mjs`, or a build given
 `VITE_ALBEDIAN_MUSIC_SOURCES`), enabling audio plays the soundtrack live: its director picks a piece
-for the moment of the visit, and the feed hands it the stars on screen (section 13.7). Where they
+for the moment of the visit, and the feed hands it the stars in that camera's view (section 13.7). Where they
 are not (a production build today, or development without the sources server), and with the Music
 setting off, no music plays, the feed loads no tile for it, the disclosure says so and the Music
 control is not shown; enabling audio then plays only the UI detent.
@@ -39,7 +41,7 @@ Harnesses: [`apps/web/spike/music/`](../../apps/web/spike/music/) (music directi
 ```mermaid
 flowchart LR
     subgraph Pure["Pure (Node-testable)"]
-        Sky["skySources.ts<br/>catalog stars on screen,<br/>camera orientation in ICRS"]
+        Sky["skySources.ts<br/>catalog stars in the camera's view,<br/>camera orientation in ICRS"]
         Inputs["AudioSourceInput[]<br/>sky brightness, unveil,<br/>regime, orientation"]
         Sky --> Inputs
         Plan["planVoice()<br/>mappings.ts"]
@@ -67,7 +69,7 @@ flowchart LR
 |---|---|
 | `mappings.ts` | Every data-to-parameter mapping (pure). |
 | `voicePlanning.ts` | Input types, `planVoice`, `selectVoices`, identity pitches, listener geometry (pure). |
-| `skySources.ts` | The catalog stars on screen as `AudioSourceInput`s from core and astro tiles, and the camera's orientation in ICRS (pure). |
+| `skySources.ts` | The catalog stars in the camera's view as `AudioSourceInput`s from core and astro tiles, and the camera's orientation in ICRS (pure). |
 | `SkyAudioFeed.ts` | Follows the camera pose each frame while audio is on, with its own tile loader; the `skyAudio` singleton (section 8). |
 | `audioCredits.ts` | The credit lines for Omnitone, its SADIE filters and the chapel response, and the URL of `assets/THIRD_PARTY_NOTICES.txt` (section 7). |
 | `dsp.ts` | Seeded noise, diffuse-field encodings, soft-clip curve, Schroeder phases, PeriodicWave coefficients, pulse-train series, IR energy normalization (pure). |
@@ -319,7 +321,7 @@ for byte.
 
 ## 8. Integration with the viewport and renderer
 
-**The catalog stars on screen drive the feed when `voices` is enabled.** `SkyAudioFeed` turns each
+**The catalog stars in the renderer camera's view drive the feed when `voices` is enabled.** `SkyAudioFeed` turns each
 camera pose into sources and the listener's orientation (`[tested]`). Each renderer exposes
 `getCameraSkyPose()`, and `SpatialObservatoryViewport.tsx` calls `skyAudio.follow(pose)` each
 animation frame while audio is on and `skyAudio.setEvidenceClass()` with the evidence class of the
@@ -327,11 +329,11 @@ drawn `catalog_stars` layer. With any renderer that reports no pose, the sky is 
 audio plays only the detent.
 
 The application's `skyAudio` singleton is constructed with continuous star voices disabled
-(`voices: false`, `[tested]`). Under the music-first architecture (section 13), the catalog stars on
-screen are voiced as discrete musical notes inside a composed arrangement rather than as continuous
+(`voices: false`, `[tested]`). Under the music-first architecture (section 13), the catalog stars in
+that view are voiced as discrete musical notes inside a composed arrangement rather than as continuous
 sustained Planck-spectrum drones. With `voices: false`, `skyAudio` schedules no continuous star
 voices. When a music direction plays, it is built with that music as its `music` target: it loads
-the tiles in view and hands the stars on screen, with their screen positions and tile values, to
+the tiles in view and hands the stars in view, with their positions across that view and tile values, to
 `setMusicStars` (`[tested]` on the committed release, Segin's `14806 K` included), never to
 `setSources`. With no direction chosen it has no music target, updates listener orientation with
 the camera and loads no star tiles, so enabling audio plays only the UI detent. A `SkyAudioFeed`
@@ -344,7 +346,8 @@ constructed with `voices: true` performs the continuous star-voice pipeline desc
   turned parent, the ICRS sphere centred on the camera, a camera turned inside a moved rig) and
   checks that every star sounds from the direction the camera sees it drawn. The stars sit at
   infinity, as drawn, so there is no parallax.
-- **Which stars.** Those on screen (inside the frustum) and brighter than the star field's limiting
+- **Which stars.** Those in the renderer camera's view (inside its frustum, whether or not that view is
+  shown; section 13.7) and brighter than the star field's limiting
   magnitude, from the release the star field draws. Each becomes a `star` source with its core
   tile's ICRS direction and Bailer-Jones (2021) median distance and its astro tile's GSP-Phot
   temperature and FLAME luminosity medians. A value Gaia DR3 lacks stays null, and that star is
@@ -363,7 +366,7 @@ constructed with `voices: true` performs the continuous star-voice pipeline desc
   Sound cannot show a class, so an inspector should disclose it; `getSnapshot()` passes it through.
 
 What the real rows give (tested, `skySources.test.ts` and `skyAudioFeed.test.ts`): in a 20 degree
-view on Cassiopeia, 289 stars are on screen and 105 of them have all three values. Segin (eps Cas:
+view on Cassiopeia, 289 stars are in view and 105 of them have all three values. Segin (eps Cas:
 14,806 K, 3,062 Lsun, 140.4 pc) plans at -23.0 dBFS, 6.3 dB above Achird (eta Cas: 5,726 K,
 1.27 Lsun, 5.92 pc), though both are G 3.3, because Segin's bolometric flux is the larger; its
 centroid is 2.6 times higher. Caph, Schedar and Ruchbah there, and Sirius and Vega elsewhere, are
@@ -678,7 +681,7 @@ proposed for subsequent units (`[proposed]`).
   compact catalog stars play discrete struck notes (hand chimes, vibraphone, glockenspiel) while
   harmonic pads, pipe organ manuals and recorded beds sustain the underlying harmony.
 - **(b) A "listen to this view" sweep.** Realized in section 13 (`[tested]`): `starSweep` orders the
-  loudest complete stars on screen from left to right (`screenX`) and steps through them on the beat
+  loudest complete stars in the camera's view from left to right (`screenX`) and steps through them on the beat
   subdivisions of each bar.
 - **(c) Show what is sounding (`[proposed]`).** Mark the voiced stars on screen, as an animated plot's
   cursor does (Tucker Brown et al.), since listeners missed how the sounds relate to the image
@@ -722,14 +725,14 @@ headless Chrome render pipeline and the development sources server live in
 2. **Strict separation of composed music, recordings and catalog data.** Every part and every event
    carries an explicit `kind` (`'composed' | 'data' | 'recording'`). In each arrangement, exactly
    one part is marked `'data'`; every note in that part is derived deterministically from a catalog
-   star on screen (`[tested]`, `directions.test.ts`). Composed pads, organs, bass lines, drums and
+   star in the camera's view (`[tested]`, `directions.test.ts`). Composed pads, organs, bass lines, drums and
    reverb tails are disclosed as composed music and never described as astronomical measurements.
 3. **Every data note stays inside the active harmony.** The score specifies each bar's chord (or, in
    Direction C when a bar's chord cannot be measured from the recording with sufficient margin, the
    excerpt key's pentatonic scale). A star's catalog temperature selects which tone of that chord
    and register it plays, so the data layer never clashes with the harmony while preserving a
    strictly monotone mapping from temperature to pitch within every bar (`[tested]`).
-4. **Silence on missing catalog inputs.** In keeping with rule 2 (section 1), a star on screen that
+4. **Silence on missing catalog inputs.** In keeping with rule 2 (section 1), a star in the camera's view that
    lacks a Gaia DR3 effective temperature (`teffK`), FLAME luminosity (`luminositySolar`) or
    Bailer-Jones distance (`distancePc`) returns `null` from `starNote` and plays nothing
    (`[tested]`). On the landing view, the brightest naked-eye stars lacking Gaia DR3 GSP-Phot/FLAME
@@ -752,7 +755,7 @@ tests):
 
 On the WebGPU landing view (`landingPose()`, `2025-03-07T11:00:00Z`, field centre RA $270.04^\circ$,
 Dec $-31.81^\circ$, vertical FOV $26^\circ$ at $16:9$, limiting magnitude $6.5$), `483` catalog
-stars lie on screen and `171` carry complete Gaia DR3 temperature, luminosity and distance values
+stars lie in view and `171` carry complete Gaia DR3 temperature, luminosity and distance values
 (`[tested]`). In a D minor bar over `D4` to `D6` (`MIDI 62..86`), the eight loudest complete stars
 sweep left to right as `A4, D4, F4, F4, A4, A5, F4, A4` (`starNotes.test.ts`, `[tested]`).
 
@@ -925,7 +928,7 @@ moments of a visit, a piece plays through, a silence follows, then another piece
 - **The registry.** `SOUNDTRACK` in
   [`apps/web/src/audio/music/soundtrack.ts`](../../apps/web/src/audio/music/soundtrack.ts) lists
   each piece with its id, title, the moments it fits, its credit lines and how it is arranged from
-  the stars on screen. The organ and pulse fits arriving and Back to Moment; the ambient beats fit
+  the stars in the camera's view. The organ and pulse fits arriving and Back to Moment; the ambient beats fit
   the reveal, looking around and a star's card; Signal to Noise (the recording) fits travel. A new
   piece drops in as one more entry.
 - **The moments.** [`soundtrackMoment.ts`](../../apps/web/src/audio/music/soundtrackMoment.ts) reads
@@ -936,6 +939,19 @@ moments of a visit, a piece plays through, a silence follows, then another piece
   (everything else). The viewport's hook puts it in `appSoundtrackMoment`, which the app's engine
   follows. The renderer's own Go There and regime flights do not change the session's navigation, so
   they are not travel yet (`[open]`); `setMusicMoment` is ready for them.
+- **Which stars play** (`[tested]` by measure). The music's stars have one source: the
+  feed follows the 3D renderer's camera (`skyAudio.follow` with `getCameraSkyPose()` in
+  `SpatialObservatoryViewport.tsx`), not the screen. That camera is aimed at a sky only on the predicted
+  sky (`lookAtSky`, `lookAtSkyView`); on a solved photo it stays where it was, covered and not drawn.
+  Measured on a build whose audio and viewport code is the same as at `ce73cd118`, in headless Chrome
+  at 1512 by 900 with Sound turned on by a click: on
+  `rp-b-16` the notes' view is centred at RA 127.7 and Dec +81.6 degrees (a 56 degree field, 32 music
+  stars) on the photo, on Real sky and through the flight to Altair, about 89 degrees from the Altair
+  the screen shows; on `rp-b-12` at RA 0.0 and Dec 0.0, about 79 degrees from the Rigel the screen
+  shows; on `rp-c-03` at RA 335.7 and Dec +29.2 while the screen shows the Moon's sky. The view does
+  not move when the screen changes, and through the flight the music is handed no new stars. So on a
+  solved photo the notes are of catalog stars the screen does not show. Notes from the sky the screen
+  shows are `[proposed]`.
 - **The director.** `SoundtrackDirector` is pure: the music layer passes it the AudioContext's
   clock and carries out its commands (`play`, `fade`). A piece plays through; then silence for a gap
   drawn uniformly from `20` to `60 s`; then a piece that fits the moment and is not the one just
@@ -953,7 +969,7 @@ moments of a visit, a piece plays through, a silence follows, then another piece
 - **Playing.** `ObservatoryAudioEngine.enable()`, inside the user's gesture, starts the
   `MusicLayer` on the engine's context into a music input on the master bus, so the header slider,
   the fades and the limiter apply to it; `disable()` fades it out over `0.25 s` and stops it. Each
-  pass is arranged from the stars with a temperature, a luminosity and a distance on screen when it
+  pass is arranged from the stars with a temperature, a luminosity and a distance in the camera's view when it
   starts. The first pass after Audio on waits up to `8 s` for stars (on a cold start the astro tiles
   arrive several seconds after Audio on), loading its composed parts' samples meanwhile
   (`[tested]`). The Audio bar shows the stored volume whether audio is on or off.
@@ -974,7 +990,7 @@ moments of a visit, a piece plays through, a silence follows, then another piece
   missing the music stays silent and `getMusicStatus()` names it; nothing stands in for it
   (`[tested]`). While Audio is on the layer then tries again after `15`, `30` and `60 s` and every
   `120 s` after, on the context's clock (so not while it is suspended), fetching only what it still
-  lacks; `retryAtSec` in the status says when. While a try runs the music takes the stars on screen
+  lacks; `retryAtSec` in the status says when. While a try runs the music takes the stars in the camera's view
   again, so the pass it recovers with plays them (`[tested]`). When a try succeeds the music plays, and the Music
   control and the disclosure come back by themselves. There is no try with no sources base or with
   Audio off (`[tested]`). How the samples reach a production build (a trimmed, encoded set in the build, or
