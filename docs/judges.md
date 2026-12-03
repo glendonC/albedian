@@ -84,12 +84,12 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
   of 60 public test photos; an independent solver, astrometry.net, judged 15 of them correct and 3 imprecise, could
   not check the other 4, and found none wrong ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The
   sample night is one that calibrates: astrometry.net confirmed all 43 of its catalog matched stars.
-- Not every photo comes back restored. Of the 60 public test photos, the restore gives back 38 restored; 17
+- Not every photo comes back restored. Of the 60 public test photos, the restore gives back 37 restored; 18
   come back as the original, because the restore's own check found a change it had made that it could not
-  confirm as the camera's (on 11 it had smoothed lit foreground such as trees, rocks and buildings, on 6 it had
+  confirm as the camera's (on 12 it had smoothed lit foreground such as trees, rocks and buildings, on 6 it had
   smoothed stars it does not keep, such as trailed or soft ones); and 5 are not restored at all, because their
-  sky is so close to black that its faintest noise is cut off. Measured on 29 and 30 November 2026 with the
-  restore's code at revision 23; revision 24 changed only a clip's playback copy.
+  sky is so close to black that its faintest noise is cut off. Measured on 2 December 2026 with the restore's
+  code at revision 25.
 - The iPhone companion ([`apps/ios`](../apps/ios/README.md)) was built and tested only in the iOS Simulator and in
   tests on a Mac, never on an iPhone. It was built with Xcode 26.6 and needs iOS 26; its README says how to build
   it, and what the simulator shows. The simulator has no camera or motion sensors, so the companion takes no
