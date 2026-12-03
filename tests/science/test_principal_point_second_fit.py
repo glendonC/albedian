@@ -243,8 +243,17 @@ def _stub_look(passed: bool, trained: int, pairs: list[Any], free: bool) -> Any:
     [
         # First refused on 20 training pairs, no growth: made again on the first pairs, kept when it passes
         (8, 8, {"first": (False, 20), "again": (True, 20)}, "again", "first"),
-        # First refused, grown refused: the first is kept, and made again on its own pairs
-        (8, 12, {"first": (False, 20), "grown": (False, 30), "again": (True, 20)}, "again", "first"),
+        # First refused, grown refused having trained on more: made again on the grown pairs (principal-point-near-one)
+        (8, 12, {"first": (False, 20), "grown": (False, 30), "again": (True, 30)}, "again", "grown"),
+        # The same, the first having trained on 6 and the grown on 20 (rp-a-04's shape): made again on the grown pairs
+        (8, 12, {"first": (False, 6), "grown": (False, 20), "again": (True, 20)}, "again", "grown"),
+        # The grown look short of 16 and the first shorter: no second fit
+        (8, 12, {"first": (False, 6), "grown": (False, 15)}, "first", None),
+        # The grown look trained on no more than the first: the first's own pairs
+        (8, 12, {"first": (False, 20), "grown": (False, 20), "again": (True, 20)}, "again", "first"),
+        (8, 12, {"first": (False, 24), "grown": (False, 18), "again": (True, 24)}, "again", "first"),
+        # The second fit of the grown pairs refused: the pose keeps its first look
+        (8, 12, {"first": (False, 6), "grown": (False, 20), "again": (False, 20)}, "first", "grown"),
         # Too few first pairs to look at, grown refused: the grown look is kept and made again on the grown pairs
         (4, 12, {"grown": (False, 30), "again": (True, 30)}, "again", "grown"),
         # First refused, grown passes: the grown look, no second fit
@@ -288,3 +297,33 @@ def test_only_a_refused_kept_look_trained_on_sixteen_is_made_again(
         assert again == []
     else:
         assert again == [len(first_pairs if again_on == "first" else grown_pairs)]
+
+from hypothesis import given, settings, strategies as st  # noqa: E402
+@settings(max_examples=60, deadline=None)
+@given(first_trained=st.integers(3, 40), grown_trained=st.integers(3, 40))
+def test_property_the_second_fit_is_made_on_the_refused_look_that_trained_on_the_most_pairs_and_only_from_sixteen(
+    first_trained: int, grown_trained: int,
+) -> None:
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        first_pairs = [(i, i, 1.0) for i in range(8)]
+        grown_pairs = [(i, i, 1.0) for i in range(12)]
+        monkeypatch.setattr(pps, "_associate_detections", lambda *args, **kwargs: (list(first_pairs), 50))
+        monkeypatch.setattr(pps, "_grow_first_association", lambda *args, **kwargs: list(grown_pairs))
+        calls: list[int] = []
+        def look(initial_wcs: Any, pairs: list[Any], *args: Any, free_principal_point: bool = False) -> Any:
+            if free_principal_point:
+                calls.append(len(pairs))
+                return _stub_look(False, 99, pairs, True)
+            return _stub_look(False, first_trained if pairs == first_pairs else grown_trained, pairs, False)
+        monkeypatch.setattr(pps, "_held_out_look", look)
+        tiles = pps._get_tile_index()
+        pps._look_at_pose(
+            _camera(), catalog_stars=None, tile_index=tiles, epoch_jyear=tiles.epoch_jyear, sky_frame=None,
+            whole_sky=False, width=WIDTH, height=HEIGHT, eval_pool=[], sky_fraction=1.0, _preset_initial_radius_px=None,
+            _preset_initial_wcs=None,
+        )
+    best = max(first_trained, grown_trained)
+    if best < pps.PRINCIPAL_POINT_MIN_PAIRS:
+        assert calls == []
+    else:
+        assert calls == [len(grown_pairs) if grown_trained > first_trained else len(first_pairs)]

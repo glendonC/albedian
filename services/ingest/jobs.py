@@ -1870,7 +1870,9 @@ SOLVE_PRODUCER_FILES = (
 # count, then through the same gate (`phone_photo_solver.BLIND_VERIFY_V`, sci-blind); 47, a tagged photo is searched at
 # its tag's field with the wide gate and catalog as before 46, and the narrow gate and the rungs are searched only
 # after the tag's field in both passes and the generic search have failed it, so a photo any of them calibrates keeps that
-# pose (`phone_photo_solver.horizon_fallback_plan`, `solve_phone_photo`'s `tag_fallbacks`, sci-loss)
+# pose (`phone_photo_solver.horizon_fallback_plan`, `solve_phone_photo`'s `tag_fallbacks`, sci-loss); and a pose whose grown
+# association trained on 16 pairs or more and was refused gets the second fit with the principal point freed, as a first
+# look that trained on that many did, the gate unchanged (`phone_photo_solver.PRINCIPAL_POINT_MIN_PAIRS`, sci-near)
 SOLVE_PRODUCER = Producer("albedian.solve_chain", 47, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of

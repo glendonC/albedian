@@ -1616,6 +1616,8 @@ FEW_PAIR_DISTORTION_REG_WEIGHTS: tuple[float, float] = (50.0, 120.0)
 # reached 16 [tested,
 # .lead/kiro/reports/SOLVER/fit-fidelity-zero.md]
 PRINCIPAL_POINT_MIN_PAIRS = 16
+BROWN_K1_BOUND = 0.14
+BROWN_K2_BOUND = 0.045
 PRINCIPAL_POINT_RANGE_FRACTION = 0.03
 PRINCIPAL_POINT_REG_WEIGHT = 0.02
 
@@ -1729,8 +1731,8 @@ def _refine_phone_camera_wcs(
     )
     reg_k1, reg_k2 = float(reg_weights[0]), float(reg_weights[1])
     x0 = np.array([0.0, 0.0, 0.0, fov0, k1_0, k2_0], dtype=np.float64)
-    k1_bound = 0.05 if lens_model == "kannala-brandt" else 0.14
-    k2_bound = 0.025 if lens_model == "kannala-brandt" else 0.045
+    k1_bound = 0.05 if lens_model == "kannala-brandt" else BROWN_K1_BOUND
+    k2_bound = 0.025 if lens_model == "kannala-brandt" else BROWN_K2_BOUND
     lb = np.array([-0.15, -0.15, -0.15, max(REFINE_FOV_MIN_DEG, fov0 * 0.88), -k1_bound, -k2_bound], dtype=np.float64)
     ub = np.array([0.15, 0.15, 0.15, min(145.0, fov0 * 1.12), k1_bound, k2_bound], dtype=np.float64)
     if fit_principal_point:
@@ -3069,6 +3071,7 @@ def _look_at_pose(
     # A first look that did not pass, or too few pairs to look at, gets one more look on the first association grown
     # (association-grow-one), taken only when it passes. Only the app's own searches: the stored-pixel handover and
     # the astrometry.net stage's candidate keep their one look
+    refused_grown: tuple[_HeldOutLook, list[tuple[int, int, float]]] | None = None
     if (look is None or not look.passed_gate) and _preset_initial_wcs is None:
         grown_pairs = _grow_first_association(initial_wcs, eval_pool, v_ra, v_dec, init_pairs, first_radius_px)
         if len(grown_pairs) > len(init_pairs) and len(grown_pairs) >= 6:
@@ -3077,13 +3080,28 @@ def _look_at_pose(
             )
             if second.passed_gate or look is None:
                 look, kept_pairs = second, grown_pairs
+            else:
+                refused_grown = (second, grown_pairs)
     # principal-point-second-fit-one: only when the pose's own looks are all refused and the one it kept trained on at
     # least `PRINCIPAL_POINT_MIN_PAIRS` pairs, that look is made again on the same pairs and split with the principal
     # point freed, and taken only when the unchanged gate passes it; its names are then placed by that fit. A look
     # that passes, or one trained on fewer pairs, is the pose's as it was
-    if look is not None and not look.passed_gate and len(look.train_tuples) >= PRINCIPAL_POINT_MIN_PAIRS:
+    # The look made again is the refused one that trained on the most pairs: the grown association's look, refused
+    # beside a first look that trained on fewer, is the one that can reach 16 (principal-point-near-one)
+    second_fit_look, second_fit_pairs = look, kept_pairs
+    if (
+        refused_grown is not None
+        and look is not None
+        and len(refused_grown[0].train_tuples) > len(look.train_tuples)
+    ):
+        second_fit_look, second_fit_pairs = refused_grown
+    if (
+        second_fit_look is not None
+        and not second_fit_look.passed_gate
+        and len(second_fit_look.train_tuples) >= PRINCIPAL_POINT_MIN_PAIRS
+    ):
         again = _held_out_look(
-            initial_wcs, kept_pairs, eval_pool, v_ra, v_dec, width, height, deg_in_px, sky_fraction,
+            initial_wcs, second_fit_pairs, eval_pool, v_ra, v_dec, width, height, deg_in_px, sky_fraction,
             free_principal_point=True,
         )
         if again.passed_gate:
