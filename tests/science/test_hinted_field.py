@@ -6,7 +6,7 @@ real photos (run combined2, rp-b-04 and rp-a-06, both judged by the check; both 
   the catalog; the refinement's field also could not go under 25 deg
 - a tag a few percent off the true field (rp-a-06: 3.2 percent): the pair search finds a pose only within about 1.5
   percent of the true field
-The fix searches the tag's field and its near multiples, shrinks the gate with the field below 60 deg and grows the
+The fix searches the tag's field, then its near multiples where the tag's own field gives no pose that passes the gate, shrinks the gate with the field below 60 deg and grows the
 catalog with it. The held-out gate and every refusal are unchanged, and no field the search tries is recorded unless the
 fit at it passes the gate.
 """
@@ -70,14 +70,6 @@ def test_a_wide_field_search_is_exactly_the_old_one() -> None:
         assert pps.horizon_catalog_size(fov) == 110
 
 
-def test_the_tag_fields_are_its_models_then_its_first_field_times_each_rung() -> None:
-    models = [(63.4, "brown-conrady"), (63.4, "kannala-brandt")]
-    out = pps.tag_field_models(models)
-    assert out[:2] == models
-    assert [round(f / 63.4, 10) for f, _ in out[2:]] == [0.97, 1.03, 0.94, 1.06]
-    assert {m for _, m in out[2:]} == {"brown-conrady"}
-
-
 @settings(max_examples=200, deadline=None)
 @given(fov=st.floats(min_value=0.0, max_value=180.0, allow_nan=False))
 def test_pbt_the_gate_never_widens_and_a_narrow_frame_holds_as_many_stars_as_at_60_deg(fov: float) -> None:
@@ -126,3 +118,56 @@ def test_a_wrong_time_gives_no_calibrated_pose_whatever_fields_are_tried() -> No
         solution = _solve(spec, tag, utc="2031-02-01T09:30:00+00:00")
         assert solution.status != "calibrated", (tag, solution.warnings)
 
+# --- The rungs are a fallback (tag-rungs-2): a photo whose own field passes the gate keeps its pose ---------------------
+def _record_horizon_searches(monkeypatch: pytest.MonkeyPatch) -> list[list[tuple[float, str]]]:
+    calls: list[list[tuple[float, str]]] = []
+    real = pps._search_horizon_attitude
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        calls.append([(float(f), m) for f, m in args[7]])
+        return real(*args, **kwargs)
+    monkeypatch.setattr(pps, "_search_horizon_attitude", spy)
+    return calls
+def test_the_rung_models_are_the_first_field_times_each_rung_and_nothing_else() -> None:
+    out = pps.tag_rung_models([(63.4, "brown-conrady"), (63.4, "kannala-brandt")])
+    assert [round(f / 63.4, 10) for f, _ in out] == [0.97, 1.03, 0.94, 1.06]
+    assert {m for _, m in out} == {"brown-conrady"}
+def test_a_tag_that_passes_the_gate_alone_never_searches_the_rungs(monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = suite.build_suite("ci")[0]
+    calls = _record_horizon_searches(monkeypatch)
+    solution = _solve(spec, spec.fov_deg)
+    assert solution.status == "calibrated", solution.warnings
+    assert len(calls) == 1
+    assert {round(f, 6) for f, _ in calls[0]} == {round(spec.fov_deg, 6)}
+def test_a_tag_that_fails_the_gate_alone_goes_on_to_the_rungs_and_is_kept_only_if_the_fit_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = suite.build_suite("ci")[0]
+    tag = spec.fov_deg * 1.06
+    calls = _record_horizon_searches(monkeypatch)
+    solution = _solve(spec, tag)
+    assert solution.status == "calibrated", solution.warnings
+    assert len(calls) == 2
+    assert {round(f / tag, 6) for f, _ in calls[0]} == {1.0}
+    assert [round(f / tag, 6) for f, _ in calls[1]] == list(pps.TAG_FIELD_RUNGS)
+def test_a_wrong_time_tries_the_rungs_and_still_gives_no_calibrated_pose(monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = suite.build_suite("ci")[0]
+    calls = _record_horizon_searches(monkeypatch)
+    solution = _solve(spec, spec.fov_deg, utc="2031-02-01T09:30:00+00:00")
+    assert solution.status != "calibrated"
+    # The solver retries (a second pass), and each pass searches the tag's field first and the rungs after it
+    assert len(calls) >= 2 and len(calls) % 2 == 0
+    for own, rungs in zip(calls[0::2], calls[1::2]):
+        assert {round(f / spec.fov_deg, 6) for f, _ in own} == {1.0}
+        assert [round(f / spec.fov_deg, 6) for f, _ in rungs] == list(pps.TAG_FIELD_RUNGS)
+def test_the_candidate_count_never_falls_when_the_rungs_are_searched_after_the_tags_field() -> None:
+    # The job refuses a count that falls within one pass, which failed 24 of 60 real photos in the first run of this change
+    spec = suite.build_suite("ci")[0]
+    frame = render.render_frame(spec, _catalog())
+    seen: list[tuple[int, int]] = []
+    solution = pps.solve_phone_photo(
+        frame.rgb, obs_utc_iso=spec.utc, observer_lat=spec.lat_deg, observer_lon=spec.lon_deg, camera_label=None,
+        fov_diagonal_deg=spec.fov_deg * 1.06, source_asset_id="src_" + "d" * 16, source_sha256="d" * 63 + "1",
+        solution_id="sol_hinted_field", on_candidate=lambda done, total: seen.append((done, total)),
+    )
+    assert solution.status == "calibrated", solution.warnings
+    assert len(seen) > 2
+    assert all(done <= total for done, total in seen)
+    assert all(b[0] >= a[0] for a, b in zip(seen, seen[1:])), seen

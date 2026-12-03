@@ -2168,19 +2168,17 @@ def horizon_catalog_size(narrowest_fov_deg: float) -> int:
 # The 35 mm tag gives the field to a few percent, and the pair search finds a pose only within about 1.5 percent of the
 # true field (the 0.85 deg window over pairs up to 0.85 of the diagonal): on rp-a-06 the tag's 63.4 deg, 3.2 percent over
 # the check's 61.5, found a wrong pose, and 61 to 62.5 deg found the check's to 0.4 deg [measured]. After the tag's own
-# field the horizon search tries these multiples of it, nearest first, and keeps the pose that holds most stars; the gate
-# is the same. The measured tag errors of the 14 tagged photos with a time and a place are 0.1 to 4.0 percent apart from
+# field fails the gate, the horizon search tries these multiples of it, nearest first, and keeps the pose that holds most
+# stars; a photo whose own field passes keeps its pose and never searches them (tag-rungs-2); the gate is the same. The measured tag errors of the 14 tagged photos with a time and a place are 0.1 to 4.0 percent apart from
 # the crops [measured, run combined2]; 3 percent steps over 6 percent either way cover them [proposed]
 TAG_FIELD_RUNGS = (0.97, 1.03, 0.94, 1.06)
 
 
-def tag_field_models(fov_models: Sequence[tuple[float, str]]) -> list[tuple[float, str]]:
-    """The horizon search's fields for a photo whose camera gives its field: the tag's own models, then the tag's
-    first field times each of `TAG_FIELD_RUNGS` (Brown-Conrady, the fit's own model; the fit frees the scale)."""
+def tag_rung_models(fov_models: Sequence[tuple[float, str]]) -> list[tuple[float, str]]:
+    """The fields the horizon search falls back on when the tag's own models give no pose that passes the gate: the
+    tag's first field times each of `TAG_FIELD_RUNGS` (Brown-Conrady, the fit's own model; the fit frees the scale)."""
     tag_fov = fov_models[0][0]
-    return [*fov_models, *((tag_fov * rung, "brown-conrady") for rung in TAG_FIELD_RUNGS)]
-
-
+    return [(tag_fov * rung, "brown-conrady") for rung in TAG_FIELD_RUNGS]
 def _search_horizon_attitude(
     pool: Sequence[SourceDetection],
     width: int,
@@ -3366,6 +3364,7 @@ def _solve_phone_photo_with(
     else:
         epoch_limitations = ()
     initial_wcs: PhoneCameraWCS | None = _preset_initial_wcs
+    horizon_fallback: Callable[[], PhoneCameraWCS | None] | None = None
     # The blind search's stars when it ran on the whole sky's tile stars (blind-sweep-one), and the candidates the
     # pass has counted, so a sweep counts on from them
     swept_blind: tuple[np.ndarray, np.ndarray] | None = None
@@ -3399,10 +3398,13 @@ def _solve_phone_photo_with(
             hint = (hint_vec, float(hint_radius_deg))
         # A field the camera's tag gives is tried with its near multiples; a field the caller sweeps, or none, is as it was
         tagged = fov_diagonal_deg is not None and fov_candidates_deg is None
-        horizon_fovs = tag_field_models(fov_models) if tagged else list(fov_models)
-        vis_idx = np.flatnonzero(above)[: horizon_catalog_size(min(f for f, _ in horizon_fovs))]
-        if vis_idx.size >= 6:
-            initial_wcs = _search_horizon_attitude(
+        def search_horizon(
+            fovs: Sequence[tuple[float, str]], progress: Callable[[int, int], None] | None
+        ) -> PhoneCameraWCS | None:
+            vis_idx = np.flatnonzero(above)[: horizon_catalog_size(min(f for f, _ in fovs))]
+            if vis_idx.size < 6:
+                return None
+            return _search_horizon_attitude(
                 pool,
                 width,
                 height,
@@ -3410,12 +3412,22 @@ def _solve_phone_photo_with(
                 enu_b[vis_idx],
                 ra_b[vis_idx],
                 dec_b[vis_idx],
-                horizon_fovs,
-                on_candidate,
+                list(fovs),
+                progress,
                 attitude_prior,
                 hint,
                 whole_pool=tagged,
             )
+        initial_wcs = search_horizon(fov_models, counting)
+        if tagged:
+            def fall_back() -> PhoneCameraWCS | None:
+                # The job's count never falls: the rungs' search counts on from the candidates the first has counted
+                done_before = counted[0]
+                def on_rung(done: int, total: int) -> None:
+                    if on_candidate is not None:
+                        on_candidate(done_before + done, done_before + total)
+                return search_horizon(tag_rung_models(fov_models), on_rung)
+            horizon_fallback = fall_back
 
     if initial_wcs is None and (sky_frame is None or catalog_stars is not None or whole_sky):
         if catalog_stars is not None:
@@ -3437,6 +3449,19 @@ def _solve_phone_photo_with(
         whole_sky=whole_sky, width=width, height=height, eval_pool=eval_pool, sky_fraction=sky_fraction,
         _preset_initial_radius_px=_preset_initial_radius_px, _preset_initial_wcs=_preset_initial_wcs,
     ) if initial_wcs is not None else None
+    # tag-rungs-2: only when the tag's own field gave no pose or one the gate refused, the near multiples of the tag's
+    # field are searched, and their pose is kept only when it passes the same gate; a photo the tag's field calibrates
+    # keeps that pose
+    if horizon_fallback is not None and (looked is None or looked.look is None or not looked.look.passed_gate):
+        rung_wcs = horizon_fallback()
+        if rung_wcs is not None:
+            other = _look_at_pose(
+                rung_wcs, catalog_stars=catalog_stars, tile_index=tile_index, epoch_jyear=epoch_jyear, sky_frame=sky_frame,
+                whole_sky=whole_sky, width=width, height=height, eval_pool=eval_pool, sky_fraction=sky_fraction,
+                _preset_initial_radius_px=_preset_initial_radius_px, _preset_initial_wcs=_preset_initial_wcs,
+            )
+            if other.look is not None and other.look.passed_gate:
+                looked = other
     # blind-sweep-one: only when the app's own blind search, on the whole sky's tile stars, found no pose or one the
     # gate refused, its fields are swept and the sweep's pose, where one stands out, looked at as the start's was,
     # kept only when it passes; else the solve is the start's, as it was. Nothing of the gate or its numbers moves

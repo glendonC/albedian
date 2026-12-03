@@ -1843,8 +1843,8 @@ SOLVE_PRODUCER_FILES = (
 # saturated source at the plateau's centre, as a top-code core is, in place of the peaks either side of it
 # (`detector.PLATEAU_LEVEL`, sci-detect), and the phone solver's pool breaks a tie between flat-topped stars by the
 # light round each (`phone_photo_solver.FLAT_TIE_TOLERANCE`, sci-rank); 46, two causes. (1) A photo with a time and a
-# place and a camera's 35 mm field is searched at that field and at 0.97, 1.03, 0.94 and 1.06 times it, over the whole
-# pool, and a field under 60 degrees narrows the search's angle gate and grows its catalog with it, the refinement's field
+# place and a camera's 35 mm field is searched at that field, and only where that gives no pose that passes the gate also
+# at 0.97, 1.03, 0.94 and 1.06 times it, over the whole pool, and a field under 60 degrees narrows the search's angle gate and grows its catalog with it, the refinement's field
 # going down to 5 degrees (`phone_photo_solver.TAG_FIELD_RUNGS`, `NARROW_FIELD_DEG`, `REFINE_FOV_MIN_DEG`, sci-hinted).
 # (2) Where the blind sweep's own count keeps no pose, its poses are compared by the ranked pool's first 65 detections
 # against every tile star to V 6.0, and the best is kept where it stands 1.5 times over any pose 5 deg away by that
