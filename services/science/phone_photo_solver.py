@@ -41,7 +41,7 @@ import itertools
 import json
 import math
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from scipy import optimize
@@ -2306,6 +2306,35 @@ def _blind_search_catalog(tile_index: "_TileStarIndex", epoch_jyear: float) -> t
     return ra, dec
 
 
+# blind-verify-one [proposed]: how the sweep's poses are compared across the sky. A pose is counted as the search
+# counts it, by how many of the 24 triangle detections lie within 0.42 deg of a star of the blind catalog, which holds
+# the whole sky's 400 brightest stars (to V 3.8, not 5.5, where the cap binds). A frame holds 25 to 60 of them and the
+# top 24 detections on average 10 of them, so the right pose scored 10 or 11 against 8 of chance and the
+# BLIND_SWEEP_STANDS_OUT test, which is kept as it is, refused it (rp-a-04 1.38, rp-a-06 1.25 times) [measured in
+# .lead/kiro-overnight/sci-blind.md]. The poses the sweep already scored are compared again by the same 0.42 deg count of
+# the ranked pool's first BLIND_VERIFY_DETECTIONS detections against every tile star to BLIND_VERIFY_V, so the right
+# pose counts every star it holds and a wrong one only the chance share of them. Which poses exist is unchanged; the
+# 1.5 times, the 5 deg and the gate that follows are unchanged
+BLIND_VERIFY_V = 6.0
+BLIND_VERIFY_DETECTIONS = 65
+def _blind_verify_vectors(tile_index: "_TileStarIndex", epoch_jyear: float) -> np.ndarray:
+    """Unit vectors of every tile star to BLIND_VERIFY_V at the photo's epoch, the stars a sweep pose is compared by."""
+    _, ra, dec, _ = tile_index.query_bright(v_limit=BLIND_VERIFY_V, max_stars=10**8, epoch_jyear=epoch_jyear)
+    return _radec_to_vec_batch(ra, dec)
+def _blind_verify_score(wcs: PhoneCameraWCS, pool: Sequence[SourceDetection], tree: Any) -> int:
+    """How many of the pool's first BLIND_VERIFY_DETECTIONS detections lie within 0.42 deg of a tile star under this pose."""
+    head = list(pool[:BLIND_VERIFY_DETECTIONS])
+    if not head:
+        return 0
+    ra, dec = wcs.pixel_to_world_batch(
+        np.array([d.x_px for d in head], dtype=np.float64), np.array([d.y_px for d in head], dtype=np.float64)
+    )
+    ok = np.isfinite(ra) & np.isfinite(dec)
+    if not np.any(ok):
+        return 0
+    chord = 2.0 * math.sin(math.radians(0.42) / 2.0)
+    distance, _ = tree.query(_radec_to_vec_batch(np.asarray(ra)[ok], np.asarray(dec)[ok]))
+    return int(np.count_nonzero(distance <= chord))
 # blind-sweep-one: the fields the blind search sweeps when the pose from its start does not pass the held-out gate or
 # it found none, as factors of the start's field: the 45 rungs 3 percent apart from 0.40 to 1.47 but the start's own
 # (0.40 x 1.03^31, 1.0 to four places), the nearest first.
@@ -2522,6 +2551,7 @@ def _blind_sweep_poses(
     start: tuple[float, str],
     on_candidate: Callable[[int, int], None] | None,
     counted: int,
+    verify_vectors: np.ndarray | None = None,
 ) -> list[PhoneCameraWCS]:
     """blind-sweep-one: the blind search at each field of `BLIND_SWEEP_FACTORS` times the start's, nearest first,
     and the best-scored pose across the fields (the nearer field on a tie), as a list of one, where it scores at
@@ -2531,10 +2561,18 @@ def _blind_sweep_poses(
     so far. The catalog triangles are built once at the widest field's reach and cut at each field's
     (`_BlindTriangles.within`). The count goes on from `counted`, so the job's count never falls: the sweep's total
     at its start, then the count each field reached at its end (one report a field, not one a candidate, so a job
-    reports about as many transitions as it did)."""
+    reports about as many transitions as it did).
+    blind-verify-one: with `verify_vectors` (the tile stars to BLIND_VERIFY_V), the poses are compared by
+    `_blind_verify_score` where the search's own count keeps no pose: the best pose by that score must still reach
+    BLIND_MIN_SCORE by the search's count and be BLIND_SWEEP_STANDS_OUT times the best of any pose over
+    BLIND_SWEEP_APART_DEG away by that score. The search's count is tried first and its pose kept as it was."""
     det_sub = list(pool[:BLIND_DETECTIONS])
     if len(det_sub) < 6 or len(cat_ra) < 6:
         return []
+    verify_tree = None
+    if verify_vectors is not None:
+        from scipy.spatial import cKDTree
+        verify_tree = cKDTree(verify_vectors)
     start_fov, lens_model = start
     fields = [start_fov * factor for factor in BLIND_SWEEP_FACTORS if start_fov * factor <= SEED_FOV_MAX_DEG]
     widest = _blind_catalog_triangles(cat_ra, cat_dec, min(0.85 * max(fields), 75.0))
@@ -2545,7 +2583,7 @@ def _blind_sweep_poses(
     stop_at = max(10, len(det_sub) - 3)
     if on_candidate is not None:
         on_candidate(counted, total)
-    scored: list[tuple[int, int, PhoneCameraWCS, np.ndarray]] = []
+    scored: list[tuple[int, int, PhoneCameraWCS, np.ndarray, int]] = []
     for order, fov_deg in enumerate(fields):
         reached = [0]
 
@@ -2561,17 +2599,27 @@ def _blind_sweep_poses(
             on_candidate(counted + order * per_field + reached[0], total)
         if wcs is not None:
             ra, dec = wcs.pixel_to_world(wcs.crpix_x, wcs.crpix_y)
-            scored.append((score, order, wcs, _radec_to_vec_batch(np.array([ra]), np.array([dec]))[0]))
+            compared = 0 if verify_tree is None else _blind_verify_score(wcs, pool, verify_tree)
+            scored.append((score, order, wcs, _radec_to_vec_batch(np.array([ra]), np.array([dec]))[0], compared))
         if score >= stop_at:
             break
     if not scored:
         return []
-    best_score, _, best_wcs, best_axis = min(scored, key=lambda entry: (-entry[0], entry[1]))
     apart = math.cos(math.radians(BLIND_SWEEP_APART_DEG))
-    elsewhere = max((entry[0] for entry in scored if float(entry[3] @ best_axis) < apart), default=0)
-    if best_score < BLIND_MIN_SCORE or best_score < BLIND_SWEEP_STANDS_OUT * elsewhere:
-        return []
-    return [best_wcs]
+    def standing_out(value: Callable[[tuple], int]) -> PhoneCameraWCS | None:
+        """The pose with the best `value` (the nearer field on a tie), where it reaches BLIND_MIN_SCORE by the search's
+        count and stands BLIND_SWEEP_STANDS_OUT times over the best `value` of any pose over BLIND_SWEEP_APART_DEG away."""
+        best = min(scored, key=lambda entry: (-value(entry), entry[1]))
+        elsewhere = max((value(entry) for entry in scored if float(entry[3] @ best[3]) < apart), default=0)
+        if best[0] < BLIND_MIN_SCORE or value(best) < BLIND_SWEEP_STANDS_OUT * elsewhere:
+            return None
+        return best[2]
+    # The search's own count decides first, as it always has; only where it keeps no pose are the poses compared by the
+    # pool against every tile star, so no pose the sweep kept before is lost or changed by it
+    kept = standing_out(lambda entry: entry[0])
+    if kept is None and verify_tree is not None:
+        kept = standing_out(lambda entry: entry[4])
+    return [] if kept is None else [kept]
 
 
 def _build_unresolved(
@@ -3394,7 +3442,8 @@ def _solve_phone_photo_with(
     # kept only when it passes; else the solve is the start's, as it was. Nothing of the gate or its numbers moves
     if swept_blind is not None and (looked is None or looked.look is None or not looked.look.passed_gate):
         for pose in _blind_sweep_poses(
-            pool, width, height, swept_blind[0], swept_blind[1], fov_models[0], on_candidate, counted[0]
+            pool, width, height, swept_blind[0], swept_blind[1], fov_models[0], on_candidate, counted[0],
+            verify_vectors=_blind_verify_vectors(tile_index, epoch_jyear),
         ):
             other = _look_at_pose(
                 pose, catalog_stars=catalog_stars, tile_index=tile_index, epoch_jyear=epoch_jyear, sky_frame=sky_frame,
