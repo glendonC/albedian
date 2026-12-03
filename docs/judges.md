@@ -80,12 +80,12 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
 
 ## What to expect
 
-- Many real night photos do not calibrate yet: on main at `d693352b8` on 2 December 2026 the product calibrated 22
-  of 60 public test photos; an independent solver, astrometry.net, judged 15 of them correct and 3 imprecise, could
-  not check the other 4, and found no photo solved to the wrong place and no false solve; on one disputed photo,
+- Many real night photos do not calibrate yet: at solve chain revision 46 (branch `kiro/sci-search` at `cad90ed96`, run on 2 December 2026) the product calibrated 25
+  of 60 public test photos; an independent solver, astrometry.net, judged 16 of them correct and 4 imprecise, could
+  not check the other 5, and found no photo solved to the wrong place and no false solve; on one disputed photo,
   `rp-a-12`, it calls two of the product's star names wrong
   ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The
-  sample night is one that calibrates: astrometry.net confirmed all 43 of its catalog matched stars.
+  sample night is one that calibrates: astrometry.net confirmed all 38 of its catalog matched stars in the run at revision 46 (all 43 on 29 November, on main at `3d9b8f0fc`).
 - Not every photo comes back restored. Of the 60 public test photos, the restore gives back 37 restored; 18
   come back as the original, because the restore's own check found a change it had made that it could not
   confirm as the camera's (on 12 it had smoothed lit foreground such as trees, rocks and buildings, on 6 it had
