@@ -1,6 +1,6 @@
 # Building Albedian with Kiro
 
-*Kiroween 2026 · Frankenstein · October 31 to December 1, 2026*
+*Kiroween 2026 · Frankenstein · October 31 to December 2, 2026*
 
 Albedian combines night photography, observational astronomy, spatial exploration and voice interaction. I wanted to bring out the detail in a night recording without introducing stars that the camera never captured, and let someone explore beyond that recording without confusing a simulation with an observation.
 
@@ -17,7 +17,7 @@ The most interesting experiment was the last one. I created a Kiro agent that co
 | Agent hooks | Trigger different verification workflows according to which part of the instrument changes. | 5 hooks, 31 recorded runs to 2 December |
 | Custom agents | Give an independent auditor a different role from the agent implementing a change. | Commit-specific PASS or FAIL verdicts backed by reproducible evidence |
 | Sub-agents | Gather context before writing specs and delegate independent fixes in isolated worktrees. | Parallel implementation and review across domain boundaries |
-| Correctness properties | Express scientific and interaction rules as properties rather than relying only on example outputs. | 7 requirements and 9 properties in the predicted-sky spec; a repository-wide suite of 211 files using property-based testing |
+| Correctness properties | Express scientific and interaction rules as properties rather than relying only on example outputs. | 7 requirements and 9 properties in the predicted-sky spec; a repository-wide suite of 210 files using property-based testing |
 | Kiro IDE | Coordinate specification, implementation, hooks and independent verification in the same development session. | 7 units landed during the November 10 and 11 lead session |
 
 ## 1. Specs: describing a sky the camera could not identify
@@ -170,7 +170,7 @@ I had intended to use Kiro to make an independent reviewer. Seeing that reviewer
 
 ### A verification protocol that other agents could use
 
-The repository's verdict directory contains 1,040 files, of which 721 have an explicit verdict line: 487 PASS and 234 FAIL. These are verdicts across tools, not unique defects or Kiro-only reviews. Later Claude Code audit lanes followed the Kiro auditor's protocol; 63 verdicts explicitly name its agent file and the later briefs retain the same ten checks.
+On December 2 the verdict directory held 1,058 files. 840 of them have a line naming the verdict as PASS or FAIL (591 PASS, 249 FAIL), counted with `grep -E "VERDICT.*(PASS|FAIL)"` on the first such line of each file. These are verdicts across tools, not unique defects or Kiro-only reviews. Later Claude Code audit lanes followed the Kiro auditor's protocol; 63 verdicts explicitly name its agent file and the later briefs retain the same ten checks.
 
 **What this gave me:** A reusable, adversarial review role established in Kiro, independent of the agent implementing the feature. Instead of asking for a second opinion, I could require a check against a particular patch and a reproduced reason for rejection.
 
@@ -210,7 +210,7 @@ During the November 10 and 11 Kiro lead session, seven units landed. The same se
 
 A night photograph can contain any combination of stars, sensor noise, missing metadata and poor viewing conditions. Testing one photograph with a known answer is useful, but it cannot establish that the application respects its scientific rules on different inputs.
 
-Kiro's spec workflow lets requirements be expressed as correctness properties. The predicted-sky spec contains REQ-SKY-1 through REQ-SKY-7 and the nine derived properties P-SKY-1 through P-SKY-9. The broader repository uses fast-check in 96 TypeScript files and Hypothesis in 115 Python files.
+Kiro's spec workflow lets requirements be expressed as correctness properties. The predicted-sky spec contains REQ-SKY-1 through REQ-SKY-7 and the nine derived properties P-SKY-1 through P-SKY-9. The broader repository uses fast-check in 96 TypeScript files and Hypothesis in 114 Python files.
 
 The following are examples of the actual application invariants that make this approach valuable, expressed here in plain language rather than quoted as exact spec text.
 
@@ -235,9 +235,9 @@ Together, the specs provide a place to define the expected behavior, the propert
 
 ## 7. Kiro IDE: bring the capabilities together
 
-The clearest example of these workflows operating together was the Kiro IDE lead session from November 10 at 07:40 through November 11 at 07:58, as recorded in the project logs.
+The clearest example of these workflows operating together was the Kiro IDE lead session from November 10 at 07:40 through November 11 at 07:58, as recorded in the project logs. That window holds 4,159 model requests and 2,884 commands. The table below gives the two whole days.
 
-|  | November 10 | November 11 |
+| Whole day | November 10 | November 11 |
 |---|---|---|
 | Model requests | 2,435 | 1,734 |
 | Commands | 1,667 | 1,224 |
