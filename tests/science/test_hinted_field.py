@@ -12,12 +12,15 @@ fit at it passes the gate.
 """
 from __future__ import annotations
 from dataclasses import replace
+import functools
 import math
 from typing import Any
+import numpy as np
 from hypothesis import HealthCheck, given, settings, strategies as st
 import pytest
 from research.benchmarks.phone_photos import render, stars, suite
 from services.science import phone_photo_solver as pps
+from services.science.wcs_models import SourceDetection
 
 _CATALOG: Any = None
 
@@ -138,7 +141,7 @@ def test_a_tag_that_passes_the_gate_alone_never_searches_the_rungs(monkeypatch: 
     assert solution.status == "calibrated", solution.warnings
     assert len(calls) == 1
     assert {round(f, 6) for f, _ in calls[0]} == {round(spec.fov_deg, 6)}
-def test_a_tag_that_fails_the_gate_alone_goes_on_to_the_rungs_and_is_kept_only_if_the_fit_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_tag_that_fails_the_gate_alone_goes_on_to_the_rungs_and_a_rung_pose_that_passes_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     spec = suite.build_suite("ci")[0]
     tag = spec.fov_deg * 1.06
     calls = _record_horizon_searches(monkeypatch)
@@ -171,3 +174,131 @@ def test_the_candidate_count_never_falls_when_the_rungs_are_searched_after_the_t
     assert len(seen) > 2
     assert all(done <= total for done, total in seen)
     assert all(b[0] >= a[0] for a, b in zip(seen, seen[1:])), seen
+
+
+def test_a_rung_pose_that_fails_the_gate_is_not_kept_in_place_of_the_tags_own_look(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The tag's field (1.06 times the true one) gives a pose whose look fails the gate; the rungs then give a pose that
+    # passes. Both looks are forced to fail the gate and told apart by their log odds: the tag's 0.0 (status
+    # "unresolved"), the rung's 50.0 (status "ambiguous", since its real held-out residuals hold 4 or more inliers)
+    spec = suite.build_suite("ci")[0]
+    real_look = pps._look_at_pose
+    seen: list[Any] = []
+    def forced(wcs: Any, **kwargs: Any) -> Any:
+        looked = real_look(wcs, **kwargs)
+        assert looked.look is not None
+        seen.append(looked.look)
+        failing = replace(looked.look, passed_gate=False, log_odds=0.0 if len(seen) % 2 == 1 else 50.0)
+        return replace(looked, look=failing)
+    monkeypatch.setattr(pps, "_look_at_pose", forced)
+    solution = _solve(spec, spec.fov_deg * 1.06)
+    # The solver makes a second pass when the first does not calibrate: each pass looks at the tag's pose, then the rung's
+    assert len(seen) >= 2 and len(seen) % 2 == 0
+    assert all(len(look.held_out_residuals_all) >= 4 for look in seen[1::2])
+    assert solution.status == "unresolved", solution.warnings
+    assert not any(f.evidence_class == "catalog_matched" for f in solution.findings)
+
+
+# --- A caller that sweeps fields keeps the search as it was (tag-rungs-1) ---------------------------------------------
+def _solve_swept(spec: Any, tag_deg: float, sweep: list[float], utc: str | None = None) -> Any:
+    frame = render.render_frame(spec, _catalog())
+    return pps.solve_phone_photo(
+        frame.rgb, obs_utc_iso=utc or spec.utc, observer_lat=spec.lat_deg, observer_lon=spec.lon_deg,
+        camera_label=None, fov_diagonal_deg=tag_deg, fov_candidates_deg=sweep, source_asset_id="src_" + "d" * 16,
+        source_sha256="d" * 63 + "1", solution_id="sol_hinted_field",
+    )
+@pytest.mark.parametrize("utc", [None, "2031-02-01T09:30:00+00:00"])
+def test_a_caller_that_sweeps_fields_searches_those_fields_once_and_never_the_rungs(
+    monkeypatch: pytest.MonkeyPatch, utc: str | None
+) -> None:
+    spec = suite.build_suite("ci")[0]
+    sweep = [round(spec.fov_deg * 1.06, 4)]
+    calls: list[tuple[list[tuple[float, str]], Any]] = []
+    real = pps._search_horizon_attitude
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        calls.append(([(float(f), m) for f, m in args[7]], kwargs.get("whole_pool")))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(pps, "_search_horizon_attitude", spy)
+    solution = _solve_swept(spec, spec.fov_deg, sweep, utc=utc)
+    assert calls, "the horizon search did not run"
+    for fovs, whole_pool in calls:
+        assert fovs == [(sweep[0], "brown-conrady")]
+        assert whole_pool is False
+    if utc is not None:
+        assert solution.status != "calibrated"
+
+
+# --- The pair window shrinks with the field: a trap the unshrunk gate falls into (narrow-field-1) ----------------------
+_TRAP_W, _TRAP_H, _TRAP_FOV = 1600, 1200, 20.0
+def _rotation(ax: float, ay: float, az: float) -> Any:
+    def turn(angle: float, i: int, j: int) -> Any:
+        m = np.eye(3)
+        m[i, i] = m[j, j] = math.cos(angle)
+        m[i, j], m[j, i] = -math.sin(angle), math.sin(angle)
+        return m
+    return turn(ax, 1, 2) @ turn(ay, 0, 2) @ turn(az, 0, 1)
+def _ray(x_deg: float, y_deg: float) -> Any:
+    v = np.array([math.tan(math.radians(x_deg)), math.tan(math.radians(y_deg)), 1.0])
+    return v / np.linalg.norm(v)
+@functools.lru_cache(maxsize=None)
+def _trap(offset_deg: float) -> tuple[list[Any], Any, float]:
+    """(detections, camera-frame catalog, focal px) of a 20 deg frame (tangent-plane offsets in degrees):
+    - 8 true stars, exactly where their detections are
+    - a cluster of 10 detections (one at the centre, 9 on a ring of 0.4 deg) where the sky holds no catalog star
+    - a decoy star S and a decoy X whose separation is the separation of the cluster's centre and the first true star
+      plus `offset_deg`. A pose that puts the cluster centre on S lies 0.4 deg or less from S for all 10 cluster
+      detections, so a gate of 0.85 deg counts 10 (and 11 with a true star) where the right pose holds 8; a gate of
+      0.85 * 20 / 60 = 0.283 deg counts 1 for it and 8 for the right pose."""
+    half_diag_px = math.hypot(_TRAP_W, _TRAP_H) / 2.0
+    focal = half_diag_px / math.tan(math.radians(_TRAP_FOV / 2.0))
+    true_xy = [(-6, -4), (-2, -4.5), (3, -4), (7, -3), (-6, 3), (-1, 4), (4, 4.5), (7.5, 2)]
+    ring = [(0.4 * math.cos(k), 0.4 * math.sin(k)) for k in np.linspace(0.0, 2.0 * math.pi, 9, endpoint=False)]
+    cluster = [(0.0, 0.0), *ring]
+    def detection(p: tuple[float, float]) -> SourceDetection:
+        return SourceDetection(
+            x_px=(_TRAP_W - 1) / 2 + focal * math.tan(math.radians(p[0])),
+            y_px=(_TRAP_H - 1) / 2 + focal * math.tan(math.radians(p[1])),
+            flux=1000.0, snr=20.0, fwhm_px=3.0, centroid_uncertainty_px=0.3,
+        )
+    true_rays = [_ray(*p) for p in true_xy]
+    pair_deg = math.degrees(math.acos(float(_ray(0.0, 0.0) @ true_rays[0])))
+    decoy_s = _ray(-3.0, 8.0)
+    east = np.cross(decoy_s, np.array([0.0, 0.0, 1.0]))
+    east /= np.linalg.norm(east)
+    north = np.cross(decoy_s, east)
+    target = math.radians(pair_deg + offset_deg)
+    keep_away = [*true_rays, *[_ray(*p) for p in cluster]]
+    decoys = []
+    for phi in np.linspace(0.0, 2.0 * math.pi, 360, endpoint=False):
+        x = math.cos(target) * decoy_s + math.sin(target) * (math.cos(phi) * east + math.sin(phi) * north)
+        decoys.append((min(math.degrees(math.acos(min(1.0, float(x @ v)))) for v in keep_away), x))
+    decoy_x = max(decoys, key=lambda item: item[0])[1]
+    assert max(decoys, key=lambda item: item[0])[0] > 5.0
+    return [detection(p) for p in [*true_xy, *cluster]], np.array([*true_rays, decoy_s, decoy_x]), focal
+def _search_trap(offset_deg: float, angles: tuple[float, float, float]) -> tuple[Any, Any]:
+    from services.science.phone_photo_solver import _ApparentSkyFrame
+    detections, cam_cat, _ = _trap(offset_deg)
+    rotation = _rotation(*angles)
+    frame = _ApparentSkyFrame.from_iso("2024-01-01T00:00:00+00:00", 10.0, 20.0)
+    u_cat = np.array([rotation.T @ v for v in cam_cat])
+    ra, dec = frame.sky_vec_to_icrs(u_cat)
+    found = pps._search_horizon_attitude(
+        detections, _TRAP_W, _TRAP_H, frame, u_cat, np.asarray(ra), np.asarray(dec), [(_TRAP_FOV, "brown-conrady")], None,
+        takes=lambda rots: np.ones(len(rots), dtype=bool),
+    )
+    return rotation, found
+def _rotation_error_deg(a: Any, b: Any) -> float:
+    return math.degrees(math.acos(max(-1.0, min(1.0, (float(np.trace(a @ b.T)) - 1.0) / 2.0))))
+@pytest.mark.parametrize("offset_deg", [0.5, 0.6, 0.7])
+def test_a_narrow_field_search_takes_the_true_pose_over_a_cluster_that_the_wide_gate_would_collect(offset_deg: float) -> None:
+    rotation, found = _search_trap(offset_deg, (0.4, -0.9, 1.3))
+    assert found is not None
+    assert _rotation_error_deg(np.array(found.cam_rotation), rotation) < 0.05
+@settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(
+    ax=st.floats(min_value=-1.5, max_value=1.5), ay=st.floats(min_value=-1.5, max_value=1.5),
+    az=st.floats(min_value=-3.0, max_value=3.0),
+)
+def test_pbt_the_trap_is_escaped_at_any_attitude(ax: float, ay: float, az: float) -> None:
+    rotation, found = _search_trap(0.6, (ax, ay, az))
+    assert found is not None
+    assert _rotation_error_deg(np.array(found.cam_rotation), rotation) < 0.05
