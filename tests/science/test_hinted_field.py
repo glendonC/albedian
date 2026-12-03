@@ -32,12 +32,12 @@ def _catalog() -> Any:
     return _CATALOG
 
 
-def _solve(spec: Any, tag_deg: float, utc: str | None = None) -> Any:
+def _solve(spec: Any, tag_deg: float, utc: str | None = None, fallbacks: bool = True) -> Any:
     frame = render.render_frame(spec, _catalog())
     return pps.solve_phone_photo(
         frame.rgb, obs_utc_iso=utc or spec.utc, observer_lat=spec.lat_deg, observer_lon=spec.lon_deg,
         camera_label=None, fov_diagonal_deg=tag_deg, source_asset_id="src_" + "d" * 16, source_sha256="d" * 63 + "1",
-        solution_id="sol_hinted_field",
+        solution_id="sol_hinted_field", tag_fallbacks=fallbacks,
     )
 
 
@@ -155,7 +155,7 @@ def test_a_tag_that_fails_the_gate_alone_goes_on_to_the_rungs_and_a_rung_pose_th
     spec = suite.build_suite("ci")[0]
     tag = spec.fov_deg * 1.06
     calls = _record_horizon_searches(monkeypatch)
-    solution = _solve(spec, tag)
+    solution = _solve(spec, tag, fallbacks=True)
     assert solution.status == "calibrated", solution.warnings
     assert len(calls) == 2
     assert {round(f / tag, 6) for f, _ in calls[0]} == {1.0}
@@ -163,13 +163,20 @@ def test_a_tag_that_fails_the_gate_alone_goes_on_to_the_rungs_and_a_rung_pose_th
 def test_a_wrong_time_tries_the_rungs_and_still_gives_no_calibrated_pose(monkeypatch: pytest.MonkeyPatch) -> None:
     spec = suite.build_suite("ci")[0]
     calls = _record_horizon_searches(monkeypatch)
-    solution = _solve(spec, spec.fov_deg, utc="2031-02-01T09:30:00+00:00")
+    solution = _solve(spec, spec.fov_deg, utc="2031-02-01T09:30:00+00:00", fallbacks=True)
     assert solution.status != "calibrated"
     # The solver retries (a second pass), and each pass searches the tag's field first and the rungs after it
     assert len(calls) >= 2 and len(calls) % 2 == 0
     for own, rungs in zip(calls[0::2], calls[1::2]):
         assert {round(f / spec.fov_deg, 6) for f, _ in own} == {1.0}
         assert [round(f / spec.fov_deg, 6) for f, _ in rungs] == list(pps.TAG_FIELD_RUNGS)
+def test_a_solve_without_tag_fallbacks_never_searches_the_rungs_or_the_narrow_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    # rp-a-07 and rp-b-16 on the real corpus: the rung pose the tag's pass took kept 12 and 38 stars where the generic
+    # search the job runs next gave 14 and 43. The job asks for the fallbacks only after that search has failed too
+    spec = suite.build_suite("ci")[0]
+    calls = _record_horizon_searches(monkeypatch)
+    _solve(spec, spec.fov_deg * 1.06, fallbacks=False)
+    assert len(calls) >= 1 and all({round(f / (spec.fov_deg * 1.06), 6) for f, _ in c} == {1.0} for c in calls)
 def test_the_candidate_count_never_falls_when_the_rungs_are_searched_after_the_tags_field() -> None:
     # The job refuses a count that falls within one pass, which failed 24 of 60 real photos in the first run of this change
     spec = suite.build_suite("ci")[0]
@@ -178,7 +185,7 @@ def test_the_candidate_count_never_falls_when_the_rungs_are_searched_after_the_t
     solution = pps.solve_phone_photo(
         frame.rgb, obs_utc_iso=spec.utc, observer_lat=spec.lat_deg, observer_lon=spec.lon_deg, camera_label=None,
         fov_diagonal_deg=spec.fov_deg * 1.06, source_asset_id="src_" + "d" * 16, source_sha256="d" * 63 + "1",
-        solution_id="sol_hinted_field", on_candidate=lambda done, total: seen.append((done, total)),
+        solution_id="sol_hinted_field", on_candidate=lambda done, total: seen.append((done, total)), tag_fallbacks=True,
     )
     assert solution.status == "calibrated", solution.warnings
     assert len(seen) > 2
@@ -200,7 +207,7 @@ def test_a_rung_pose_that_fails_the_gate_is_not_kept_in_place_of_the_tags_own_lo
         failing = replace(looked.look, passed_gate=False, log_odds=0.0 if len(seen) % 2 == 1 else 50.0)
         return replace(looked, look=failing)
     monkeypatch.setattr(pps, "_look_at_pose", forced)
-    solution = _solve(spec, spec.fov_deg * 1.06)
+    solution = _solve(spec, spec.fov_deg * 1.06, fallbacks=True)
     # The solver makes a second pass when the first does not calibrate: each pass looks at the tag's pose, then the rung's
     assert len(seen) >= 2 and len(seen) % 2 == 0
     assert all(len(look.held_out_residuals_all) >= 4 for look in seen[1::2])
@@ -225,14 +232,14 @@ def test_a_caller_that_sweeps_fields_searches_those_fields_once_and_never_the_ru
     calls: list[tuple[list[tuple[float, str]], Any]] = []
     real = pps._search_horizon_attitude
     def spy(*args: Any, **kwargs: Any) -> Any:
-        calls.append(([(float(f), m) for f, m in args[7]], kwargs.get("whole_pool")))
+        calls.append(([(float(f), m) for f, m in args[7]], (kwargs.get("whole_pool"), kwargs.get("narrow_gate", True))))
         return real(*args, **kwargs)
     monkeypatch.setattr(pps, "_search_horizon_attitude", spy)
     solution = _solve_swept(spec, spec.fov_deg, sweep, utc=utc)
     assert calls, "the horizon search did not run"
     for fovs, whole_pool in calls:
         assert fovs == [(sweep[0], "brown-conrady")]
-        assert whole_pool is False
+        assert whole_pool == (False, True)  # not the whole pool, and the narrow gate as sci-hinted made it
     if utc is not None:
         assert solution.status != "calibrated"
 
@@ -312,3 +319,54 @@ def test_pbt_the_trap_is_escaped_at_any_attitude(ax: float, ay: float, az: float
     rotation, found = _search_trap(0.6, (ax, ay, az))
     assert found is not None
     assert _rotation_error_deg(np.array(found.cam_rotation), rotation) < 0.05
+
+# --- The narrow gate and catalog are a fallback too (sci-loss): a field the wide search calibrates keeps its pose --------
+def _record_gates(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[float], bool]]:
+    calls: list[tuple[list[float], bool]] = []
+    real = pps._search_horizon_attitude
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        calls.append(([float(f) for f, _ in args[7]], kwargs.get("narrow_gate", True)))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(pps, "_search_horizon_attitude", spy)
+    return calls
+def test_a_field_under_60_deg_that_the_wide_gate_calibrates_is_never_searched_narrow(monkeypatch: pytest.MonkeyPatch) -> None:
+    # rp-b-01 (48 deg) kept 43 stars at the wide gate before sci-hinted and 39 at the narrow one
+    calls = _record_gates(monkeypatch)
+    solution = _solve(_spec(50.0), 50.0)
+    assert solution.status == "calibrated", solution.warnings
+    assert calls
+    assert not any(narrow for _, narrow in calls)
+def test_a_narrow_field_is_searched_wide_then_narrow_then_by_rungs_narrow(monkeypatch: pytest.MonkeyPatch) -> None:
+    solution_calls = _record_gates(monkeypatch)
+    solution = _solve(_spec(20.0), 20.0, fallbacks=True)
+    assert solution.status == "calibrated", solution.warnings
+    assert [narrow for _, narrow in solution_calls][:1] == [False]
+    assert solution_calls[1][1] is True and {round(f, 6) for f in solution_calls[1][0]} == {20.0}
+@pytest.mark.parametrize("fov", [20.0, 59.9, 60.0, 84.0])
+def test_the_fallback_plan_is_the_narrow_tag_field_under_60_deg_then_the_rungs_always_narrow(fov: float) -> None:
+    plan = pps.horizon_fallback_plan([(fov, "brown-conrady"), (fov, "kannala-brandt")])
+    assert [narrow for _, narrow in plan] == [True] * len(plan)
+    assert plan[-1][0] == pps.tag_rung_models([(fov, "brown-conrady")])
+    assert (len(plan) == 2) == (fov < pps.NARROW_FIELD_DEG)
+    if fov < pps.NARROW_FIELD_DEG:
+        assert plan[0][0] == [(fov, "brown-conrady"), (fov, "kannala-brandt")]
+@settings(max_examples=200, deadline=None)
+@given(fov=st.floats(min_value=1.0, max_value=145.0, allow_nan=False), alt=st.booleans())
+def test_pbt_the_fallback_plan_never_has_a_wide_stage_and_always_ends_in_the_rungs(fov: float, alt: bool) -> None:
+    models = [(fov, "brown-conrady")] + ([(fov, "kannala-brandt")] if alt else [])
+    plan = pps.horizon_fallback_plan(models)
+    assert 1 <= len(plan) <= 2 and all(narrow for _, narrow in plan)
+    assert [f for f, _ in plan[-1][0]] == [fov * r for r in pps.TAG_FIELD_RUNGS]
+    assert (len(plan) == 2) == (fov < pps.NARROW_FIELD_DEG)
+
+def test_the_wide_search_of_a_narrow_tagged_field_takes_the_110_star_catalog_and_the_narrow_one_the_grown_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    sizes: list[int] = []
+    real = pps.horizon_catalog_size
+    def spy(narrowest: float) -> int:
+        sizes.append(real(narrowest))
+        return sizes[-1]
+    monkeypatch.setattr(pps, "horizon_catalog_size", spy)
+    solution = _solve(_spec(20.0), 20.0, fallbacks=True)
+    assert solution.status == "calibrated", solution.warnings
+    assert sizes[:1] == [pps.HORIZON_CATALOG_STARS]
+    assert sizes[1] == pps.horizon_catalog_size(20.0) > pps.HORIZON_CATALOG_STARS

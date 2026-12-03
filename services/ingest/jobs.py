@@ -1007,6 +1007,25 @@ def _solve_chain_once(
                 on_candidate=on_candidate,
                 **phone_hint,
             ))
+        if fov_hint is not None and solution.status != "calibrated":
+            # Only after the tag's field and the generic search have both failed, the tag's narrow gate and near
+            # multiples (sci-loss): a photo either calibrates keeps that pose
+            on_event("solver", "phone_photo")
+            solution = phone_found(solve_phone_photo(
+                solve_image,
+                detections=phone_detections(),
+                obs_utc_iso=obs_utc_iso,
+                observer_lat=lat_deg,
+                observer_lon=lon_deg,
+                camera_label=camera_label,
+                fov_diagonal_deg=fov_hint,
+                source_asset_id=source_asset_id,
+                source_sha256=sha256,
+                solution_id=solution_id,
+                on_candidate=on_candidate,
+                tag_fallbacks=True,
+                **phone_hint,
+            ))
         if solution.status != "calibrated" and not whole_sky:
             on_event("solver", "triangle")
             plate_sol = plate_found(solve_and_verify_field(
@@ -1848,8 +1867,11 @@ SOLVE_PRODUCER_FILES = (
 # going down to 5 degrees (`phone_photo_solver.TAG_FIELD_RUNGS`, `NARROW_FIELD_DEG`, `REFINE_FOV_MIN_DEG`, sci-hinted).
 # (2) Where the blind sweep's own count keeps no pose, its poses are compared by the ranked pool's first 65 detections
 # against every tile star to V 6.0, and the best is kept where it stands 1.5 times over any pose 5 deg away by that
-# count, then through the same gate (`phone_photo_solver.BLIND_VERIFY_V`, sci-blind)
-SOLVE_PRODUCER = Producer("albedian.solve_chain", 46, SOLVE_PRODUCER_FILES)
+# count, then through the same gate (`phone_photo_solver.BLIND_VERIFY_V`, sci-blind); 47, a tagged photo is searched at
+# its tag's field with the wide gate and catalog as before 46, and the narrow gate and the rungs are searched only
+# after the tag's field in both passes and the generic search have failed it, so a photo any of them calibrates keeps that
+# pose (`phone_photo_solver.horizon_fallback_plan`, `solve_phone_photo`'s `tag_fallbacks`, sci-loss)
+SOLVE_PRODUCER = Producer("albedian.solve_chain", 47, SOLVE_PRODUCER_FILES)
 # The whole solve job's bound (platform-5b). Its steps' own bounds come to 300 s on the longest chain: a HEIC photo's
 # tile probe and tile decode (60 s each) and the 180 s search, or a clip's 60 s decode, the search and its 60 s of
 # spread frames. Stacking, detection and the predicted sky run in the server thread with no bound of their own: at

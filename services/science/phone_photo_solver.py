@@ -2179,6 +2179,18 @@ def tag_rung_models(fov_models: Sequence[tuple[float, str]]) -> list[tuple[float
     tag's first field times each of `TAG_FIELD_RUNGS` (Brown-Conrady, the fit's own model; the fit frees the scale)."""
     tag_fov = fov_models[0][0]
     return [(tag_fov * rung, "brown-conrady") for rung in TAG_FIELD_RUNGS]
+def horizon_fallback_plan(fov_models: Sequence[tuple[float, str]]) -> list[tuple[list[tuple[float, str]], bool]]:
+    """The searches after the tag's own field has failed the gate in both passes, in order, each with whether it uses the
+    narrow gate and catalog: the tag's own models narrowed where the field is under `NARROW_FIELD_DEG` (a wider field's
+    narrow search is its wide one), then the rungs, narrowed. The tag's wide search ran first in each pass, so a photo
+    the wide gate calibrates keeps its pose (sci-loss)."""
+    plan: list[tuple[list[tuple[float, str]], bool]] = []
+    if min(f for f, _ in fov_models) < NARROW_FIELD_DEG:
+        plan.append((list(fov_models), True))
+    plan.append((tag_rung_models(fov_models), True))
+    return plan
+
+
 def _search_horizon_attitude(
     pool: Sequence[SourceDetection],
     width: int,
@@ -2192,6 +2204,7 @@ def _search_horizon_attitude(
     takes: Callable[[np.ndarray], np.ndarray] = _attitude_prior_takes,
     hint: tuple[np.ndarray, float] | None = None,
     whole_pool: bool = False,
+    narrow_gate: bool = True,
 ) -> PhoneCameraWCS | None:
     search_pool = pool if whole_pool or len(fov_models) <= 2 else pool[:38]
     m_len = len(search_pool)
@@ -2223,7 +2236,7 @@ def _search_horizon_attitude(
     evaluated = 0
     for fov_deg, lens_model in fov_models:
         # The angle gate and the pair window of this field: 0.85 deg at 60 deg and wider (narrow-field-1)
-        tol_deg = HORIZON_GATE_DEG * narrow_field_share(fov_deg)
+        tol_deg = HORIZON_GATE_DEG * (narrow_field_share(fov_deg) if narrow_gate else 1.0)
         cos_gate = math.cos(math.radians(tol_deg))
         temp_wcs = PhoneCameraWCS.from_rotation_and_intrinsics(
             rot_matrix=np.eye(3, dtype=np.float64),
@@ -3173,6 +3186,7 @@ def solve_phone_photo(
     display_turns: int = 0,
     whole_sky: bool = False,
     frame_setup: PhoneFrameSetup | None = None,
+    tag_fallbacks: bool = False,
 ) -> ObservationSolution:
     """Solve a phone night photo against the G 12 catalog tiles with coincidence-weighed held-out verification.
 
@@ -3216,7 +3230,7 @@ def solve_phone_photo(
         source_asset_id=source_asset_id, source_sha256=source_sha256, frame_time_sec=frame_time_sec,
         solution_id=solution_id, hint_ra_deg=hint_ra_deg, hint_dec_deg=hint_dec_deg, hint_radius_deg=hint_radius_deg,
         seed_axes_icrs=seed_axes_icrs, fov_candidates_deg=fov_candidates_deg, whole_sky=whole_sky,
-        _frame_setup=frame_setup if frame_setup is not None else PhoneFrameSetup(),
+        _frame_setup=frame_setup if frame_setup is not None else PhoneFrameSetup(), later_fallbacks=tag_fallbacks,
     )
     first_total = [0]
 
@@ -3268,6 +3282,7 @@ def _solve_phone_photo_with(
     _preset_initial_radius_px: float | None = None,
     _precomputed_luma_bg: tuple[np.ndarray, np.ndarray] | None = None,
     _frame_setup: PhoneFrameSetup | None = None,
+    later_fallbacks: bool = False,
 ) -> ObservationSolution:
     """One solve of `solve_phone_photo`, the horizon search keeping the rotations `attitude_prior` takes (with
     `whole_sky`, the blind search in its place). The frame's luma, background and ranked pool come from
@@ -3364,7 +3379,7 @@ def _solve_phone_photo_with(
     else:
         epoch_limitations = ()
     initial_wcs: PhoneCameraWCS | None = _preset_initial_wcs
-    horizon_fallback: Callable[[], PhoneCameraWCS | None] | None = None
+    horizon_fallbacks: list[Callable[[], PhoneCameraWCS | None]] = []
     # The blind search's stars when it ran on the whole sky's tile stars (blind-sweep-one), and the candidates the
     # pass has counted, so a sweep counts on from them
     swept_blind: tuple[np.ndarray, np.ndarray] | None = None
@@ -3399,9 +3414,10 @@ def _solve_phone_photo_with(
         # A field the camera's tag gives is tried with its near multiples; a field the caller sweeps, or none, is as it was
         tagged = fov_diagonal_deg is not None and fov_candidates_deg is None
         def search_horizon(
-            fovs: Sequence[tuple[float, str]], progress: Callable[[int, int], None] | None
+            fovs: Sequence[tuple[float, str]], progress: Callable[[int, int], None] | None, narrow: bool = True
         ) -> PhoneCameraWCS | None:
-            vis_idx = np.flatnonzero(above)[: horizon_catalog_size(min(f for f, _ in fovs))]
+            narrowest = min(f for f, _ in fovs) if narrow else NARROW_FIELD_DEG
+            vis_idx = np.flatnonzero(above)[: horizon_catalog_size(narrowest)]
             if vis_idx.size < 6:
                 return None
             return _search_horizon_attitude(
@@ -3417,18 +3433,23 @@ def _solve_phone_photo_with(
                 attitude_prior,
                 hint,
                 whole_pool=tagged,
+                narrow_gate=narrow,
             )
-        initial_wcs = search_horizon(fov_models, counting)
-        if tagged:
-            def fall_back() -> PhoneCameraWCS | None:
-                # The job's count never falls: the rungs' search counts on from the candidates the first has counted
-                done_before = counted[0]
-                def on_rung(done: int, total: int) -> None:
-                    if on_candidate is not None:
-                        on_candidate(done_before + done, done_before + total)
-                return search_horizon(tag_rung_models(fov_models), on_rung)
-            horizon_fallback = fall_back
-
+        # A tagged photo is searched at its tag's field with the wide gate and catalog first, as before sci-hinted; the
+        # narrow gate and the rungs come only after both passes have failed it (`horizon_fallback_plan`)
+        initial_wcs = search_horizon(fov_models, counting, narrow=not tagged)
+        if tagged and later_fallbacks:
+            def make_fallback(models: list[tuple[float, str]], narrow: bool) -> Callable[[], PhoneCameraWCS | None]:
+                def fall_back() -> PhoneCameraWCS | None:
+                    # The job's count never falls: each search counts on from the candidates the ones before counted
+                    done_before = counted[0]
+                    def on_rung(done: int, total: int) -> None:
+                        counted[0] = max(counted[0], done_before + total)
+                        if on_candidate is not None:
+                            on_candidate(done_before + done, done_before + total)
+                    return search_horizon(models, on_rung, narrow=narrow)
+                return fall_back
+            horizon_fallbacks = [make_fallback(models, narrow) for models, narrow in horizon_fallback_plan(fov_models)]
     if initial_wcs is None and (sky_frame is None or catalog_stars is not None or whole_sky):
         if catalog_stars is not None:
             custom_list = list(catalog_stars)
@@ -3452,7 +3473,9 @@ def _solve_phone_photo_with(
     # tag-rungs-2: only when the tag's own field gave no pose or one the gate refused, the near multiples of the tag's
     # field are searched, and their pose is kept only when it passes the same gate; a photo the tag's field calibrates
     # keeps that pose
-    if horizon_fallback is not None and (looked is None or looked.look is None or not looked.look.passed_gate):
+    for horizon_fallback in horizon_fallbacks:
+        if looked is not None and looked.look is not None and looked.look.passed_gate:
+            break
         rung_wcs = horizon_fallback()
         if rung_wcs is not None:
             other = _look_at_pose(
