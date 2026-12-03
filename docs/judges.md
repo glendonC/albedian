@@ -80,8 +80,8 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
 
 ## What to expect
 
-- Many real night photos do not calibrate yet: at solve chain revision 46 (branch `kiro/sci-search` at `cad90ed96`, run on 2 December 2026) the product calibrated 25
-  of 60 public test photos; an independent solver, astrometry.net, judged 16 of them correct and 4 imprecise, could
+- Many real night photos do not calibrate yet: at solve chain revision 47 (branch `kiro/sci-47` at `cb36a1aca`, run on 3 December 2026) the product calibrated 26
+  of 60 public test photos; an independent solver, astrometry.net, judged 17 of them correct and 4 imprecise, could
   not check the other 5, and found no photo solved to the wrong place and no false solve; on one disputed photo,
   `rp-a-12`, it calls two of the product's star names wrong
   ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The

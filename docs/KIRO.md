@@ -259,10 +259,11 @@ These counts come from Kiro's agent logs on the build machine (`~/Library/Applic
 | 11 Nov | 1,734 | 250 | 1,224 | Kiro led to 07:58, 15 hook runs |
 | 18 and 19 Nov | 0 | 0 | 0 | Window open and idle, hooks and agent profiles loaded |
 | 1 Dec | 76 | 479 | 76 | 2 hook runs |
-| 2 Dec | 179 | 417 | 165 | 1 hook run; overnight orchestration session, still running when counted |
+| 2 Dec | 1,107 | 1,534 | 1,080 | 1 hook run; overnight orchestration session |
+| 3 Dec | 383 | 512 | 374 | 0 hook runs; counted at 07:27 EST at the time of writing, session still running |
 
 On 10 and 11 November most messages were written by sub-agents and are kept in a different log file (`appendSubExecutionMessages`, 5,388 and 4,094 events). The table counts only the lead's `fs.appendMessages` events.
-On 2 December a Kiro orchestration session ran science lanes and the custom auditor. The auditor failed the combined detector and ranking unit once (verdict `sci-combined`: a stale restore revision and surviving mutants) before passing it (verdict `sci-combined-v2`). The auditor also passed the search unit (verdict `sci-search`).
+On 2 December a Kiro orchestration session ran science lanes and the custom auditor. The auditor failed the combined detector and ranking unit once (verdict `sci-combined`: a stale restore revision and surviving mutants) before passing it (verdict `sci-combined-v2`). The auditor also passed the search unit (verdict `sci-search`). On 3 December the session ran further science lanes and the auditor passed revision 47 (verdict `sci-47`), noting one surviving mutant as a test gap.
 
 Days with no row have no Kiro log on this machine. I used Kiro on the build on other days as well, but no log kept here records a request on 3 to 9 November (other than the idle window), 12 to 17 November or 20 to 30 November. Those days may have run on another Kiro window, account or machine. If those logs turn up, they belong in this table.
 
@@ -285,7 +286,7 @@ The auditor verdict counts, the hook run counts and the day-by-day table come fr
 
 The result should be simple for someone opening their first night photograph. They can inspect the light the camera recorded, see what can be reliably identified, explore the sky beyond their recording, ask questions and return to the exact original moment. They do not need to know anything about the agents or the tests behind it.
 
-The limits are part of that experience. On December 2, 25 of 60 public test photos calibrated at solve chain revision 46; the independent check judged 16 of them correct and 4 imprecise, could not check the other 5, and found none wrong. Restoration can miss faint stars or hot pixels present in the original. The iOS companion has been tested on a Mac and in the simulator, not on a physical iPhone. When calibration cannot be independently established, the software should say so.
+The limits are part of that experience. On December 3, 26 of 60 public test photos calibrated at solve chain revision 47; the independent check judged 17 of them correct and 4 imprecise, could not check the other 5, and found none wrong. Restoration can miss faint stars or hot pixels present in the original. The iOS companion has been tested on a Mac and in the simulator, not on a physical iPhone. When calibration cannot be independently established, the software should say so.
 
 That was the reason for choosing this particular combination of Kiro capabilities: I wanted an application that could explore more than the camera could see, without claiming the camera saw more than it did.
 
