@@ -115,11 +115,21 @@ def test_a_tag_that_misstates_the_field_by_6_to_10_percent_still_finds_the_pose(
 
 
 # --- Nothing is invented: the tried fields never make a pose the sky does not hold ------------------------------------
-def test_a_wrong_time_gives_no_calibrated_pose_whatever_fields_are_tried() -> None:
+# One case per field, each under its own bound (pyproject.toml). At a wrong time no pose passes the gate, so each search
+# runs to its end; the 20 deg one, over the narrow field's catalog of 990 to 1000 stars and then its four rungs, takes
+# longer alone than the suite's 300 s [measured on main 8679dddd7 in CI's own Linux on this laptop (py312-distro): 686 s,
+# and 21 and 19 s for the other two; on the laptop itself at a load of 10 to 19: 177, 10 and 12 s]. Its 1500 s is about
+# twice that and keeps the Python job inside its 90 minutes (63 on 8679dddd7's CI run).
+@pytest.mark.parametrize("tag_of", [
+    pytest.param(lambda fov: fov, id="its-own-field"),
+    pytest.param(lambda fov: fov * 1.06, id="six-percent-over"),
+    pytest.param(lambda fov: 20.0, id="20-deg", marks=pytest.mark.timeout(1500)),
+])
+def test_a_wrong_time_gives_no_calibrated_pose_whatever_fields_are_tried(tag_of: Any) -> None:
     spec = suite.build_suite("ci")[0]
-    for tag in (spec.fov_deg, spec.fov_deg * 1.06, 20.0):
-        solution = _solve(spec, tag, utc="2031-02-01T09:30:00+00:00")
-        assert solution.status != "calibrated", (tag, solution.warnings)
+    tag = tag_of(spec.fov_deg)
+    solution = _solve(spec, tag, utc="2031-02-01T09:30:00+00:00")
+    assert solution.status != "calibrated", (tag, solution.warnings)
 
 # --- The rungs are a fallback (tag-rungs-2): a photo whose own field passes the gate keeps its pose ---------------------
 def _record_horizon_searches(monkeypatch: pytest.MonkeyPatch) -> list[list[tuple[float, str]]]:
