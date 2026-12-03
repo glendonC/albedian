@@ -310,6 +310,39 @@ def test_a_narrow_field_search_takes_the_true_pose_over_a_cluster_that_the_wide_
     rotation, found = _search_trap(offset_deg, (0.4, -0.9, 1.3))
     assert found is not None
     assert _rotation_error_deg(np.array(found.cam_rotation), rotation) < 0.05
+def _count_with_gate(monkeypatch: pytest.MonkeyPatch, narrow_gate: bool) -> tuple[int, set[float]]:
+    """(most detections any pose is credited with, the gates in deg the matches were counted under) for the 20 deg trap."""
+    from services.science.phone_photo_solver import _ApparentSkyFrame
+    real = pps._horizon_inliers
+    counts: list[int] = []
+    gates: set[float] = set()
+    def spy(d_rays: Any, rotations: Any, u_cat: Any, cos_gate: float) -> Any:
+        out = real(d_rays, rotations, u_cat, cos_gate)
+        counts.append(int(np.max(out)))
+        gates.add(round(math.degrees(math.acos(cos_gate)), 3))
+        return out
+    detections, cam_cat, _ = _trap(0.6)
+    frame = _ApparentSkyFrame.from_iso("2024-01-01T00:00:00+00:00", 10.0, 20.0)
+    u_cat = np.array([_rotation(0.4, -0.9, 1.3).T @ v for v in cam_cat])
+    ra, dec = frame.sky_vec_to_icrs(u_cat)
+    with monkeypatch.context() as scope:
+        scope.setattr(pps, "_horizon_inliers", spy)
+        pps._search_horizon_attitude(
+            detections, _TRAP_W, _TRAP_H, frame, u_cat, np.asarray(ra), np.asarray(dec), [(20.0, "brown-conrady")], None,
+            takes=lambda rots: np.ones(len(rots), dtype=bool), narrow_gate=narrow_gate,
+        )
+    return max(counts), gates
+def test_the_wide_search_of_a_field_under_60_deg_counts_matches_within_0_85_deg_and_the_narrow_gate_shrinks_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The decoy pose puts 10 cluster detections within 0.4 deg of one star: counted under 0.85 deg, 1 under 0.283 deg
+    wide_count, wide_gates = _count_with_gate(monkeypatch, narrow_gate=False)
+    narrow_count, narrow_gates = _count_with_gate(monkeypatch, narrow_gate=True)
+    assert wide_gates == {0.85}
+    assert narrow_gates == {0.283}
+    assert wide_count >= 10
+    assert narrow_count == 8
+
 @settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(
     ax=st.floats(min_value=-1.5, max_value=1.5), ay=st.floats(min_value=-1.5, max_value=1.5),

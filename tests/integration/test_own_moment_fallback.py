@@ -128,7 +128,8 @@ def test_the_whole_sky_rerun_runs_only_the_phone_solver_over_the_whole_sky(
     assert len(told) == phone_calls
     assert all(t["whole_sky"] is True and t["obs_utc_iso"] == MOMENT["obs_utc_iso"] for t in told)
     # Only the last search of a tagged photo is asked for the tag's narrow gate and rungs (sci-loss)
-    assert [t.get("tag_fallbacks", False) for t in told] == [False] * 2 + [True] if fov_hint is not None else [False]
+    expected = [False] * 2 + [True] if fov_hint is not None else [False]
+    assert [t.get("tag_fallbacks", False) for t in told] == expected
     assert all(t.get("hint_ra_deg") is None for t in told)
 
 
