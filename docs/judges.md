@@ -82,7 +82,9 @@ named and its credit shown. Or press **Upload** and give it a night photo of you
 
 - Many real night photos do not calibrate yet: on main at `d693352b8` on 2 December 2026 the product calibrated 22
   of 60 public test photos; an independent solver, astrometry.net, judged 15 of them correct and 3 imprecise, could
-  not check the other 4, and found none wrong ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The
+  not check the other 4, and found no photo solved to the wrong place and no false solve; on one disputed photo,
+  `rp-a-12`, it calls two of the product's star names wrong
+  ([`docs/science/REAL_PHOTO_BENCHMARK.md`](science/REAL_PHOTO_BENCHMARK.md)). The
   sample night is one that calibrates: astrometry.net confirmed all 43 of its catalog matched stars.
 - Not every photo comes back restored. Of the 60 public test photos, the restore gives back 37 restored; 18
   come back as the original, because the restore's own check found a change it had made that it could not
