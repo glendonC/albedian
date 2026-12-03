@@ -1360,7 +1360,7 @@ def _pool_order(stars: list[tuple[float, float, float]], halos: dict[float, int]
 @pytest.mark.parametrize(
     ("share", "lifted"), [(0.04, True), (0.045, True), (0.0451, False), (0.06, False), (0.07, False), (0.099, False), (0.2, False)]
 )
-def test_stellar_pool_breaks_a_tie_only_for_a_patch_whose_peak_is_at_most_045_thousandths_of_its_sum(share, lifted) -> None:
+def test_stellar_pool_breaks_a_tie_only_for_a_patch_whose_peak_is_at_most_45_thousandths_of_its_sum(share, lifted) -> None:
     # Two stars of one flux, the second with the wide halo: it is first only where its patch counts as flat
     order = _pool_order([(40.0, PATCH_FLUX, share), (140.0, PATCH_FLUX, share)], {40: 1, 140: 5})
     assert order == ([140.0, 40.0] if lifted else [40.0, 140.0])
@@ -1373,3 +1373,46 @@ def test_stellar_pool_lifts_a_flat_star_with_a_wide_halo_past_a_flat_one_of_a_th
     halos = {140: 5}
     assert _pool_order([(140.0, flux, FLAT), (40.0, flux * 1.3, 0.2)], halos) == [140.0, 40.0]
     assert _pool_order([(140.0, flux, FLAT), (40.0, flux * 1.5 * 1.001, 0.2)], halos) == [40.0, 140.0]
+def _ring(luma: np.ndarray, x: int, y: int, radius: int, level: float) -> None:
+    """Light at `level` over the pixels exactly `radius` pixels (by the larger of the two offsets) from the star."""
+    yy, xx = np.mgrid[0 : luma.shape[0], 0 : luma.shape[1]]
+    luma[np.maximum(np.abs(yy - y), np.abs(xx - x)) == radius] = 0.2 + level
+# The window the pool reads round a flat top reaches 5 pixels each way: a ring of light 4 or 5 pixels out lifts a star, a ring 6 or 7 pixels out does not
+@pytest.mark.parametrize(("radius", "lifted"), [(4, True), (5, True), (6, False), (7, False)])
+def test_stellar_pool_reads_light_up_to_5_pixels_from_a_flat_top_and_no_further(radius, lifted) -> None:
+    from services.science.phone_photo_solver import _rank_stellar_candidates
+    luma = np.full((120, 200), 0.2)
+    _flat_topped_star(luma, 40, 60, plateau=2, halo=1)
+    _flat_topped_star(luma, 140, 60, plateau=2, halo=1)
+    _ring(luma, 140, 60, radius, 0.9)
+    bg = np.full_like(luma, 0.2)
+    # The star with no ring has 1 % more flux, so the ring's light must lift the other (by about 1.3) to put it first
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [_detection(40.0, PATCH_FLUX * 1.01, FLAT), _detection(140.0, PATCH_FLUX, FLAT)], max_pool=10)
+    assert [d.x_px for d in ranked] == ([140.0, 40.0] if lifted else [40.0, 140.0])
+# A flat star of flux `flux` on a plateau holding 22.5 (a halo of 1 pixel: no light outside the 5 x 5 patch) against a plain star of 1.001 or 0.999 times the score a lift of `lift` gives it
+@pytest.mark.parametrize(("flux", "lift"), [(22.5, 1.0), (11.25, 1.25), (5.625, 1.375), (0.001, 1.5)])
+def test_stellar_pool_lifts_a_flat_star_by_exactly_half_the_share_of_its_window_light_outside_its_patch(flux, lift) -> None:
+    # The window holds 22.5, so the share outside the patch is (22.5 - flux) / 22.5: 0, 0.5, 0.75, and almost 1
+    halos = {140: 1}
+    assert _pool_order([(140.0, flux, FLAT), (40.0, flux * lift * 1.001, 0.2)], halos) == [40.0, 140.0]
+    assert _pool_order([(140.0, flux, FLAT), (40.0, flux * lift * 0.999, 0.2)], halos) == [140.0, 40.0]
+def test_stellar_pool_does_not_penalise_a_flat_star_whose_flux_exceeds_the_light_of_its_window() -> None:
+    # Flux 100 against the window's 22.5: no share of it lies outside the patch, so the score stays 100 and beats 60
+    assert _pool_order([(140.0, 100.0, FLAT), (40.0, 60.0, 0.2)], {140: 1}) == [140.0, 40.0]
+    assert _pool_order([(40.0, 60.0, 0.2), (140.0, 100.0, FLAT)], {140: 1}) == [140.0, 40.0]
+def test_the_detector_gives_a_flat_clipped_core_more_flux_than_its_window_holds_and_the_pool_does_not_penalise_it() -> None:
+    from services.science.phone_photo_solver import _frame_luma_and_background, _rank_stellar_candidates
+    # A star of 2.5 px sigma clipped at full scale over 204 pixels, on a sky of 20 of 255
+    frame = 20.0 + np.random.default_rng(81).normal(0.0, 3.0, (400, 600))
+    yy, xx = np.mgrid[0:400, 0:600]
+    frame += 40000.0 * np.exp(-((xx - 300.4) ** 2 + (yy - 200.6) ** 2) / (2.0 * 2.5 * 2.5))
+    luma, bg = _frame_luma_and_background(np.clip(np.rint(frame), 0, 255) / 255.0)
+    core = next(d for d in detector.detect_point_sources(luma) if math.hypot(d.x_px - 300.4, d.y_px - 200.6) < 8.0)
+    res = luma - bg
+    x0, y0 = int(round(core.x_px)), int(round(core.y_px))
+    window = float(np.sum(np.maximum(res[y0 - 5 : y0 + 6, x0 - 5 : x0 + 6], 0.0)))
+    assert core.saturated and core.peak_to_total_ratio <= 0.045
+    assert core.flux > 1.5 * window  # about 198 against about 109
+    plain = _detection(100.0, core.flux * 0.9, 0.2)
+    ranked, _ = _rank_stellar_candidates(luma, luma, bg, [plain, core], max_pool=10)
+    assert [d.x_px for d in ranked] == [core.x_px, 100.0]
