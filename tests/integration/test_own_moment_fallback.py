@@ -101,7 +101,7 @@ def test_a_photo_s_own_moment_never_costs_the_whole_sky_solve(monkeypatch: pytes
             assert list(result.warnings) == [ingest_jobs.BLIND_OWN_WORDS]
 
 
-@pytest.mark.parametrize(("camera_meta", "fov_hint", "phone_calls"), [(True, 60.0, 2), (True, None, 1), (False, None, 1)])
+@pytest.mark.parametrize(("camera_meta", "fov_hint", "phone_calls"), [(True, 60.0, 3), (True, None, 1), (False, None, 1)])
 def test_the_whole_sky_rerun_runs_only_the_phone_solver_over_the_whole_sky(
     monkeypatch: pytest.MonkeyPatch, camera_meta: bool, fov_hint: float | None, phone_calls: int
 ) -> None:
@@ -127,6 +127,8 @@ def test_the_whole_sky_rerun_runs_only_the_phone_solver_over_the_whole_sky(
     )
     assert len(told) == phone_calls
     assert all(t["whole_sky"] is True and t["obs_utc_iso"] == MOMENT["obs_utc_iso"] for t in told)
+    # Only the last search of a tagged photo is asked for the tag's narrow gate and rungs (sci-loss)
+    assert [t.get("tag_fallbacks", False) for t in told] == [False] * 2 + [True] if fov_hint is not None else [False]
     assert all(t.get("hint_ra_deg") is None for t in told)
 
 

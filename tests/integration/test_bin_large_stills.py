@@ -324,13 +324,14 @@ _PASS = dict(camera_label=None, obs_utc_iso=None, lat_deg=None, lon_deg=None, so
 @pytest.mark.parametrize(
     ("camera", "fov_hint", "statuses", "stored_status", "seen", "kept"),
     [
-        # A tagged still: the 35 mm search, the field search, then the plate search, each handed over as it ends
-        (True, 50.0, {"phone": ["unresolved", "unresolved"], "plate": ["unresolved"]}, {},
-         [("phone", "phone 1"), ("phone", "phone 2"), ("restated", "plate 1")], "stored phone 2"),
+        # A tagged still: the 35 mm search, the field search, the tag's narrow and rung searches (only after the other
+        # two fail, sci-loss), then the plate search, each handed over as it ends
+        (True, 50.0, {"phone": ["unresolved", "unresolved", "unresolved"], "plate": ["unresolved"]}, {},
+         [("phone", "phone 1"), ("phone", "phone 2"), ("phone", "phone 3"), ("restated", "plate 1")], "stored phone 3"),
         # A binned calibration the handover refuses lets the pass go on, as from a search that did not calibrate
-        (True, 50.0, {"phone": ["calibrated", "calibrated"], "plate": ["calibrated"]},
-         {"stored phone 1": "unresolved", "stored phone 2": "unresolved"},
-         [("phone", "phone 1"), ("phone", "phone 2"), ("restated", "plate 1")], "stored plate 1"),
+        (True, 50.0, {"phone": ["calibrated", "calibrated", "calibrated"], "plate": ["calibrated"]},
+         {"stored phone 1": "unresolved", "stored phone 2": "unresolved", "stored phone 3": "unresolved"},
+         [("phone", "phone 1"), ("phone", "phone 2"), ("phone", "phone 3"), ("restated", "plate 1")], "stored plate 1"),
         # An untagged still: the plate search, then the phone search
         (False, None, {"phone": ["unresolved"], "plate": ["unresolved"]}, {},
          [("restated", "plate 1"), ("phone", "phone 1")], "stored plate 1"),
